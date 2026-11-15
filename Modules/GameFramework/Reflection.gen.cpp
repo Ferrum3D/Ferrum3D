@@ -12,6 +12,7 @@
 #include <GameFramework/Components/LightComponents.h>
 #include <GameFramework/Components/MeshComponent.h>
 #include <GameFramework/Components/PhysicsBodyComponent.h>
+#include <GameFramework/Components/PostProcessComponent.h>
 #include <GameFramework/Components/TransformComponents.h>
 #include <GameFramework/Editor/Application.h>
 #include <GameFramework/Editor/CameraMovementSystem.h>
@@ -25,6 +26,7 @@
 #include <GameFramework/Systems/LightSystem.h>
 #include <GameFramework/Systems/MeshSystem.h>
 #include <GameFramework/Systems/PhysicsSystem.h>
+#include <GameFramework/Systems/PostProcessSystem.h>
 #include <GameFramework/Systems/TransformationSystem.h>
 #include <Shaders/Editor/Selection.h>
 
@@ -249,8 +251,8 @@ namespace FE::Editor
             static constexpr alignas(16) uint8_t kBaseClassTypeIDs[3 * sizeof(Rtti::TypeID)] = {
                 0x07, 0xc1, 0x62, 0x7e, 0xc9, 0x0b, 0x4d, 0x1b,
                 0xac, 0x84, 0xa4, 0x05, 0xa4, 0x3c, 0xdb, 0x94, // FE::Editor::SelectionViewModule (this type)
-                0x77, 0xbc, 0x4d, 0xe9, 0xa7, 0x92, 0x4a, 0x65,
-                0xbc, 0xb8, 0xf2, 0x35, 0x56, 0x55, 0x17, 0x74, // FE::Graphics::ViewModuleBase
+                0xfd, 0xa6, 0x2d, 0xab, 0x10, 0x76, 0x46, 0x95,
+                0x8e, 0xbc, 0x6c, 0x80, 0xa9, 0x22, 0x0b, 0x0c, // FE::Graphics::PostProcessModule
                 0xb4, 0xfa, 0x5c, 0x63, 0x69, 0xc0, 0x46, 0x66,
                 0x8a, 0x92, 0x72, 0x6f, 0x07, 0x0d, 0x76, 0x9b, // FE::Memory::RefCountedObjectBase
             };
@@ -262,7 +264,7 @@ namespace FE::Editor
             id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 1 * sizeof(Rtti::TypeID)));
             mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
             if (_mm_movemask_epi8(mask) == 0xffff)
-                return static_cast<FE::Graphics::ViewModuleBase*>(thisPtr);
+                return static_cast<FE::Graphics::PostProcessModule*>(thisPtr);
             id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 2 * sizeof(Rtti::TypeID)));
             mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
             if (_mm_movemask_epi8(mask) == 0xffff)
@@ -302,12 +304,13 @@ namespace FE::Editor
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 2 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
-            0x77, 0xbc, 0x4d, 0xe9, 0xa7, 0x92, 0x4a, 0x65,
-            0xbc, 0xb8, 0xf2, 0x35, 0x56, 0x55, 0x17, 0x74, // FE::Graphics::ViewModuleBase
+            0xfd, 0xa6, 0x2d, 0xab, 0x10, 0x76, 0x46, 0x95,
+            0x8e, 0xbc, 0x6c, 0x80, 0xa9, 0x22, 0x0b, 0x0c, // FE::Graphics::PostProcessModule
             0xb4, 0xfa, 0x5c, 0x63, 0x69, 0xc0, 0x46, 0x66,
             0x8a, 0x92, 0x72, 0x6f, 0x07, 0x0d, 0x76, 0x9b, // FE::Memory::RefCountedObjectBase
         };
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+        static constexpr auto kAttributeValues = Rtti::Hidden{};
+        static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static const festd::array<Rtti::FieldInfo, 0> kFields = {};
 
@@ -1806,6 +1809,122 @@ namespace FE::GameFramework
 
 namespace FE::GameFramework
 {
+    const Rtti::TypeID PostProcessComponent::TypeID = Rtti::TypeID{
+        0x9d, 0x9e, 0x33, 0xad, 0x6e, 0x92, 0x4a, 0x6a, 0x96, 0xca, 0xa5, 0x63, 0xa0, 0x67, 0xb4, 0xc4,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_9d9e33ad6e924a6a96caa563a067b4c4(PostProcessComponent* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
+                0x9d, 0x9e, 0x33, 0xad, 0x6e, 0x92, 0x4a, 0x6a,
+                0x96, 0xca, 0xa5, 0x63, 0xa0, 0x67, 0xb4, 0xc4, // FE::GameFramework::PostProcessComponent (this type)
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_9d9e33ad6e924a6a96caa563a067b4c4()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& PostProcessComponent::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_9d9e33ad6e924a6a96caa563a067b4c4();
+    }
+
+    void PostProcessComponent::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_9d9e33ad6e924a6a96caa563a067b4c4();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0x9d, 0x9e, 0x33, 0xad, 0x6e, 0x92, 0x4a, 0x6a,
+            0x96, 0xca, 0xa5, 0x63, 0xa0, 0x67, 0xb4, 0xc4, // FE::GameFramework::PostProcessComponent
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_profile = {};
+
+        static const festd::array<Rtti::FieldInfo, 1> kFields = {
+            Rtti::ReflectionContext::CreateFieldInfo("m_profile",
+                                                     &PostProcessComponent::m_profile,
+                                                     kAttributes_m_profile,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        };
+
+        context.ReflectClass<PostProcessComponent>(typeInstance,
+                                                   Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                   "FE::GameFramework::PostProcessComponent",
+                                                   kBaseClassTypeIDs,
+                                                   kAttributes,
+                                                   kFields,
+                                                   Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return RTTI_TryCastImpl_9d9e33ad6e924a6a96caa563a067b4c4(static_cast<PostProcessComponent*>(instance), target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_9d9e33ad6e924a6a96caa563a067b4c4(&PostProcessComponent::Reflect);
+
+    FE::Serialization::ResultCode PostProcessComponent::Serialize(FE::Serialization::SerializationContext& context) const
+    {
+        if (auto object = context.BeginObject())
+        {
+            object.Field("m_profile", m_profile);
+        }
+
+        return context.GetResultCode();
+    }
+
+    FE::Serialization::ResultCode PostProcessComponent::Deserialize(FE::Serialization::DeserializationContext& context)
+    {
+        if (auto object = context.BeginObject())
+        {
+            object.Field("m_profile", m_profile);
+        }
+
+        return context.GetResultCode();
+    }
+
+    uint64_t PostProcessComponent::RTTI_GetSerializationSchemaHash()
+    {
+        static const uint64_t kHash = [] {
+            static constexpr uint8_t kTypeIDBytes[] = {
+                0x9d, 0x9e, 0x33, 0xad, 0x6e, 0x92, 0x4a, 0x6a, 0x96, 0xca, 0xa5, 0x63, 0xa0, 0x67, 0xb4, 0xc4,
+            };
+            FE::Hasher hasher;
+            hasher.Update(kTypeIDBytes, sizeof(kTypeIDBytes));
+            hasher.Update("m_profile", 9);
+            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_profile)>());
+            hasher.Update(0);
+            return hasher.Finalize();
+        }();
+
+        return kHash;
+    }
+
+    uint32_t PostProcessComponent::RTTI_GetSerializationVersion()
+    {
+        return 0;
+    }
+
+} // namespace FE::GameFramework
+
+
+namespace FE::GameFramework
+{
     const Rtti::TypeID PhysicsBodyComponent::TypeID = Rtti::TypeID{
         0xa4, 0x8c, 0xd6, 0xfb, 0x33, 0x7b, 0x44, 0xf2, 0x8c, 0xf4, 0x91, 0xfc, 0xa0, 0x6f, 0xcb, 0x86,
     };
@@ -2075,6 +2194,90 @@ namespace FE::GameFramework
     }
 
     static Rtti::TypeRegistrar GTypeRegistrar_aa875ea6b101432b9d55bc6a84cdefe8(&MeshSystem::Reflect);
+} // namespace FE::GameFramework
+
+
+namespace FE::GameFramework
+{
+    const Rtti::TypeID PostProcessSystem::TypeID = Rtti::TypeID{
+        0xb2, 0x67, 0xcb, 0x02, 0x82, 0xf5, 0x4d, 0xfb, 0x94, 0x6a, 0x7a, 0xdb, 0xfb, 0x25, 0x9b, 0x5b,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_b267cb0282f54dfb946a7adbfb259b5b(PostProcessSystem* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[2 * sizeof(Rtti::TypeID)] = {
+                0xb2, 0x67, 0xcb, 0x02, 0x82, 0xf5, 0x4d, 0xfb,
+                0x94, 0x6a, 0x7a, 0xdb, 0xfb, 0x25, 0x9b, 0x5b, // FE::GameFramework::PostProcessSystem (this type)
+                0x94, 0x36, 0xea, 0x35, 0x32, 0xdc, 0x4a, 0x82,
+                0xbe, 0xb3, 0x18, 0xc9, 0xd4, 0xec, 0xc7, 0x6f, // FE::Framework::WorldSystem
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 1 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::Framework::WorldSystem*>(thisPtr);
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_b267cb0282f54dfb946a7adbfb259b5b()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& PostProcessSystem::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_b267cb0282f54dfb946a7adbfb259b5b();
+    }
+
+    void* FE_VECTORCALL PostProcessSystem::RTTI_TryCast(const Rtti::TypeID typeID)
+    {
+        return RTTI_TryCastImpl_b267cb0282f54dfb946a7adbfb259b5b(this, typeID);
+    }
+
+    const void* FE_VECTORCALL PostProcessSystem::RTTI_TryCast(const Rtti::TypeID typeID) const
+    {
+        return RTTI_TryCastImpl_b267cb0282f54dfb946a7adbfb259b5b(const_cast<PostProcessSystem*>(this), typeID);
+    }
+    void PostProcessSystem::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_b267cb0282f54dfb946a7adbfb259b5b();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0xb2, 0x67, 0xcb, 0x02, 0x82, 0xf5, 0x4d, 0xfb,
+            0x94, 0x6a, 0x7a, 0xdb, 0xfb, 0x25, 0x9b, 0x5b, // FE::GameFramework::PostProcessSystem
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 1 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
+            0x94, 0x36, 0xea, 0x35, 0x32, 0xdc, 0x4a, 0x82,
+            0xbe, 0xb3, 0x18, 0xc9, 0xd4, 0xec, 0xc7, 0x6f, // FE::Framework::WorldSystem
+        };
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+
+        static const festd::array<Rtti::FieldInfo, 0> kFields = {};
+
+        context.ReflectClass<PostProcessSystem>(typeInstance,
+                                                Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                "FE::GameFramework::PostProcessSystem",
+                                                kBaseClassTypeIDs,
+                                                kAttributes,
+                                                kFields,
+                                                Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return static_cast<PostProcessSystem*>(instance)->RTTI_TryCast(target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_b267cb0282f54dfb946a7adbfb259b5b(&PostProcessSystem::Reflect);
 } // namespace FE::GameFramework
 
 
@@ -2476,6 +2679,169 @@ namespace FE::Editor
 
     static Rtti::TypeRegistrar GTypeRegistrar_cc4720a657624924acdcc0759e3affaf(&CameraMovementSystem::Reflect);
 } // namespace FE::Editor
+
+
+namespace FE::GameFramework
+{
+    const Rtti::TypeID PostProcessVolumeComponent::TypeID = Rtti::TypeID{
+        0xd0, 0xae, 0xc6, 0x69, 0xb2, 0x99, 0x42, 0x99, 0x8f, 0xf4, 0x2b, 0x85, 0xec, 0x46, 0x5f, 0x4a,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_d0aec669b29942998ff42b85ec465f4a(PostProcessVolumeComponent* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
+                0xd0, 0xae, 0xc6, 0x69, 0xb2, 0x99, 0x42, 0x99,
+                0x8f, 0xf4, 0x2b, 0x85, 0xec, 0x46, 0x5f, 0x4a, // FE::GameFramework::PostProcessVolumeComponent (this type)
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_d0aec669b29942998ff42b85ec465f4a()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& PostProcessVolumeComponent::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_d0aec669b29942998ff42b85ec465f4a();
+    }
+
+    void PostProcessVolumeComponent::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_d0aec669b29942998ff42b85ec465f4a();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0xd0, 0xae, 0xc6, 0x69, 0xb2, 0x99, 0x42, 0x99,
+            0x8f, 0xf4, 0x2b, 0x85, 0xec, 0x46, 0x5f, 0x4a, // FE::GameFramework::PostProcessVolumeComponent
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_halfExtent = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_priority = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_blendDistance = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_weight = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_profile = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_volume = {};
+
+        static const festd::array<Rtti::FieldInfo, 6> kFields = {
+            Rtti::ReflectionContext::CreateFieldInfo("m_halfExtent",
+                                                     &PostProcessVolumeComponent::m_halfExtent,
+                                                     kAttributes_m_halfExtent,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_priority",
+                                                     &PostProcessVolumeComponent::m_priority,
+                                                     kAttributes_m_priority,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_blendDistance",
+                                                     &PostProcessVolumeComponent::m_blendDistance,
+                                                     kAttributes_m_blendDistance,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_weight",
+                                                     &PostProcessVolumeComponent::m_weight,
+                                                     kAttributes_m_weight,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_profile",
+                                                     &PostProcessVolumeComponent::m_profile,
+                                                     kAttributes_m_profile,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_volume",
+                                                     &PostProcessVolumeComponent::m_volume,
+                                                     kAttributes_m_volume,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic
+                                                         | Rtti::FieldFlags::kTransient),
+        };
+
+        context.ReflectClass<PostProcessVolumeComponent>(typeInstance,
+                                                         Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                         "FE::GameFramework::PostProcessVolumeComponent",
+                                                         kBaseClassTypeIDs,
+                                                         kAttributes,
+                                                         kFields,
+                                                         Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return RTTI_TryCastImpl_d0aec669b29942998ff42b85ec465f4a(static_cast<PostProcessVolumeComponent*>(instance), target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_d0aec669b29942998ff42b85ec465f4a(&PostProcessVolumeComponent::Reflect);
+
+    FE::Serialization::ResultCode PostProcessVolumeComponent::Serialize(FE::Serialization::SerializationContext& context) const
+    {
+        if (auto object = context.BeginObject())
+        {
+            object.Field("m_halfExtent", m_halfExtent);
+            object.Field("m_priority", m_priority);
+            object.Field("m_blendDistance", m_blendDistance);
+            object.Field("m_weight", m_weight);
+            object.Field("m_profile", m_profile);
+        }
+
+        return context.GetResultCode();
+    }
+
+    FE::Serialization::ResultCode PostProcessVolumeComponent::Deserialize(FE::Serialization::DeserializationContext& context)
+    {
+        if (auto object = context.BeginObject())
+        {
+            object.Field("m_halfExtent", m_halfExtent);
+            object.Field("m_priority", m_priority);
+            object.Field("m_blendDistance", m_blendDistance);
+            object.Field("m_weight", m_weight);
+            object.Field("m_profile", m_profile);
+        }
+
+        return context.GetResultCode();
+    }
+
+    uint64_t PostProcessVolumeComponent::RTTI_GetSerializationSchemaHash()
+    {
+        static const uint64_t kHash = [] {
+            static constexpr uint8_t kTypeIDBytes[] = {
+                0xd0, 0xae, 0xc6, 0x69, 0xb2, 0x99, 0x42, 0x99, 0x8f, 0xf4, 0x2b, 0x85, 0xec, 0x46, 0x5f, 0x4a,
+            };
+            FE::Hasher hasher;
+            hasher.Update(kTypeIDBytes, sizeof(kTypeIDBytes));
+            hasher.Update("m_halfExtent", 12);
+            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_halfExtent)>());
+            hasher.Update("m_priority", 10);
+            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_priority)>());
+            hasher.Update("m_blendDistance", 15);
+            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_blendDistance)>());
+            hasher.Update("m_weight", 8);
+            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_weight)>());
+            hasher.Update("m_profile", 9);
+            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_profile)>());
+            hasher.Update(0);
+            return hasher.Finalize();
+        }();
+
+        return kHash;
+    }
+
+    uint32_t PostProcessVolumeComponent::RTTI_GetSerializationVersion()
+    {
+        return 0;
+    }
+
+} // namespace FE::GameFramework
 
 
 namespace FE::GameFramework

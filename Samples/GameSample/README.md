@@ -65,7 +65,7 @@ The disk world contains 50 helmets and bunnies in five layers of ten (a 5 by 2 g
 
 Move with WASD or arrows, elevate with E/Q, and hold RMB while moving the mouse to rotate. Movement uses elapsed world time; mouse rotation uses pixel deltas. The world registers WorldTimeService before WorldInputService and CameraMovementSystem before transform propagation. Cameras sharing a mapping table use one stack resolution per frame. Change action links or key/mouse bindings in the authored assets and rebuild them to customize controls.
 
-The shared application ticks assets, commits entity changes, evaluates transforms, extracts camera and mesh membership on the main thread, extracts mesh transforms in parallel, then renders outside entity scheduling after the world update completes. Mesh and camera components own scene membership through non-serialized runtime fields; world teardown removes membership before releasing residency. PhysicsSystem advances rigid bodies during fixed updates. No effects are included.
+The shared application ticks assets, commits entity changes, evaluates transforms, extracts camera and mesh membership on the main thread, extracts mesh transforms in parallel, then renders outside entity scheduling after the world update completes. Mesh and camera components own scene membership through non-serialized runtime fields; world teardown removes membership before releasing residency. PhysicsSystem advances rigid bodies during fixed updates. PostProcessComponent supplies the camera stack; PostProcessVolumeComponent owns a scene box through its activation lifecycle.
 
 GameSample only supplies the world/catalog settings and selects normal or smoke execution. `GameSample.exe --smoke` renders eight frames after world readiness and exits. World loading advances during normal frames; until a camera is ready, the renderer presents a cleared background.
 
@@ -84,8 +84,8 @@ resulting attenuated sunlight drives both PBR and simple lit materials. Backgrou
 [Hosek-Wilkie model](https://github.com/ebruneton/clear-sky-models/tree/master/atmosphere/model/hosek) and a uniform sun disc.
 Changing the displayed sun radius preserves its integrated illuminance. The lower hemisphere uses Lambertian ground
 radiance from CPU-integrated sky and sunlight. The sun and sky switch off below the horizon; night skies, altitude-dependent
-lighting, indirect skylight on geometry and aerial perspective are not implemented. Exposure and pre-exposure remain fixed
-at EV100 12. Clear colors are black.
+lighting, indirect skylight on geometry and aerial perspective are not implemented. Camera exposure uses a percentile-trimmed GPU histogram with asynchronous readback.
+Manual EV100 and automatic adaptation are selectable in the Rendering window. Clear colors are black.
 
 The editor's **Services** window lists registered world services and their captured configuration. Lighting settings, including
 the nested atmosphere parameters, can be changed live even while paused; invalid values are rejected. Settings for services
@@ -122,7 +122,7 @@ octahedral SNORM16x2 direction, and two UNORM16 half-angles (with a separate poi
 loss of narrow spot cones near cosine 1. The database uploads only dirty pages through the same path as meshes. Freed rows are disabled before slot reuse, and
 cluster masks index stable row slots. Only view-dependent cluster constants and masks are rebuilt each frame.
 Both expose `LightUnit` (candela or lumen), `LightColorMode` (linear RGB or temperature), intensity, range in meters and
-color temperature in kelvin (1000–40000 K). Temperature integrates a blackbody spectrum against the same CIE matching
+color temperature in kelvin (1000ï¿½40000 K). Temperature integrates a blackbody spectrum against the same CIE matching
 functions as the sky and normalizes luminance. Point lumen values divide by 4 pi; spot lumen values integrate the smooth
 inner/outer cone profile. Spot angles are half-angles in radians and local +Z is the emission axis. Transform scale does
 not change light range. Illumination uses inverse-square falloff with a smooth finite-range window and the existing
@@ -140,3 +140,27 @@ The forward pass accumulates weighted premultiplied lighting and multiplicative 
 composites onto HDR color. This weighted blended order-independent transparency avoids object sorting and handles
 intersecting meshes, but approximates layered alpha compositing; refraction, transmission and shadows cast by
 transparent objects are not implemented. Transparent objects are excluded from the opaque visibility/GBuffer debug views.
+
+## Post-process volumes
+
+The camera authors Exposure and ColorGrading in execution order. Every setting has an explicit override checkbox;
+unchecked fields retain the effect default. The global profile always applies to that view. Local boxes cannot add effects.
+Boxes blend by camera position: full weight inside, falling linearly to zero across the outer blend distance in world units.
+Lower priorities apply first; equal priorities use scene slot order. A higher priority overrides only its checked fields.
+
+Walk forward from `(0, 9, -22)` into the box centered at `(0, 9, -12)`: priority 10 blends compensation to -1.5 stops
+and saturation to 0.2 over 4 meters. The box at `(0, 9, 0)` overlaps it with priority 20, +1 stop, saturation 1.4,
+and a 5-meter transition. The Rendering / Post processing panel shows effective EV100, histogram and active box weights.
+The editor inspector can edit the camera profile and both volume components while paused.
+
+Exposure always meters the scene HDR target, independent of its position in the stack, after undoing the view's pre-exposure. A 64-bin histogram excludes black pixels and trims
+its selected percentiles. CPU adaptation uses separate exponential response rates for brightening and darkening;
+manual mode applies EV100 immediately. Exposure is `2^(compensation - EV100) / 1.2`. Readbacks never block rendering.
+Local lights keep their authored intensities in the scene light table; shading applies each view's pre-exposure.
+A camera needs the Exposure module: without it the view shades at exposure 1.
+
+FSR3 and Tonemap are regular view modules rather than post-process modules. Post-process modules add passes in two
+stages around the upscaler: at render resolution on the lit scene color (exposure metering, the editor selection
+outline) and at output resolution on the upscaled color. Tonemap then maps the result onto the presentation target,
+applying the resolved ColorGrading saturation. The box centered at `(0, 9, -12)` deliberately reduces saturation
+to 0.2; its gray appearance is color grading rather than automatic exposure.

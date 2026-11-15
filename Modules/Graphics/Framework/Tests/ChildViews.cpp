@@ -19,8 +19,8 @@ using namespace FE::Graphics;
 
 namespace FE::Graphics::ChildViewProbe
 {
-    ViewModule::ViewModule(View* view)
-        : ViewModuleBase(view)
+    ViewModule::ViewModule(PostProcessViewModule* parent)
+        : PostProcessModule(parent)
     {
     }
 
@@ -28,7 +28,7 @@ namespace FE::Graphics::ChildViewProbe
     void ViewModule::Update(Core::FrameGraphBlackboard&) {}
 
 
-    void ViewModule::AddRenderPasses(Core::FrameGraph& graph, Core::FrameGraphBlackboard& blackboard)
+    void ViewModule::AddPreUpscalePasses(Core::FrameGraph& graph, Core::FrameGraphBlackboard& blackboard)
     {
         Core::FrameGraphBlackboard& child = Renderer::Get().AddViewPasses(graph, { m_child.Get(), m_childResolution });
         if (const Visibility::Output* visibility = child.TryGet<Visibility::Output>())
@@ -77,8 +77,8 @@ TEST(ChildViews, ParentPassSetupRendersChildView)
     EXPECT_EQ(scene->GetViewCount(), 0u);
 
     View* parent = scene->CreateView();
-    parent->GetModules().Add<ChildViewProbe::ViewModule>();
-    auto& probe = parent->GetModules().Find<ChildViewProbe::ViewModule>();
+    parent->GetModules().Add<PostProcessViewModule>();
+    auto& probe = parent->GetModules().Find<PostProcessViewModule>().Add<ChildViewProbe::ViewModule>();
     probe.m_child = child;
     probe.m_childResolution = Vector2UInt(96, 64);
 

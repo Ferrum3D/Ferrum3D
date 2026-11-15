@@ -245,6 +245,9 @@ namespace FE::Editor
         //! Types a dynamic value can hold: registered default-constructible classes derived from its base, or serializable ones.
         bool IsDynamicCandidate(const Rtti::Type& candidate, const Rtti::Type* base)
         {
+            if (candidate.TryGetAttribute<Rtti::Hidden>())
+                return false;
+
             if (!candidate.m_defaultConstructor || !candidate.m_destructor || candidate.m_shape != Rtti::TypeShape::kStruct)
                 return false;
 
@@ -395,6 +398,9 @@ namespace FE::Editor
                 for (uint32_t fieldIndex = 0; fieldIndex < type.m_fields.size(); ++fieldIndex)
                 {
                     const Rtti::FieldInfo& field = type.m_fields[fieldIndex];
+                    if (field.TryGetAttribute<Rtti::Hidden>())
+                        continue;
+
                     if (!Bit::AnySet(field.m_flags, Rtti::FieldFlags::kInstance))
                         continue;
 

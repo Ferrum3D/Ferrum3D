@@ -20,6 +20,7 @@ FE_HOST_BEGIN_NAMESPACE(FE::Graphics::Fsr3)
         float m_jitterSequenceLength;
         float m_deltaTime;
         float m_deltaPreExposure;
+        float m_exposure;
         float m_viewSpaceToMetersFactor;
         float m_frameIndex;
         float m_velocityFactor;

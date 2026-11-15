@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <Graphics/Scene/View.h>
 
 namespace FE::Graphics::Fsr3
@@ -20,7 +20,7 @@ namespace FE::Graphics::Fsr3
     };
 
 
-    struct ViewModule final : ViewModuleBase
+    struct ViewModule final : public ViewModuleBase
     {
         FE_RTTI("B0D3303E-1C18-40D0-8D96-650924AC80B7");
 

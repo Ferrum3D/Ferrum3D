@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <Framework/Entities/EntityWorld.h>
 #include <GameFramework/Editor/Selection.h>
 
@@ -10,7 +10,7 @@ namespace FE::Editor
     }
 
 
-    struct SelectionSystem final : Framework::WorldSystem
+    struct SelectionSystem final : public Framework::WorldSystem
     {
         FE_RTTI("439E825E-5049-4D4F-86A3-F943460F185F");
 

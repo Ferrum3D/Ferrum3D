@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <Core/IO/Async.h>
 #include <Core/Logging/Logger.h>
 #include <Core/Memory/PoolAllocator.h>
@@ -22,7 +22,7 @@ namespace FE::IO::Async
     } // namespace Internal
 
 
-    struct AsyncReadHandle final : TypedHandle<AsyncReadHandle, uint32_t>
+    struct AsyncReadHandle final : public TypedHandle<AsyncReadHandle, uint32_t>
     {
     };
 

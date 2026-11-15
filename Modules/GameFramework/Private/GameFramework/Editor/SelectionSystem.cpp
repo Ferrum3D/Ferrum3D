@@ -9,7 +9,7 @@ namespace FE::Editor
     void SelectionSystem::Update(Framework::EntityUpdateContext& context)
     {
         const auto* graphics = context.m_world.FindService<GameFramework::WorldGraphicsSceneService>();
-        auto* selection = m_view ? m_view->GetModules().TryFind<SelectionViewModule>() : nullptr;
+        auto* selection = SelectionViewModule::TryFind(m_view);
         if (!graphics || !selection)
             return;
 

@@ -33,5 +33,5 @@ void main(uint3 dispatch : SV_GroupID, uint lane : SV_GroupIndex)
                                                     surface.m_normal,
                                                     lighting.m_directionIlluminance.xyz);
     const float3 illuminance = Atmosphere::DirectionalIlluminance(lighting, worldPosition) * sunVisibility;
-    GConstants.m_output.Store(pixel, surface.m_color * illuminance * (nDotL * Shading::kPreExposure / Atmosphere::kPi));
+    GConstants.m_output.Store(pixel, surface.m_color * illuminance * (nDotL / Atmosphere::kPi));
 }

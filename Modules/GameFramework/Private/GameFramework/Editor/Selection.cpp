@@ -30,13 +30,23 @@ namespace FE::Editor
     } // namespace
 
 
-    SelectionViewModule::SelectionViewModule(Graphics::View* view)
-        : ViewModuleBase(view)
+    SelectionViewModule::SelectionViewModule(Graphics::PostProcessViewModule* parent)
+        : PostProcessModule(parent)
     {
     }
 
 
     void SelectionViewModule::Update(Graphics::Core::FrameGraphBlackboard&) {}
+
+
+    SelectionViewModule* SelectionViewModule::TryFind(const Graphics::View* view)
+    {
+        if (view == nullptr)
+            return nullptr;
+
+        const auto* stack = view->GetModules().TryFind<Graphics::PostProcessViewModule>();
+        return stack ? stack->TryFind<SelectionViewModule>() : nullptr;
+    }
 
 
     void SelectionViewModule::SetSelection(const festd::span<const uint32_t> objects)
@@ -69,7 +79,8 @@ namespace FE::Editor
     }
 
 
-    void SelectionViewModule::AddRenderPasses(Graphics::Core::FrameGraph& graph, Graphics::Core::FrameGraphBlackboard& blackboard)
+    void SelectionViewModule::AddPreUpscalePasses(Graphics::Core::FrameGraph& graph,
+                                                  Graphics::Core::FrameGraphBlackboard& blackboard)
     {
         using namespace Graphics;
 

@@ -1,4 +1,4 @@
-#include <Core/Base/Platform.h>
+﻿#include <Core/Base/Platform.h>
 #include <Core/Jobs/Jobs.h>
 #include <Core/Memory/Memory.h>
 #include <GameFramework/Services/WorldPhysicsService.h>
@@ -53,11 +53,11 @@ namespace FE::GameFramework
         }
 
 
-        struct PhysicsJobs final : JPH::JobSystem
+        struct PhysicsJobs final : public JPH::JobSystem
         {
             struct EngineJob final
-                : Job
-                , Jobs::JobNode
+                : public Job
+                , public Jobs::JobNode
             {
                 EngineJob(const char* name, JPH::ColorArg color, PhysicsJobs* owner, const JobFunction& function,
                           const JPH::uint32 dependencies)
@@ -75,7 +75,7 @@ namespace FE::GameFramework
             };
 
 
-            struct PhysicsBarrier final : Barrier
+            struct PhysicsBarrier final : public Barrier
             {
                 Rc<WaitGroup> m_completion = WaitGroup::Create(0);
 
@@ -172,7 +172,7 @@ namespace FE::GameFramework
         };
 
 
-        struct BroadPhaseLayers final : JPH::BroadPhaseLayerInterface
+        struct BroadPhaseLayers final : public JPH::BroadPhaseLayerInterface
         {
             JPH::uint GetNumBroadPhaseLayers() const override
             {
@@ -194,7 +194,7 @@ namespace FE::GameFramework
         };
 
 
-        struct BroadPhaseFilter final : JPH::ObjectVsBroadPhaseLayerFilter
+        struct BroadPhaseFilter final : public JPH::ObjectVsBroadPhaseLayerFilter
         {
             bool ShouldCollide(const JPH::ObjectLayer object, const JPH::BroadPhaseLayer layer) const override
             {
@@ -203,7 +203,7 @@ namespace FE::GameFramework
         };
 
 
-        struct ObjectFilter final : JPH::ObjectLayerPairFilter
+        struct ObjectFilter final : public JPH::ObjectLayerPairFilter
         {
             bool ShouldCollide(const JPH::ObjectLayer left, const JPH::ObjectLayer right) const override
             {

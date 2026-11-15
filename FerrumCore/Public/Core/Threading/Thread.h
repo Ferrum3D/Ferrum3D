@@ -31,7 +31,7 @@ namespace FE::Threading
 #endif
 
 
-    struct ThreadHandle final : TypedHandle<ThreadHandle, uint64_t, 0>
+    struct ThreadHandle final : public TypedHandle<ThreadHandle, uint64_t, 0>
     {
     };
 

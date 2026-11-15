@@ -1,6 +1,5 @@
 #include <Shaders/Base/Math.hlsli>
-#include <Shaders/Passes/Tools/Blit/Blit.hlsli>
-#include <Shaders/Shading/Exposure.h>
+#include <Shaders/Passes/Tonemap/Tonemap.hlsli>
 
 /*
  * AgX adapted from three.js (https://github.com/mrdoob/three.js), based on Filament and Blender.
@@ -63,6 +62,8 @@ float3 TonemapAgx(const float3 hdr)
 void main(const in PixelAttributes input, out float4 color : SV_Target0)
 {
     const float3 hdr = GConstants.m_input.Sample(GConstants.m_sampler.Get(), input.m_texCoord).rgb;
-    const float3 mapped = TonemapAgx(hdr * (Shading::kExposure / Shading::kPreExposure));
+    const float luminance = dot(hdr, float3(0.2126f, 0.7152f, 0.0722f));
+    const float3 graded = max(lerp(luminance.xxx, hdr, GConstants.m_saturation), 0);
+    const float3 mapped = TonemapAgx(graded * GConstants.m_exposureScale);
     color = float4(Math::LinearToSRGB(mapped), 1.0f);
 }

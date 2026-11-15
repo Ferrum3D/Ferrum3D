@@ -1,4 +1,4 @@
-#include "ConstantsProbe.h"
+﻿#include "ConstantsProbe.h"
 #include "DeferredProbe.h"
 #include "DepthPyramidProbe.h"
 #include "GpuProbe.h"
@@ -310,11 +310,12 @@ namespace
                     const float* record = values + index * 16;
                     EXPECT_EQ(record[0], lights[index].m_positionRange.x);
                     EXPECT_EQ(record[3], lights[index].m_positionRange.w);
-                    const Vector3 color = Math::Pack::R11G11B10FloatToRGB32Float(lights[index].m_color);
+                    const Vector3 color =
+                        Math::Pack::R11G11B10FloatToRGB32Float(lights[index].m_color) * lights[index].m_colorMultiplier;
                     for (uint32_t channel = 0; channel < 3; ++channel)
                         EXPECT_EQ(record[4 + channel], color.m_values[channel]);
 
-                    EXPECT_EQ(record[7], lights[index].m_colorMultiplier);
+                    EXPECT_EQ(record[7], 1);
                     const Vector3 direction = Math::Pack::Octahedral16SnormToNormal(lights[index].m_direction);
                     for (uint32_t channel = 0; channel < 3; ++channel)
                         EXPECT_NEAR(record[8 + channel], direction.m_values[channel], 0.000001f);
@@ -490,7 +491,7 @@ namespace
     }
 
 
-    struct SuspendedRenderViewport final : Core::Viewport
+    struct SuspendedRenderViewport final : public Core::Viewport
     {
         Rc<WaitGroup> m_acquiring = WaitGroup::Create();
         Rc<WaitGroup> m_resume = WaitGroup::Create();

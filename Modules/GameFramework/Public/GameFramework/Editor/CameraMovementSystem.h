@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <GameFramework/Components/CameraMovementComponent.h>
 #include <GameFramework/Systems/CameraMovementSystem.h>
 
@@ -15,7 +15,7 @@ namespace FE::Editor
     };
 
 
-    struct CameraMovementSystem final : Framework::WorldSystem
+    struct CameraMovementSystem final : public Framework::WorldSystem
     {
         FE_RTTI("CC4720A6-5762-4924-ACDC-C0759E3AFFAF");
 

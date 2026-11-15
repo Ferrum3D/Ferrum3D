@@ -38,7 +38,7 @@ namespace Shading
 
         const float3 lightDirection = lighting.m_directionIlluminance.xyz;
         const float3 preExposedIlluminance =
-            Atmosphere::DirectionalIlluminance(lighting, worldPosition) * (kPreExposure * sunVisibility);
+            Atmosphere::DirectionalIlluminance(lighting, worldPosition) * sunVisibility;
         const float3 brdf = EvaluateBRDF(surface.m_diffuseAlbedo,
                                          surface.m_f0,
                                          surface.m_perceptualRoughness,

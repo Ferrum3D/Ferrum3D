@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <Core/Math/Rect.h>
 #include <Graphics/Core/Buffer.h>
 #include <Graphics/Core/ComputePipeline.h>
@@ -7,7 +7,7 @@
 
 namespace FE::Graphics::Core
 {
-    struct BasePassDescToken final : TypedHandle<BasePassDescToken, uint32_t>
+    struct BasePassDescToken final : public TypedHandle<BasePassDescToken, uint32_t>
     {
     };
 

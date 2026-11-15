@@ -15,6 +15,7 @@
 #include <GameFramework/Services/WorldGraphicsSceneService.h>
 #include <GameFramework/Systems/CameraSystem.h>
 #include <GameFramework/Systems/MeshSystem.h>
+#include <GameFramework/Systems/PostProcessSystem.h>
 #include <GameFramework/Systems/TransformationSystem.h>
 #include <Graphics/Renderer.h>
 #include <imgui.h>
@@ -78,6 +79,7 @@ namespace FE::Editor
         RequireSystem<GameFramework::TransformationSystem>(definition);
         RequireSystem<GameFramework::CameraSystem>(definition);
         RequireSystem<GameFramework::MeshSystem>(definition);
+        RequireSystem<GameFramework::PostProcessSystem>(definition);
 
         m_initialCamera = Transform::Translation(Vector3(0, 2, -6));
         for (const auto& registry : definition.m_registries)
@@ -176,7 +178,7 @@ namespace FE::Editor
         if (!view || position.x < 0 || position.y < 0 || position.x >= 1 || position.y >= 1)
             return false;
 
-        auto* selection = view->GetModules().TryFind<SelectionViewModule>();
+        auto* selection = SelectionViewModule::TryFind(view);
         if (!selection || selection->IsPickPending())
             return false;
 
@@ -195,11 +197,15 @@ namespace FE::Editor
         if (!view)
             return;
 
-        if (!view->GetModules().Contains<SelectionViewModule>())
-            view->GetModules().Add<SelectionViewModule>();
+        auto* stack = view->GetModules().TryFind<Graphics::PostProcessViewModule>();
+        if (!stack)
+            return;
+
+        if (!stack->TryFind<SelectionViewModule>())
+            stack->Add<SelectionViewModule>();
 
         uint32_t picked = 0;
-        if (view->GetModules().Find<SelectionViewModule>().ConsumePick(picked))
+        if (stack->Find<SelectionViewModule>().ConsumePick(picked))
         {
             m_selected = m_selection.FindEntity(picked);
             if (!GetWorld().Find(m_selected))
@@ -443,7 +449,7 @@ namespace FE::Editor
                     if (m_viewportHovered && !gizmo && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
                     {
                         const ImVec2 mouse = ImGui::GetMousePos();
-                        if (auto* selection = view->GetModules().TryFind<SelectionViewModule>())
+                        if (auto* selection = SelectionViewModule::TryFind(view))
                         {
                             selection->RequestPick(Vector2UInt(static_cast<uint32_t>(mouse.x - origin.x),
                                                                static_cast<uint32_t>(mouse.y - origin.y)));

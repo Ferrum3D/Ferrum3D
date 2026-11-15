@@ -1,10 +1,10 @@
-#pragma once
+﻿#pragma once
 #include <Framework/Entities/EntityWorld.h>
 
 namespace FE::GameFramework
 {
     //! @brief Main-thread placement streaming controller; registries remain part of one shared world schedule.
-    struct WorldStreamingService final : Framework::WorldService
+    struct WorldStreamingService final : public Framework::WorldService
     {
         FE_RTTI("F38C1DBE-58DF-4C53-8335-3FFADB6DDE2D");
 

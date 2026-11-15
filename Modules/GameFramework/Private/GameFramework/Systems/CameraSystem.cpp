@@ -1,5 +1,6 @@
-#include <Framework/Entities/Query.h>
+﻿#include <Framework/Entities/Query.h>
 #include <GameFramework/Components/CameraComponent.h>
+#include <GameFramework/Components/PostProcessComponent.h>
 #include <GameFramework/Components/TransformComponents.h>
 #include <GameFramework/Systems/CameraSystem.h>
 
@@ -8,6 +9,8 @@ namespace FE::GameFramework
     void CameraSystem::Init(Framework::EntityWorld& world)
     {
         world.Components().Register<CameraComponent>();
+        world.Components().Register<PostProcessComponent>();
+        m_postProcessChanges = {};
         m_changes = {};
     }
 
@@ -25,6 +28,23 @@ namespace FE::GameFramework
             camera.m_view->SetCameraTransform(Transform::Create(position, rotation, 1.0f));
             camera.m_view->SetProjection(camera.m_fovY, camera.m_aspectRatio, camera.m_nearPlane, camera.m_farPlane);
         };
+
+        const auto postProcess = [](const CameraComponent& camera, const PostProcessComponent* component) {
+            auto& modules = camera.m_view->GetModules();
+            if (!modules.Contains<Graphics::PostProcessViewModule>())
+                modules.Add<Graphics::PostProcessViewModule>();
+
+            if (component)
+                modules.Find<Graphics::PostProcessViewModule>().SetGlobalVolume(component->m_profile);
+            else
+                modules.Find<Graphics::PostProcessViewModule>().SetGlobalVolume(PostProcessComponent{}.m_profile);
+        };
+
+        using PostProcessQuery = Framework::Query<const CameraComponent, const PostProcessComponent*>;
+        PostProcessQuery::Create()
+            .SetChangeCursor(m_postProcessChanges)
+            .SetExecutionPolicy(Framework::ExecutionPolicy::kMainThread)
+            .Traverse(context, Phases::GraphicsExtraction, postProcess);
 
         using Query = Framework::Query<const CameraComponent, const WorldTransformComponent>;
         Query::Create()

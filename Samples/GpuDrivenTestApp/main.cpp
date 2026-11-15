@@ -18,13 +18,14 @@
 #include <Graphics/Database/Database.h>
 #include <Graphics/Features/Lighting/GlobalLightingSceneModule.h>
 #include <Graphics/Features/Mesh/MeshSceneModule.h>
+#include <Graphics/Features/PostProcess/Exposure.h>
 #include <Graphics/Features/Shadows/SunShadow.h>
 #include <Graphics/Materials/MaterialInstance.h>
 #include <Graphics/Passes/DeferredShadingPass.h>
 #include <Graphics/Passes/DrawTags.h>
 #include <Graphics/Passes/Fsr3UpscalerPass.h>
 #include <Graphics/Passes/SurfaceEvaluationPass.h>
-#include <Graphics/Passes/TonemapPass.h>
+#include <Graphics/Passes/Tonemap.h>
 #include <Graphics/Passes/VisibilityPass.h>
 #include <Graphics/Renderer.h>
 #include <Graphics/Scene/Culling.h>
@@ -198,6 +199,8 @@ namespace
             m_view->GetModules().Add<SurfaceEvaluation::ViewModule>();
             m_view->GetModules().Add<DeferredShading::ViewModule>();
             m_view->GetModules().Add<SunShadow::ViewModule>();
+            m_view->GetModules().Add<PostProcessViewModule>();
+            m_view->GetModules().Find<PostProcessViewModule>().GetGlobalVolume().Add<Exposure::Settings>();
             m_view->GetModules().Add<Tonemap::ViewModule>();
             m_view->GetModules().Add<Fsr3::ViewModule>();
 
@@ -348,6 +351,8 @@ namespace
                 m_secondView->GetModules().Add<SurfaceEvaluation::ViewModule>();
                 m_secondView->GetModules().Add<DeferredShading::ViewModule>();
                 m_secondView->GetModules().Add<SunShadow::ViewModule>();
+                m_secondView->GetModules().Add<PostProcessViewModule>();
+                m_secondView->GetModules().Find<PostProcessViewModule>().GetGlobalVolume().Add<Exposure::Settings>();
                 m_secondView->GetModules().Add<Tonemap::ViewModule>();
                 m_secondView->GetModules().Add<Fsr3::ViewModule>();
                 auto& probePass = m_secondView->GetModules().Find<Visibility::ViewModule>();

@@ -65,10 +65,11 @@ namespace Shading
                                        surface.m_worldSpaceNormal,
                                        viewDirection,
                                        direction)
-                    * light.m_colorCandela.rgb * (light.m_colorCandela.w * attenuation * kPreExposure);
+                    * light.m_colorCandela.rgb * attenuation;
             }
         }
 
-        return result;
+        // The light table is shared by every view of the scene, so pre-exposure is applied to the sum.
+        return result * data.m_viewData.Load().m_exposure.y;
     }
 } // namespace Shading

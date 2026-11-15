@@ -1,4 +1,4 @@
-#include <Core/Containers/ConcurrentQueue.h>
+﻿#include <Core/Containers/ConcurrentQueue.h>
 #include <Core/IO/Artifact.h>
 #include <Core/IO/AssetManager.h>
 #include <Core/IO/Async.h>
@@ -75,7 +75,7 @@ namespace FE::IO
         };
 
 
-        struct Operation final : ConcurrentOnceConsumedQueue::Node
+        struct Operation final : public ConcurrentOnceConsumedQueue::Node
         {
             AssetID m_id;
             AssetSlot* m_slot = nullptr;

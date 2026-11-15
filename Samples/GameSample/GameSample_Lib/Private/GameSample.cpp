@@ -1,11 +1,16 @@
 ﻿#include <Core/CLI/CommandLine.h>
 #include <Core/IO/BaseIO.h>
 #include <Core/Jobs/Jobs.h>
+#include <Framework/Entities/EntityCommandList.h>
 #include <GameFramework/Application.h>
+#include <GameFramework/Components/CameraComponent.h>
 #include <GameFramework/Components/MeshComponent.h>
+#include <GameFramework/Components/PostProcessComponent.h>
 #include <GameFramework/Editor/Application.h>
 #include <GameFramework/Services/WorldGraphicsSceneService.h>
 #include <GameSample/GameSample.h>
+#include <Graphics/Features/PostProcess/Exposure.h>
+#include <Graphics/Features/PostProcess/PostProcessVolumesSceneModule.h>
 #include <Graphics/Features/Shadows/SunShadow.h>
 #include <Graphics/Scene/Culling.h>
 #include <Graphics/Scene/Scene.h>
@@ -122,6 +127,7 @@ namespace
                     ImGui::SetItemTooltip("Shadow the sun with the screen space shadow pass.\n"
                                           "Otherwise shading traces a short ray per pixel.");
                     DrawCullingStats(*scene);
+                    DrawPostProcess(world, *scene);
                 }
                 else
                 {
@@ -181,6 +187,37 @@ namespace
             }
 
             LogSunShadowStats(view);
+            LogPostProcessStats(view);
+        }
+
+
+        static void LogPostProcessStats(const Graphics::View& view)
+        {
+            const auto* stack = view.GetModules().TryFind<Graphics::PostProcessViewModule>();
+            if (!stack)
+                return;
+
+            const auto* exposure = stack->TryFind<Graphics::Exposure::PostProcessModule>();
+            if (exposure && exposure->HasReadback())
+            {
+                Logger::LogInfo("Post process: EV100 {}, metered EV100 {}, compensation {}, {} histogram samples",
+                                exposure->GetEV100(),
+                                exposure->GetReadback().m_meteredEV100,
+                                exposure->GetSettings().m_compensation.m_value,
+                                exposure->GetReadback().m_sampleCount);
+            }
+
+            if (const auto* volumes = view.GetScene()->GetModules().TryFind<Graphics::PostProcessVolumesSceneModule>())
+            {
+                Graphics::PostProcessVolumesSceneModule::Influences influences;
+                volumes->Collect(view.GetCameraTransform().Translation(), influences);
+                for (const auto& influence : influences)
+                {
+                    Logger::LogInfo("Post process box: priority {}, influence {}",
+                                    influence.m_volume->m_priority,
+                                    influence.m_weight);
+                }
+            }
         }
 
 
@@ -219,6 +256,111 @@ namespace
         }
 
     private:
+        //! The entity whose camera component renders through the given view.
+        static Framework::Entity* FindCameraEntity(const Framework::EntityWorld& world, const Graphics::View* view)
+        {
+            Framework::Entity* result = nullptr;
+            world.TraverseRoots([&result, view](Framework::Entity& entity) {
+                const auto* camera = entity.FindComponent<const GameFramework::CameraComponent>();
+                if (!entity.IsActive() || !camera || camera->m_view.Get() != view)
+                    return true;
+
+                result = &entity;
+                return false;
+            });
+
+            return result;
+        }
+
+
+        static Graphics::Exposure::Settings* FindExposureSettings(const Graphics::PostProcessProfile& profile)
+        {
+            for (const Rc<Graphics::PostProcessSettings>& settings : profile.m_modules)
+            {
+                if (auto* exposure = settings ? Rtti::Cast<Graphics::Exposure::Settings*>(settings.Get()) : nullptr)
+                    return exposure;
+            }
+
+            return nullptr;
+        }
+
+
+        //! Edits replace the camera's component, the one owner of the view's global volume; CameraSystem extracts them.
+        static void DrawGlobalExposure(Framework::EntityWorld& world, const Graphics::View* view)
+        {
+            const Framework::Entity* camera = FindCameraEntity(world, view);
+            const auto* component = camera ? camera->FindComponent<const GameFramework::PostProcessComponent>() : nullptr;
+            const Graphics::Exposure::Settings* current = component ? FindExposureSettings(component->m_profile) : nullptr;
+            if (!current)
+                return;
+
+            bool isAutomatic = current->m_automatic.m_value;
+            float manualEV100 = current->m_manualEV100.m_value;
+            const bool automaticChanged = ImGui::Checkbox("Automatic exposure (global)", &isAutomatic);
+            const bool manualChanged = ImGui::SliderFloat("Manual EV100 (global)", &manualEV100, 0, 20);
+            if (!automaticChanged && !manualChanged)
+                return;
+
+            GameFramework::PostProcessComponent edited = *component;
+            Graphics::Exposure::Settings* exposure = FindExposureSettings(edited.m_profile);
+            if (automaticChanged)
+                exposure->m_automatic = { true, isAutomatic };
+
+            if (manualChanged)
+                exposure->m_manualEV100 = { true, manualEV100 };
+
+            Framework::EntityCommandList commands(world);
+            commands.ReplaceComponent(camera->GetID(), std::move(edited));
+            world.Submit(std::move(commands));
+        }
+
+
+        static void DrawPostProcess(Framework::EntityWorld& world, const Graphics::Scene& scene)
+        {
+            if (scene.GetViewCount() == 0 || !ImGui::CollapsingHeader("Post processing"))
+                return;
+
+            const auto* stack = scene.GetView(0)->GetModules().TryFind<Graphics::PostProcessViewModule>();
+            if (!stack)
+                return;
+
+            DrawGlobalExposure(world, scene.GetView(0));
+
+            if (const auto* exposure = stack->TryFind<Graphics::Exposure::PostProcessModule>())
+            {
+                ImGui::Text("Applied EV100: %.2f", exposure->GetEV100());
+                if (exposure->HasReadback())
+                {
+                    const auto& readback = exposure->GetReadback();
+                    ImGui::Text("Metered EV100: %.2f (%u samples)", readback.m_meteredEV100, readback.m_sampleCount);
+                    float bins[Graphics::Exposure::kHistogramBinCount];
+                    for (uint32_t index = 0; index < Graphics::Exposure::kHistogramBinCount; ++index)
+                        bins[index] = static_cast<float>(readback.m_histogram[index]);
+
+                    ImGui::PlotHistogram("Luminance histogram",
+                                         bins,
+                                         Graphics::Exposure::kHistogramBinCount,
+                                         0,
+                                         nullptr,
+                                         0,
+                                         FLT_MAX,
+                                         ImVec2(260, 60));
+                }
+            }
+
+            if (const auto* volumes = scene.GetModules().TryFind<Graphics::PostProcessVolumesSceneModule>())
+            {
+                Graphics::PostProcessVolumesSceneModule::Influences influences;
+                volumes->Collect(scene.GetView(0)->GetCameraTransform().Translation(), influences);
+                for (const auto& influence : influences)
+                    ImGui::Text("Box priority %.0f: %.0f%%", influence.m_volume->m_priority, influence.m_weight * 100);
+            }
+
+            ImGui::TextWrapped("Move forward from the starting camera: priority 10 desaturates and darkens; "
+                               "the overlapping priority 20 box restores color and brightens. Both fade at their boundaries.");
+        }
+
+
         void PlaceDebugWindow() const
         {
             const ImGuiViewport* mainViewport = ImGui::GetMainViewport();
@@ -400,7 +542,7 @@ namespace
     };
 
 
-    struct GameSampleApplication final : GameFramework::Application
+    struct GameSampleApplication final : public GameFramework::Application
     {
         RenderingControls m_controls;
 
@@ -412,7 +554,7 @@ namespace
     };
 
 
-    struct GameSampleEditorApplication final : Editor::Application
+    struct GameSampleEditorApplication final : public Editor::Application
     {
         RenderingControls m_controls;
         bool m_smokePickRequested = false;

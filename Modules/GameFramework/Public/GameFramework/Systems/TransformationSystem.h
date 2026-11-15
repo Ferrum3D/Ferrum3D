@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <Framework/Entities/Query.h>
 #include <GameFramework/Components/TransformComponents.h>
 #include <GameFramework/Phases.h>
@@ -6,7 +6,7 @@
 namespace FE::GameFramework
 {
     //! @brief Register transform layouts and publish parent-before-child world matrices through a cascade query.
-    struct TransformationSystem final : Framework::WorldSystem
+    struct TransformationSystem final : public Framework::WorldSystem
     {
         FE_RTTI("49C7EDBB-D164-4C26-BA2A-AB53F1397406");
 

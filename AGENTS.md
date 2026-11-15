@@ -92,6 +92,7 @@ This only changes the current process environment. It leaves the normal Windows 
 - Find asset references with `IO::VisitAssetReferences` and walk nested values with `Rtti::Visit`; do not discover structure by running serialization.
 - Avoid unnecessary casts, e.g. most `festd` containers' `size_type` is `uint32_t` so `static_cast<uint32_t>(vec.size())` is redundant.
 - Never use `auto` in lambda parameters.
+- Always add explicit `public`/`private` keywords for inheritance, even when it is not required.
 
 For example, the early return and inner conditional below have single-line bodies. The outer loop and wrapped call have multi-line bodies and require braces:
 

@@ -153,6 +153,7 @@ namespace FE::Graphics::DeferredProbe
         ViewData view{};
         view.m_inverseViewProjection = Matrix4x4::kIdentity;
         view.m_inverseViewProjection.m_rows[3] = Vector4(0.1f, -0.2f, 0.3f, 1.5f);
+        view.m_exposure = PackedVector4F(1, 1, 0, 0);
         view.m_cameraPosition = PackedVector4F(0, 0, -2, 1);
         view.m_viewport = PackedVector4F(3, 5, 251, 119);
         view.m_backgroundColor = PackedVector4F(0, 0, 0, 1);

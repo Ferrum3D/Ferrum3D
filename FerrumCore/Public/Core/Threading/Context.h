@@ -3,7 +3,7 @@
 
 namespace FE::Context
 {
-    struct Handle final : TypedHandle<Handle, uint64_t>
+    struct Handle final : public TypedHandle<Handle, uint64_t>
     {
     };
 

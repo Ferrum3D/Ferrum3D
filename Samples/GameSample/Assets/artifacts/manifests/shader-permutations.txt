@@ -75,3 +75,8 @@ cs Shaders/Passes/Fsr3/ShadingChangePyramid.cs.hlsl
 cs Shaders/Passes/Fsr3/LumaPyramid.cs.hlsl
 cs Shaders/Passes/Fsr3/PrepareInputs.cs.hlsl
 cs Shaders/Shadows/ScreenSpaceShadow.cs.hlsl
+cs Shaders/Passes/Exposure/Reduce.cs.hlsl
+cs Shaders/Passes/Exposure/Clear.cs.hlsl
+cs Shaders/Passes/Exposure/Histogram.cs.hlsl
+vs Shaders/Passes/Tonemap/Tonemap.vs.hlsl
+ps Shaders/Passes/Tonemap/Tonemap.ps.hlsl

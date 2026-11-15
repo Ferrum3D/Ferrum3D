@@ -51,7 +51,7 @@ namespace FE::Rtti
     };
 
 
-    struct Icon final : MetaAttributeBase
+    struct Icon final : public MetaAttributeBase
     {
         constexpr explicit Icon(const festd::ascii_view glyph)
             : m_glyph(glyph)
@@ -72,6 +72,11 @@ namespace FE::Rtti
 
         int64_t m_min;
         int64_t m_max;
+    };
+
+
+    struct Hidden final : public MetaAttributeBase
+    {
     };
 
 

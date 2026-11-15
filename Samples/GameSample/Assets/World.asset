@@ -21,7 +21,8 @@
                             "49C7EDBB-D164-4C26-BA2A-AB53F1397406",
                             "E2E58CE8-7202-4B65-91C7-B13145B938A2",
                             "AA875EA6-B101-432B-9D55-BC6A84CDEFE8",
-                            "52A039AE-EE95-411F-AD79-D779B4AB2CDF"
+                            "52A039AE-EE95-411F-AD79-D779B4AB2CDF",
+                            "B267CB02-82F5-4DFB-946A-7ADBFB259B5B"
                         ],
                         "m_services": [
                             {
@@ -4223,6 +4224,53 @@
                                                         "m_lookAction": "40C30B4A-A66C-4658-8A6D-5A326AFA4293",
                                                         "m_moveSpeed": "00008040"
                                                     }
+                                                },
+                                                {
+                                                    "m_typeId": "9D9E33AD-6E92-4A6A-96CA-A563A067B4C4",
+                                                    "m_value": {
+                                                        "m_profile": {
+                                                            "m_modules": [
+                                                                {
+                                                                    "m_typeId": "7A60A594-45AA-4C97-8E69-FCB9A2EEDEFC",
+                                                                    "m_value": {
+                                                                        "m_automatic": {
+                                                                            "m_override": true,
+                                                                            "m_value": true
+                                                                        },
+                                                                        "m_manualEV100": {
+                                                                            "m_override": true,
+                                                                            "m_value": "00004041"
+                                                                        },
+                                                                        "m_minEV100": {
+                                                                            "m_override": true,
+                                                                            "m_value": "00000041"
+                                                                        },
+                                                                        "m_maxEV100": {
+                                                                            "m_override": true,
+                                                                            "m_value": "00008041"
+                                                                        },
+                                                                        "m_adaptationSpeedUp": {
+                                                                            "m_override": true,
+                                                                            "m_value": "00004040"
+                                                                        },
+                                                                        "m_adaptationSpeedDown": {
+                                                                            "m_override": true,
+                                                                            "m_value": "0000803f"
+                                                                        }
+                                                                    }
+                                                                },
+                                                                {
+                                                                    "m_typeId": "2BA3EC6B-48ED-4C19-AEEA-2D2ADF219E2F",
+                                                                    "m_value": {
+                                                                        "m_saturation": {
+                                                                            "m_override": true,
+                                                                            "m_value": "0000803f"
+                                                                        }
+                                                                    }
+                                                                }
+                                                            ]
+                                                        }
+                                                    }
                                                 }
                                             ],
                                             "m_active": true,
@@ -4361,6 +4409,132 @@
                                                     }
                                                 }
                                             ]
+                                        },
+                                        {
+                                            "m_uuid": "BCAB5A75-8B9C-4B50-B5AD-DEA43AD1E2B8",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Desaturated exposure volume",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "00000000",
+                                                                "y": "00001041",
+                                                                "z": "000040c1",
+                                                                "w": "0000803f"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "00000000",
+                                                                "z": "00000000",
+                                                                "w": "0000803f"
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "D0AEC669-B299-4299-8FF4-2B85EC465F4A",
+                                                    "m_value": {
+                                                        "m_halfExtent": {
+                                                            "x": "0000c040",
+                                                            "y": "0000c040",
+                                                            "z": "00000041"
+                                                        },
+                                                        "m_priority": "00002041",
+                                                        "m_blendDistance": "00008040",
+                                                        "m_weight": "0000803f",
+                                                        "m_profile": {
+                                                            "m_modules": [
+                                                                {
+                                                                    "m_typeId": "7A60A594-45AA-4C97-8E69-FCB9A2EEDEFC",
+                                                                    "m_value": {
+                                                                        "m_compensation": {
+                                                                            "m_override": true,
+                                                                            "m_value": "0000c0bf"
+                                                                        }
+                                                                    }
+                                                                },
+                                                                {
+                                                                    "m_typeId": "2BA3EC6B-48ED-4C19-AEEA-2D2ADF219E2F",
+                                                                    "m_value": {
+                                                                        "m_saturation": {
+                                                                            "m_override": true,
+                                                                            "m_value": "cdcc4c3e"
+                                                                        }
+                                                                    }
+                                                                }
+                                                            ]
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
+                                        },
+                                        {
+                                            "m_uuid": "9DDD4DFE-8705-4959-83E3-BC1C38CCC9FC",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Priority exposure volume",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "00000000",
+                                                                "y": "00001041",
+                                                                "z": "00000000",
+                                                                "w": "0000803f"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "00000000",
+                                                                "z": "00000000",
+                                                                "w": "0000803f"
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "D0AEC669-B299-4299-8FF4-2B85EC465F4A",
+                                                    "m_value": {
+                                                        "m_halfExtent": {
+                                                            "x": "0000c040",
+                                                            "y": "0000c040",
+                                                            "z": "00008040"
+                                                        },
+                                                        "m_priority": "0000a041",
+                                                        "m_blendDistance": "0000a040",
+                                                        "m_weight": "0000803f",
+                                                        "m_profile": {
+                                                            "m_modules": [
+                                                                {
+                                                                    "m_typeId": "7A60A594-45AA-4C97-8E69-FCB9A2EEDEFC",
+                                                                    "m_value": {
+                                                                        "m_compensation": {
+                                                                            "m_override": true,
+                                                                            "m_value": "0000803f"
+                                                                        }
+                                                                    }
+                                                                },
+                                                                {
+                                                                    "m_typeId": "2BA3EC6B-48ED-4C19-AEEA-2D2ADF219E2F",
+                                                                    "m_value": {
+                                                                        "m_saturation": {
+                                                                            "m_override": true,
+                                                                            "m_value": "3333b33f"
+                                                                        }
+                                                                    }
+                                                                }
+                                                            ]
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
                                         }
                                     ]
                                 },

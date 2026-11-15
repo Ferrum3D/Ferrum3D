@@ -1,18 +1,18 @@
 ﻿#pragma once
 #include <Graphics/Core/Fence.h>
-#include <Graphics/Scene/View.h>
+#include <Graphics/Features/PostProcess/PostProcess.h>
 
 namespace FE::Editor
 {
     //! Visibility-based picking and selected mesh silhouettes, installed only on editor camera views.
-    struct SelectionViewModule final : Graphics::ViewModuleBase
+    struct FE_META(Rtti::Hidden{}) SelectionViewModule final : public Graphics::PostProcessModule
     {
         FE_RTTI("07C1627E-C90B-4D1B-AC84-A405A43CDB94");
 
-        explicit SelectionViewModule(Graphics::View* view);
+        explicit SelectionViewModule(Graphics::PostProcessViewModule* parent);
 
         void Update(Graphics::Core::FrameGraphBlackboard& blackboard) override;
-        void AddRenderPasses(Graphics::Core::FrameGraph& graph, Graphics::Core::FrameGraphBlackboard& blackboard) override;
+        void AddPreUpscalePasses(Graphics::Core::FrameGraph& graph, Graphics::Core::FrameGraphBlackboard& blackboard) override;
 
         void SetSelection(festd::span<const uint32_t> objects);
 
@@ -20,6 +20,9 @@ namespace FE::Editor
 
         //! Call only after joining CPU render work; a GPU fence protects the mapped result.
         bool ConsumePick(uint32_t& object);
+
+        //! The module installed on the post-process stack of a view, if both exist.
+        [[nodiscard]] static SelectionViewModule* TryFind(const Graphics::View* view);
 
         [[nodiscard]] bool IsPickPending() const
         {

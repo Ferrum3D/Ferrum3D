@@ -11,6 +11,7 @@
 #include <GameFramework/Components/CameraMovementComponent.h>
 #include <GameFramework/Components/LightComponents.h>
 #include <GameFramework/Components/MeshComponent.h>
+#include <GameFramework/Components/PostProcessComponent.h>
 #include <GameFramework/Components/TransformComponents.h>
 #include <GameFramework/Editor/CameraMovementSystem.h>
 #include <GameFramework/Editor/Controls.h>
@@ -19,7 +20,9 @@
 #include <GameFramework/Systems/CameraMovementSystem.h>
 #include <GameFramework/Systems/CameraSystem.h>
 #include <GameFramework/Systems/MeshSystem.h>
+#include <GameFramework/Systems/PostProcessSystem.h>
 #include <GameFramework/Systems/TransformationSystem.h>
+#include <Graphics/Features/PostProcess/Exposure.h>
 #include <gtest/gtest.h>
 #include <imgui.h>
 #include <limits>
@@ -72,8 +75,8 @@ namespace
 
     struct TestView final : Graphics::View
     {
-        TestView()
-            : View(nullptr)
+        explicit TestView(Graphics::Scene* scene = nullptr)
+            : View(scene)
         {
         }
 
@@ -144,14 +147,14 @@ namespace
 
         Graphics::View* CreateView() override
         {
-            m_views.push_back(Memory::DefaultNew<TestView>());
+            m_views.push_back(Memory::DefaultNew<TestView>(this));
             return m_views.back().Get();
         }
 
 
         Rc<Graphics::View> CreateChildView() override
         {
-            return Rc<Graphics::View>(Memory::DefaultNew<TestView>());
+            return Rc<Graphics::View>(Memory::DefaultNew<TestView>(this));
         }
 
 
@@ -923,4 +926,61 @@ TEST(LocalLights, ComponentCopiesDoNotShareSceneSlots)
     EXPECT_EQ(spotCopy.m_innerAngle, 0.2f);
     EXPECT_EQ(spotCopy.m_outerAngle, 0.4f);
     EXPECT_FALSE(spotCopy.m_light.IsValid());
+}
+
+
+TEST_F(GraphicsFixture, ExtractsCameraProfilesAndOwnsSceneVolumeLifecycle)
+{
+    PostProcessSystem postProcess;
+    m_world.AddSystem(postProcess);
+    auto& registry = m_world.CreateRegistry();
+    const Uuid uuid = Uuid::Random();
+    PostProcessComponent camera;
+    camera.m_profile.m_modules.clear();
+    camera.m_profile.Add<Graphics::Exposure::Settings>().m_compensation = { true, 1 };
+    PostProcessVolumeComponent box;
+    box.m_priority = 20;
+    box.m_profile.Add<Graphics::Exposure::Settings>().m_compensation = { true, 3 };
+    EntityCommandList create(m_world);
+    const auto token = create.CreateEntity(registry, {}, uuid);
+    create.AddComponent(token, TransformComponent{ Transform::Translation(Vector3(0, 3, -8)) });
+    create.AddComponent(token, box);
+    create.AddComponent(m_world.Find(m_cameraUuid)->GetID(), camera);
+    m_world.Submit(std::move(create));
+    ASSERT_TRUE(m_world.CommitBootstrap());
+    Tick();
+
+    const auto* component = m_world.Find(uuid)->FindComponent<const PostProcessVolumeComponent>();
+    const auto handle = component->m_volume;
+    auto& volumes = m_scene.GetScene().GetModules().Find<Graphics::PostProcessVolumesSceneModule>();
+    ASSERT_NE(volumes.FindVolume(handle), nullptr);
+    EXPECT_FLOAT_EQ(volumes.FindVolume(handle)->m_world.GetTranslation().z, -8);
+    auto& stack = CameraView().GetModules().Find<Graphics::PostProcessViewModule>();
+    stack.ResolveSettings();
+    EXPECT_FLOAT_EQ(stack.Find<Graphics::Exposure::PostProcessModule>().GetSettings().m_compensation.m_value, 3);
+
+    EntityCommandList deactivate(m_world);
+    deactivate.SetActive(m_world.Find(uuid)->GetID(), false);
+    m_world.Submit(std::move(deactivate));
+    Tick();
+    EXPECT_EQ(volumes.FindVolume(handle), nullptr);
+    stack.ResolveSettings();
+    EXPECT_FLOAT_EQ(stack.Find<Graphics::Exposure::PostProcessModule>().GetSettings().m_compensation.m_value, 1);
+
+    EntityCommandList activate(m_world);
+    activate.SetActive(m_world.Find(uuid, false)->GetID(), true);
+    m_world.Submit(std::move(activate));
+    Tick();
+    const auto secondHandle = m_world.Find(uuid)->FindComponent<const PostProcessVolumeComponent>()->m_volume;
+    EXPECT_NE(secondHandle.m_generation, handle.m_generation);
+    EXPECT_NE(volumes.FindVolume(secondHandle), nullptr);
+
+    EntityCommandList remove(m_world);
+    remove.Destroy(m_world.Find(uuid)->GetID());
+    remove.RemoveComponent<PostProcessComponent>(m_world.Find(m_cameraUuid)->GetID());
+    m_world.Submit(std::move(remove));
+    Tick();
+    EXPECT_EQ(volumes.FindVolume(secondHandle), nullptr);
+    EXPECT_EQ(stack.GetGlobalVolume().m_modules.size(), 2);
+    m_world.RemoveSystem(postProcess);
 }

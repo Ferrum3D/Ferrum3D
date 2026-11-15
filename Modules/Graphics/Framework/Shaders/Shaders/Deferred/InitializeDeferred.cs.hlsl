@@ -19,7 +19,7 @@ void main(uint3 dispatch : SV_DispatchThreadID)
         const float4 world = mul(float4(ndc, 0.5f, 1), view.m_inverseViewProjection);
         const float3 direction = normalize(world.xyz / world.w - view.m_cameraPosition.xyz);
         const GlobalLightingData lighting = LoadGlobalLighting(GConstants.m_lighting.Load().m_global);
-        const float3 sky = Atmosphere::SkyLuminance(lighting, view.m_cameraPosition.xyz, direction) * Shading::kPreExposure;
+        const float3 sky = Atmosphere::SkyLuminance(lighting, view.m_cameraPosition.xyz, direction);
         const float3 color = unsupported ? float3(1, 0, 1) : min(sky, Shading::kMaxStoredLuminance);
         GConstants.m_output.Store(pixel, color);
     }

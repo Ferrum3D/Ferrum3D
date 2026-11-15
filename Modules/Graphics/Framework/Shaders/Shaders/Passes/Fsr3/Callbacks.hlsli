@@ -24,7 +24,6 @@
 #pragma once
 #include "ffx_core.h"
 #include "fsr3upscaler/ffx_fsr3upscaler_resources.h"
-#include <Shaders/Shading/Exposure.h>
 
 #define s_LinearClamp GConstants.m_linearClamp.Get()
 
@@ -624,7 +623,7 @@ FfxFloat32 SampleDilatedDepth(FfxFloat32x2 fUV)
 
 float Exposure()
 {
-    return Shading::kExposure / Shading::kPreExposure;
+    return GParameters.m_exposure;
 }
 
 // BEGIN: FSR3UPSCALER_BIND_SRV_LANCZOS_LUT

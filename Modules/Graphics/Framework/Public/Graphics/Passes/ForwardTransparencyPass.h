@@ -1,4 +1,5 @@
-#pragma once
+﻿#pragma once
+#include <Graphics/Core/FrameGraph/FrameGraphPass.h>
 #include <Graphics/Scene/View.h>
 
 namespace FE::Graphics::ForwardTransparency
@@ -22,7 +23,7 @@ namespace FE::Graphics::ForwardTransparency
     };
 
 
-    struct ViewModule final : ViewModuleBase
+    struct ViewModule final : public ViewModuleBase
     {
         FE_RTTI("892AE3B6-BBE9-4BD6-82DC-5346AC889AC3");
         explicit ViewModule(View* view);

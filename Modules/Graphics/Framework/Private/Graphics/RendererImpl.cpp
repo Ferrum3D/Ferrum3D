@@ -9,6 +9,7 @@
 #include <Graphics/Core/ResourcePool.h>
 #include <Graphics/Core/ShaderSourceDirectory.h>
 #include <Graphics/Database/Database.h>
+#include <Graphics/Features/PostProcess/PostProcess.h>
 #include <Graphics/Features/Shadows/ScreenSpaceShadow.h>
 #include <Graphics/Features/Shadows/SunShadow.h>
 #include <Graphics/Passes/DeferredShadingPass.h>
@@ -19,7 +20,7 @@
 #include <Graphics/Passes/ImGuiPass.h>
 #include <Graphics/Passes/RendererPassCommon.h>
 #include <Graphics/Passes/SurfaceEvaluationPass.h>
-#include <Graphics/Passes/TonemapPass.h>
+#include <Graphics/Passes/Tonemap.h>
 #include <Graphics/Passes/VisibilityDebug.h>
 #include <Graphics/Passes/VisibilityPass.h>
 #include <Graphics/RendererImpl.h>
@@ -405,6 +406,7 @@ namespace FE::Graphics
         constants.m_inverseViewProjection = view.GetInverseViewProjectionMatrix();
         constants.m_unjitteredViewProjection = constants.m_viewProjection;
         constants.m_previousViewProjection = constants.m_viewProjection;
+        constants.m_exposure = PackedVector4F(1, 1, 0, 0);
         constants.m_cameraPosition = PackedVector4F(Vector4(view.GetCameraTransform().Translation(), 1.0f));
 
         ViewRenderSetup setup;
@@ -442,6 +444,9 @@ namespace FE::Graphics
         blackboard.Add<SceneData*>(&scene.GetRenderData());
         blackboard.Add<SurfaceEvaluationInputs>();
 
+        // Views whose scene passes are missing or skipped still present the background.
+        ClearMainTargets(graph, viewData);
+
         view.Update(blackboard);
 
         scene.GetModules().ForEachActive([&](SceneModuleBase& module) {
@@ -460,11 +465,9 @@ namespace FE::Graphics
         SunShadow::AddDebugPasses(graph, blackboard);
         DeferredShading::AddPasses(graph, blackboard);
         ForwardTransparency::AddPasses(graph, blackboard);
-        Tonemap::AddPasses(graph, blackboard);
-        view.GetModules().ForEachActive([&](ViewModuleBase& module) {
-            module.AddRenderPasses(graph, blackboard);
-        });
+        PostProcess::AddPreUpscalePasses(graph, blackboard);
         Fsr3::AddPasses(graph, blackboard);
+        PostProcess::AddPostUpscalePasses(graph, blackboard);
         ImGuiPass::AddPasses(graph, blackboard);
 
         // Offscreen output must precede UI passes that sample it in this same graph.

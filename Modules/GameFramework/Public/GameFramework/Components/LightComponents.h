@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <Framework/Entities/EntityComponentRegistry.h>
 #include <Graphics/Features/Lighting/LocalLightingSceneModule.h>
 
@@ -7,7 +7,7 @@ namespace FE::GameFramework
     using LightUnit = Graphics::LightUnit;
     using LightColorMode = Graphics::LightColorMode;
 
-    struct PointLightComponent final : Graphics::LocalLightParameters
+    struct PointLightComponent final : public Graphics::LocalLightParameters
     {
         FE_RTTI_Reflect("01983C05-87C8-410F-9ED1-822A133691B9");
         FE_RTTI_Serialize();
@@ -23,7 +23,7 @@ namespace FE::GameFramework
 
 
     //! Emission follows local +Z. Angles are half-angles in radians; scale does not change the range.
-    struct SpotLightComponent final : Graphics::LocalLightParameters
+    struct SpotLightComponent final : public Graphics::LocalLightParameters
     {
         FE_RTTI_Reflect("8FE31BCE-BAAD-4AE8-8437-BA465D5B1773");
         FE_RTTI_Serialize();

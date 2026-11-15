@@ -84,7 +84,9 @@ TEST(Fsr3Upscaler, PreservesHdrAcrossHistoryResetResizeAndNativeAA)
         else if (frame >= 3)
             outputSize = resizedSize;
 
-        const PackedVector4F value = frame >= 2 ? changedColor : initialColor;
+        const float preExposure = frame == 1 ? 0.25f : (frame == 5 ? 0.5f : 1.0f);
+        const PackedVector4F sceneColor = frame >= 2 ? changedColor : initialColor;
+        const PackedVector4F value(sceneColor.x * preExposure, sceneColor.y * preExposure, sceneColor.z * preExposure, 1);
 
         queue->BeginFrame();
         graph->BeginFrame();
@@ -95,7 +97,9 @@ TEST(Fsr3Upscaler, PreservesHdrAcrossHistoryResetResizeAndNativeAA)
         Fsr3::AddPasses(*graph, blackboard);
         EXPECT_EQ(blackboard.TryGet<Fsr3::Output>(), nullptr);
 
-        ViewData camera{};
+        // The upscaler reads the exposure from the view constants once the view is prepared.
+        ViewData& camera = blackboard.Add<ViewData>();
+        camera.m_exposure = PackedVector4F(preExposure, preExposure, 0, 0);
         camera.m_viewProjection = view->GetViewProjectionMatrix();
         camera.m_unjitteredViewProjection = camera.m_viewProjection;
         camera.m_previousViewProjection = camera.m_viewProjection;

@@ -17,6 +17,7 @@
 #include <Graphics/Core/Viewport.h>
 #include <Graphics/Features/Lighting/GlobalLightingSceneModule.h>
 #include <Graphics/Features/Mesh/MeshSceneModule.h>
+#include <Graphics/Features/PostProcess/Exposure.h>
 #include <Graphics/Features/Shadows/SunShadow.h>
 #include <Graphics/Materials/MaterialInstance.h>
 #include <Graphics/Passes/DeferredShadingPass.h>
@@ -24,7 +25,7 @@
 #include <Graphics/Passes/Fsr3UpscalerPass.h>
 #include <Graphics/Passes/GBufferDebugPass.h>
 #include <Graphics/Passes/SurfaceEvaluationPass.h>
-#include <Graphics/Passes/TonemapPass.h>
+#include <Graphics/Passes/Tonemap.h>
 #include <Graphics/Passes/VisibilityDebug.h>
 #include <Graphics/Passes/VisibilityPass.h>
 #include <Graphics/Renderer.h>
@@ -162,6 +163,8 @@ namespace
             m_view->GetModules().Add<SunShadow::ViewModule>();
             m_view->GetModules().Add<Visibility::DebugViewModule>();
             m_view->GetModules().Add<GBufferDebug::ViewModule>();
+            m_view->GetModules().Add<PostProcessViewModule>();
+            m_view->GetModules().Find<PostProcessViewModule>().GetGlobalVolume().Add<Exposure::Settings>();
             m_view->GetModules().Add<Tonemap::ViewModule>();
             m_view->GetModules().Add<Fsr3::ViewModule>();
             if (const auto debugMode = Cli::GetValue("--visibility-debug"); debugMode && *debugMode != "deferred")

@@ -28,6 +28,7 @@ namespace FE::Graphics::Fsr3
         uint64_t m_lastFence = 0;
         uint64_t m_previousTicks = 0;
         uint32_t m_frameIndex = 0;
+        float m_previousPreExposure = 1;
         bool m_isValid = false;
     };
 
@@ -197,7 +198,6 @@ namespace FE::Graphics::Fsr3
             parameters.m_tanHalfFOV = 1.0f / projection.m_11;
             parameters.m_viewSpaceToMetersFactor = 1.0f;
 
-            // The fixed exposure never changes between frames.
             parameters.m_deltaPreExposure = 1.0f;
             parameters.m_velocityFactor = 1.0f;
             parameters.m_reactivenessScale = 1.0f;
@@ -600,7 +600,7 @@ namespace FE::Graphics::Fsr3
 
     void AddPasses(Core::FrameGraph& graph, Core::FrameGraphBlackboard& blackboard)
     {
-        const PassData* data = blackboard.TryGet<PassData>();
+        PassData* data = blackboard.TryGet<PassData>();
         if (data == nullptr)
             return;
 
@@ -617,8 +617,14 @@ namespace FE::Graphics::Fsr3
         History& history = *data->m_history;
         RendererViewData& view = blackboard.Get<RendererViewData>();
 
+        // Exposure is read here, once every view module has prepared the view, so module order does not matter.
+        const PackedVector4F exposure = blackboard.Get<ViewData>().m_exposure;
+        data->m_parameters.m_deltaPreExposure = data->m_hasHistory ? exposure.y / history.m_previousPreExposure : 1.0f;
+        data->m_parameters.m_exposure = exposure.x / Math::Max(exposure.y, 1.0e-20f);
+        history.m_previousPreExposure = exposure.y;
+
         FrameResources frame = CreateFrameResources(graph, *data);
-        frame.m_color = view.m_mainColorTarget;
+        frame.m_color = view.m_outputColorTarget;
         frame.m_depth = view.m_mainDepthTarget;
         frame.m_motion = surface->m_motion.Get();
         SelectMasks(blackboard, frame);

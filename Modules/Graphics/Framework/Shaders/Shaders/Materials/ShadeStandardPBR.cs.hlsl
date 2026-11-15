@@ -19,9 +19,9 @@ void main(uint3 dispatch : SV_GroupID, uint lane : SV_GroupIndex)
     material.m_surface.m_perceptualRoughness = surface.m_roughness;
     material.m_surface.m_worldSpaceNormal = surface.m_normal;
     material.m_ambientOcclusion = surface.m_ambientOcclusion;
-    material.m_emissive = surface.m_emissive * Shading::kPreExposure;
-
     const ViewData view = GConstants.m_view.Load();
+    material.m_emissive = surface.m_emissive * view.m_exposure.y;
+
     const float2 viewportPosition = (float2(pixel) + 0.5f - view.m_viewport.xy) / view.m_viewport.zw;
     const float2 ndc = viewportPosition * float2(2, -2) + float2(-1, 1);
     const float depth = GConstants.m_depth.Load(uint3(pixel, 0));

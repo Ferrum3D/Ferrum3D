@@ -3,7 +3,7 @@
 
 namespace FE::Framework
 {
-    struct WorldTimeService final : WorldService
+    struct WorldTimeService final : public WorldService
     {
         FE_RTTI("5275A073-5DCD-400F-A0A4-9753AFD8A171");
 

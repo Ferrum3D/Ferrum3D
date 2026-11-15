@@ -52,7 +52,6 @@ namespace FE::Graphics
         [[nodiscard]] const GlobalLightingParameters& GetParameters() const;
 
         void Update() override;
-        void UpdateRenderData(Core::FrameGraph& graph, Core::RingUploader& uploader) override;
         void PrepareRenderView(Core::FrameGraph& graph, Core::FrameGraphBlackboard& blackboard,
                                Core::RingUploader& uploader) override;
 
@@ -61,7 +60,6 @@ namespace FE::Graphics
 
         GlobalLightingParameters m_parameters;
         GlobalLightingData m_renderData{};
-        ConstantsPtr<GlobalLightingData> m_constants;
         bool m_dirty = true;
     };
 } // namespace FE::Graphics

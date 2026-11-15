@@ -1,9 +1,9 @@
-#pragma once
+﻿#pragma once
 #include <Framework/Entities/EntityWorld.h>
 
 namespace FE::GameFramework
 {
-    struct PhysicsSystem final : Framework::WorldSystem
+    struct PhysicsSystem final : public Framework::WorldSystem
     {
         FE_RTTI("EF92DC49-16FD-4DF7-98DE-AC50D718F2C0");
 

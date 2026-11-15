@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <Core/IO/Path.h>
 #include <Core/Memory/PoolAllocator.h>
 #include <Graphics/Core/PipelineFactory.h>
@@ -18,7 +18,7 @@ namespace FE::Graphics::Vulkan
     struct ShaderLibrary;
     struct DescriptorManager;
 
-    struct PipelineFactory final : Core::PipelineFactory
+    struct PipelineFactory final : public Core::PipelineFactory
     {
         FE_RTTI("437E4387-BDE0-42DA-8986-FA909D8BFEDE");
 

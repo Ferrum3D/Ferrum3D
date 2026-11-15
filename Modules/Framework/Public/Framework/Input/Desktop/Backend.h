@@ -1,11 +1,11 @@
-#pragma once
+﻿#pragma once
 #include <Framework/Application/Core/PlatformEvent.h>
 #include <Framework/Input/Core/Backend.h>
 #include <festd/vector.h>
 
 namespace FE::Input::Desktop
 {
-    struct Backend final : Core::Backend
+    struct Backend final : public Core::Backend
     {
         [[nodiscard]] festd::span<const Core::DeviceKind> EnumerateDevices() const override;
 

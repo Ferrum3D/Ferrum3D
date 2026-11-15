@@ -54,7 +54,7 @@ void main(uint3 dispatch : SV_DispatchThreadID)
     const float2 screenNdc = ((float2(pixel) + 0.5f - view.m_viewport.xy) / view.m_viewport.zw) * float2(2, -2) + float2(-1, 1);
     const float4 skyWorld = mul(float4(screenNdc, 0.5f, 1), view.m_inverseViewProjection);
     const float3 skyDirection = normalize(skyWorld.xyz / skyWorld.w - view.m_cameraPosition.xyz);
-    float3 expected = Atmosphere::SkyLuminance(lighting, view.m_cameraPosition.xyz, skyDirection) * Shading::kPreExposure;
+    float3 expected = Atmosphere::SkyLuminance(lighting, view.m_cameraPosition.xyz, skyDirection);
     expected = min(expected, Shading::kMaxStoredLuminance);
     if (GConstants.m_empty == 0 && index % 7 != 0)
     {
@@ -66,7 +66,7 @@ void main(uint3 dispatch : SV_DispatchThreadID)
             const float4 world = mul(float4(screenNdc, depth, 1), view.m_inverseViewProjection);
             const float nDotL = saturate(dot(float3(0, 0, -1), lighting.m_directionIlluminance.xyz));
             expected = baseColor * Atmosphere::DirectionalIlluminance(lighting, world.xyz / world.w)
-                * (nDotL * Shading::kPreExposure / Atmosphere::kPi);
+                * (nDotL / Atmosphere::kPi);
         }
         else
         {
@@ -77,7 +77,7 @@ void main(uint3 dispatch : SV_DispatchThreadID)
             material.m_surface.m_perceptualRoughness = 140.0f / 255.0f;
             material.m_surface.m_worldSpaceNormal = float3(0, 0, -1);
             material.m_ambientOcclusion = 34.0f / 255.0f;
-            material.m_emissive = (index & 1) != 0 ? float3(32, 64, 128) * Shading::kPreExposure : 0;
+            material.m_emissive = (index & 1) != 0 ? float3(32, 64, 128) * view.m_exposure.y : 0;
             const float2 ndc = float2(2 * (float(pixel.x) + 0.5f - 3) / 251 - 1, 1 - 2 * (float(pixel.y) + 0.5f - 5) / 119);
             const float depth = 0.2f + 0.6f * float(pixel.x) / float(GConstants.m_resolution.x);
 #if CAMERA_PROBE

@@ -1,4 +1,4 @@
-#include <Core/CLI/CommandLine.h>
+﻿#include <Core/CLI/CommandLine.h>
 #include <Core/Jobs/Jobs.h>
 #include <Core/Memory/FiberTempAllocator.h>
 #include <Core/Threading/Thread.h>
@@ -38,7 +38,7 @@ namespace FE::Framework
 
 
         //! @brief Main-thread or worker job for one traversal; lives in the epoch arena and is destroyed on completion.
-        struct TraversalJob final : Jobs::JobNode
+        struct TraversalJob final : public Jobs::JobNode
         {
             EntityScheduler* m_scheduler;
             void (EntityScheduler::*m_execute)(uint32_t);
@@ -72,7 +72,7 @@ namespace FE::Framework
                 return 0;
             }
 
-            struct BatchJob final : Jobs::JobNode
+            struct BatchJob final : public Jobs::JobNode
             {
                 TVisit* m_visit = nullptr;
                 uint32_t m_batch = 0;

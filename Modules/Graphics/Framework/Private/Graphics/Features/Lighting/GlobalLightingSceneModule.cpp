@@ -1,6 +1,7 @@
 #include <Graphics/Core/FrameGraph/FrameGraph.h>
 #include <Graphics/Features/Lighting/GlobalLightingSceneModule.h>
 #include <Graphics/Features/Lighting/HosekSky.h>
+#include <Shaders/Scene/ViewData.h>
 #include <cmath>
 
 namespace FE::Graphics
@@ -98,16 +99,12 @@ namespace FE::Graphics
     }
 
 
-    void GlobalLightingSceneModule::UpdateRenderData(Core::FrameGraph& graph, Core::RingUploader&)
-    {
-        m_constants = graph.CreateConstants(m_renderData);
-    }
-
-
-    void GlobalLightingSceneModule::PrepareRenderView(Core::FrameGraph&, Core::FrameGraphBlackboard& blackboard,
+    void GlobalLightingSceneModule::PrepareRenderView(Core::FrameGraph& graph, Core::FrameGraphBlackboard& blackboard,
                                                       Core::RingUploader&)
     {
-        blackboard.Add<ConstantsPtr<GlobalLightingData>>(m_constants);
+        GlobalLightingData lighting = m_renderData;
+        lighting.m_directionIlluminance.w *= blackboard.Get<ViewData>().m_exposure.y;
+        blackboard.Add<ConstantsPtr<GlobalLightingData>>(graph.CreateConstants(lighting));
     }
 
 

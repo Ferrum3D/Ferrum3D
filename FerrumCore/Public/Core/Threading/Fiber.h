@@ -7,7 +7,7 @@
 
 namespace FE::Threading
 {
-    struct FiberHandle final : TypedHandle<FiberHandle, uint32_t>
+    struct FiberHandle final : public TypedHandle<FiberHandle, uint32_t>
     {
     };
 

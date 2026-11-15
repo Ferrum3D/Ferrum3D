@@ -1,3 +1,4 @@
+#include <GameFramework/Components/PostProcessComponent.h>
 #include <GameFramework/Services/WorldGraphicsSceneService.h>
 #include <Graphics/Assets/Streamers.h>
 #include <Graphics/Features/Lighting/LocalLightingSceneModule.h>
@@ -8,7 +9,7 @@
 #include <Graphics/Passes/Fsr3UpscalerPass.h>
 #include <Graphics/Passes/GBufferDebugPass.h>
 #include <Graphics/Passes/SurfaceEvaluationPass.h>
-#include <Graphics/Passes/TonemapPass.h>
+#include <Graphics/Passes/Tonemap.h>
 #include <Graphics/Passes/VisibilityDebug.h>
 #include <Graphics/Passes/VisibilityPass.h>
 #include <Graphics/Renderer.h>
@@ -102,6 +103,8 @@ namespace FE::GameFramework
         view->GetModules().Add<Graphics::SunShadow::ViewModule>();
         view->GetModules().Add<Graphics::Visibility::DebugViewModule>();
         view->GetModules().Add<Graphics::GBufferDebug::ViewModule>();
+        view->GetModules().Add<Graphics::PostProcessViewModule>();
+        view->GetModules().Find<Graphics::PostProcessViewModule>().SetGlobalVolume(PostProcessComponent{}.m_profile);
         view->GetModules().Add<Graphics::Tonemap::ViewModule>();
         view->GetModules().Add<Graphics::Fsr3::ViewModule>();
         view->SetEnabled(false);
@@ -117,6 +120,7 @@ namespace FE::GameFramework
         scene->GetModules().Add<Graphics::MeshSceneModule>();
         scene->GetModules().Add<Graphics::GlobalLightingSceneModule>();
         scene->GetModules().Add<Graphics::LocalLightingSceneModule>();
+        scene->GetModules().Add<Graphics::PostProcessVolumesSceneModule>();
         return scene;
     }
 

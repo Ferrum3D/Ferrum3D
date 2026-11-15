@@ -1,10 +1,10 @@
 #pragma once
-#include <Graphics/Scene/View.h>
+#include <Graphics/Features/PostProcess/PostProcess.h>
 
 namespace FE::Graphics::ChildViewProbe
 {
     //! Renders a child view from the pass setup of its parent and records what the child's setup published.
-    struct ViewModule final : public ViewModuleBase
+    struct ViewModule final : public PostProcessModule
     {
         FE_RTTI("8959836C-EC57-45A5-9381-DF571ABA3388");
 
@@ -15,10 +15,10 @@ namespace FE::Graphics::ChildViewProbe
         bool m_isChildOrthographic = false;
         bool m_isParentBlackboardSeparate = false;
 
-        explicit ViewModule(View* view);
+        explicit ViewModule(PostProcessViewModule* parent);
 
         void Update(Core::FrameGraphBlackboard& blackboard) override;
-        void AddRenderPasses(Core::FrameGraph& graph, Core::FrameGraphBlackboard& blackboard) override;
+        void AddPreUpscalePasses(Core::FrameGraph& graph, Core::FrameGraphBlackboard& blackboard) override;
 
     private:
         void DoRelease() override;

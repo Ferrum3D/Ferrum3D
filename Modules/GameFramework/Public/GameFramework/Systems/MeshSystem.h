@@ -1,11 +1,11 @@
-#pragma once
+﻿#pragma once
 #include <Framework/Entities/EntityWorld.h>
 #include <GameFramework/Phases.h>
 
 namespace FE::GameFramework
 {
     //! @brief Register meshes and submit changed scene matrices/materials after Transformation.
-    struct MeshSystem final : Framework::WorldSystem
+    struct MeshSystem final : public Framework::WorldSystem
     {
         FE_RTTI("AA875EA6-B101-432B-9D55-BC6A84CDEFE8");
 
