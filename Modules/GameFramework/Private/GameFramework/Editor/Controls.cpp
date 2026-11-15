@@ -1,4 +1,4 @@
-#include <Core/Math/Aabb.h>
+﻿#include <Core/Math/Aabb.h>
 #include <Core/Math/Color.h>
 #include <Core/Math/Obb.h>
 #include <Core/Math/Sphere.h>
@@ -15,13 +15,42 @@ namespace FE::Editor
 {
     namespace
     {
+        //! Ctrl+Click text input parses "inf", "nan" and overflowing literals. Such edits are dropped here, so engine code
+        //! can trust inspected values to be finite. Controls edit a copy, which is discarded when they report no change.
+        template<std::floating_point T>
+        bool AcceptFinite(const bool changed, const T* values, const uint32_t count)
+        {
+            if (!changed)
+                return false;
+
+            for (uint32_t index = 0; index < count; ++index)
+            {
+                if (!std::isfinite(values[index]))
+                    return false;
+            }
+
+            return true;
+        }
+
+
+        bool DragFloats(const char* label, float* values, const uint32_t count, const float speed)
+        {
+            return AcceptFinite(ImGui::DragScalarN(label, ImGuiDataType_Float, values, count, speed), values, count);
+        }
+
+
         template<class T, ImGuiDataType TDataType>
         bool DrawScalar(const char* label, void* value)
         {
             if constexpr (std::same_as<T, float>)
             {
                 const float speed = Math::Max(std::abs(*static_cast<float*>(value)) * 0.01f, 0.000001f);
-                return ImGui::DragScalar(label, TDataType, value, speed, nullptr, nullptr, "%.6g");
+                const bool changed = ImGui::DragScalar(label, TDataType, value, speed, nullptr, nullptr, "%.6g");
+                return AcceptFinite(changed, static_cast<float*>(value), 1);
+            }
+            else if constexpr (std::floating_point<T>)
+            {
+                return AcceptFinite(ImGui::DragScalar(label, TDataType, value, 0.05f), static_cast<T*>(value), 1);
             }
             else
             {
@@ -35,20 +64,14 @@ namespace FE::Editor
         {
             if constexpr (TDataType == ImGuiDataType_Float)
             {
-                const auto* values = static_cast<T*>(value)->m_values;
+                auto* values = static_cast<T*>(value)->m_values;
                 float magnitude = 0;
                 for (uint32_t index = 0; index < TCount; ++index)
                     magnitude = Math::Max(magnitude, std::abs(values[index]));
 
                 const float speed = Math::Max(magnitude * 0.01f, 0.000001f);
-                return ImGui::DragScalarN(label,
-                                          TDataType,
-                                          static_cast<T*>(value)->m_values,
-                                          TCount,
-                                          speed,
-                                          nullptr,
-                                          nullptr,
-                                          "%.6g");
+                const bool changed = ImGui::DragScalarN(label, TDataType, values, TCount, speed, nullptr, nullptr, "%.6g");
+                return AcceptFinite(changed, values, TCount);
             }
             else
             {
@@ -65,14 +88,15 @@ namespace FE::Editor
 
         bool DrawColor(const char* label, void* value)
         {
-            return ImGui::ColorEdit4(label, static_cast<Color4F*>(value)->m_values, ImGuiColorEditFlags_Float);
+            float* values = static_cast<Color4F*>(value)->m_values;
+            return AcceptFinite(ImGui::ColorEdit4(label, values, ImGuiColorEditFlags_Float), values, 4);
         }
 
 
         bool DrawQuaternion(const char* label, void* value)
         {
             Quaternion candidate = *static_cast<Quaternion*>(value);
-            if (!ImGui::DragFloat4(label, candidate.m_values, 0.01f))
+            if (!DragFloats(label, candidate.m_values, 4, 0.01f))
                 return false;
 
             const float lengthSquared = Math::LengthSquared(candidate);
@@ -90,9 +114,9 @@ namespace FE::Editor
                 return false;
 
             auto& transform = *static_cast<Transform*>(value);
-            bool changed = ImGui::DragFloat3("Translation", transform.m_translationScale.m_values, 0.05f);
+            bool changed = DragFloats("Translation", transform.m_translationScale.m_values, 3, 0.05f);
             changed |= DrawQuaternion("Rotation", &transform.m_rotation);
-            changed |= ImGui::DragFloat("Scale", &transform.m_translationScale.w, 0.01f);
+            changed |= DragFloats("Scale", &transform.m_translationScale.w, 1, 0.01f);
             ImGui::TreePop();
             return changed;
         }
@@ -106,7 +130,7 @@ namespace FE::Editor
             auto& matrix = *static_cast<Matrix4x4*>(value);
             bool changed = false;
             for (uint32_t index = 0; index < 4; ++index)
-                changed |= ImGui::DragFloat4(Fmt::FixedFormat("Row {}", index).c_str(), matrix.m_rows[index].m_values, 0.05f);
+                changed |= DragFloats(Fmt::FixedFormat("Row {}", index).c_str(), matrix.m_rows[index].m_values, 4, 0.05f);
 
             ImGui::TreePop();
             return changed;
@@ -120,8 +144,8 @@ namespace FE::Editor
                 return false;
 
             auto& bounds = *static_cast<T*>(value);
-            bool changed = ImGui::DragFloat3("Min", bounds.min.m_values, 0.05f);
-            changed |= ImGui::DragFloat3("Max", bounds.max.m_values, 0.05f);
+            bool changed = DragFloats("Min", bounds.min.m_values, 3, 0.05f);
+            changed |= DragFloats("Max", bounds.max.m_values, 3, 0.05f);
             ImGui::TreePop();
             return changed;
         }
@@ -133,8 +157,8 @@ namespace FE::Editor
                 return false;
 
             auto& bounds = *static_cast<Obb*>(value);
-            bool changed = ImGui::DragFloat3("Center", bounds.center.m_values, 0.05f);
-            changed |= ImGui::DragFloat3("Extents", bounds.extents.m_values, 0.05f);
+            bool changed = DragFloats("Center", bounds.center.m_values, 3, 0.05f);
+            changed |= DragFloats("Extents", bounds.extents.m_values, 3, 0.05f);
             changed |= DrawQuaternion("Rotation", &bounds.rotation);
             ImGui::TreePop();
             return changed;
@@ -147,8 +171,8 @@ namespace FE::Editor
                 return false;
 
             auto& sphere = *static_cast<Sphere*>(value);
-            bool changed = ImGui::DragFloat3("Center", sphere.m_centerRadius.m_values, 0.05f);
-            changed |= ImGui::DragFloat("Radius", &sphere.m_centerRadius.w, 0.05f);
+            bool changed = DragFloats("Center", sphere.m_centerRadius.m_values, 3, 0.05f);
+            changed |= DragFloats("Radius", &sphere.m_centerRadius.w, 1, 0.05f);
             ImGui::TreePop();
             return changed;
         }
@@ -294,7 +318,6 @@ namespace FE::Editor
                 return true;
             }
 
-
             bool BeginTree(const char* label) const
             {
                 if (m_context.m_expandAll)
@@ -303,20 +326,17 @@ namespace FE::Editor
                 return ImGui::TreeNode(label);
             }
 
-
             void PushStep(const Rtti::PathStep::Kind kind, const uint32_t index)
             {
                 m_path.push_back({ kind, index });
                 ImGui::PushID(static_cast<int>(festd::to_underlying(kind) << 24 | index));
             }
 
-
             void PopStep()
             {
                 ImGui::PopID();
                 m_path.pop_back();
             }
-
 
             void DrawValue(const char* label, const Rtti::Type& type, const void* value, const bool readOnly)
             {
@@ -329,7 +349,6 @@ namespace FE::Editor
                 ImGui::EndDisabled();
             }
 
-
             void DrawLeaf(const char* label, const Rtti::Type& type, const void* value, const DrawControl draw)
             {
                 alignas(16) std::byte copy[InspectorEdit::kMaxSize];
@@ -340,7 +359,6 @@ namespace FE::Editor
                 m_edit.m_size = type.m_size;
                 memcpy(m_edit.m_value, copy, type.m_size);
             }
-
 
             void DrawShape(const char* label, const Rtti::Type& type, const void* value)
             {
@@ -385,7 +403,6 @@ namespace FE::Editor
                 }
             }
 
-
             //! Bases are flattened into the most derived type, so a base is drawn with its own fields only.
             void DrawStruct(const Rtti::Type& type, const void* value, const void* runtimeValue, const bool includeBases)
             {
@@ -419,7 +436,6 @@ namespace FE::Editor
                 }
             }
 
-
             void DrawBase(const Rtti::Type& type, const uint32_t baseIndex, const void* value)
             {
                 const Rtti::PathStep step{ Rtti::PathStep::Kind::kBase, baseIndex };
@@ -436,7 +452,6 @@ namespace FE::Editor
 
                 PopStep();
             }
-
 
             void DrawEnum(const char* label, const Rtti::Type& type, const void* value)
             {
@@ -464,7 +479,6 @@ namespace FE::Editor
                 ImGui::EndCombo();
             }
 
-
             void AssignEnum(const Rtti::Type& type, const void* value, const int64_t underlying)
             {
                 if (!BeginEdit(InspectorEdit::Kind::kAssign))
@@ -474,7 +488,6 @@ namespace FE::Editor
                 memcpy(m_edit.m_value, value, type.m_size);
                 type.TryGetShape<Rtti::EnumShape>()->m_set(m_edit.m_value, underlying);
             }
-
 
             void DrawString(const char* label, const Rtti::StringShape& shape, const void* value)
             {
@@ -490,7 +503,6 @@ namespace FE::Editor
 
                 m_edit.m_text = festd::fixed_string{ input, static_cast<uint32_t>(strlen(input)) };
             }
-
 
             void DrawHandle(const char* label, const Rtti::Type& type, const void* value)
             {
@@ -510,7 +522,6 @@ namespace FE::Editor
                 if (ImGui::InputTextWithHint(label, "None", input, sizeof(input), flags))
                     SetHandle(Uuid::Parse(festd::ascii_view{ input, static_cast<uint32_t>(strlen(input)) }), current);
             }
-
 
             void DrawAssetPicker(const char* label, const Rtti::TypeID assetType, const Uuid current)
             {
@@ -546,13 +557,11 @@ namespace FE::Editor
                 ImGui::EndCombo();
             }
 
-
             void SetHandle(const Uuid handle, const Uuid current)
             {
                 if (handle != current && BeginEdit(InspectorEdit::Kind::kSetHandle))
                     m_edit.m_handle = handle;
             }
-
 
             void DrawElements(const char* label, const Rtti::Type& type, const void* value)
             {
@@ -583,7 +592,6 @@ namespace FE::Editor
                 ImGui::TreePop();
             }
 
-
             void DrawEraseButton(const uint32_t index)
             {
                 ImGui::PushID(static_cast<int>(index));
@@ -594,7 +602,6 @@ namespace FE::Editor
                 ImGui::PopID();
                 ImGui::SameLine();
             }
-
 
             void DrawVariant(const char* label, const Rtti::VariantShape& shape, const void* value)
             {
@@ -625,13 +632,11 @@ namespace FE::Editor
                 ImGui::Unindent();
             }
 
-
             void SetAlternative(const uint32_t index)
             {
                 if (BeginEdit(InspectorEdit::Kind::kSetAlternative))
                     m_edit.m_index = index;
             }
-
 
             void DrawDynamic(const char* label, const Rtti::DynamicShape& shape, const void* value)
             {
@@ -672,7 +677,6 @@ namespace FE::Editor
                 PopStep();
                 ImGui::Unindent();
             }
-
 
             void SetDynamicType(const Rtti::Type* type)
             {

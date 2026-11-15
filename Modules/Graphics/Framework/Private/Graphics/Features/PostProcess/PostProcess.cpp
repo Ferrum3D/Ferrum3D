@@ -1,6 +1,5 @@
 #include <Graphics/Features/PostProcess/PostProcess.h>
 #include <Graphics/Features/PostProcess/PostProcessVolumesSceneModule.h>
-#include <cmath>
 
 namespace FE::Graphics
 {
@@ -42,7 +41,7 @@ namespace FE::Graphics
 
     void FloatOverride::Blend(const FloatOverride& source, const float weight)
     {
-        if (source.m_override && std::isfinite(source.m_value))
+        if (source.m_override)
             m_value += (source.m_value - m_value) * weight;
     }
 

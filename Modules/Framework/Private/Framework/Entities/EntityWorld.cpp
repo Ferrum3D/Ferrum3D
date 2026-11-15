@@ -629,11 +629,9 @@ namespace FE::Framework
                                       void (*schedule)(void*, EntityWorld&), void* callable)
     {
         FE_AssertDebug(Threading::IsMainThread() && !m_impl->m_schedule.IsUpdating());
-
-        const bool validDelta = std::isfinite(deltaSeconds) && deltaSeconds >= 0;
-        const bool validStep = std::isfinite(fixedDeltaSeconds) && fixedDeltaSeconds > 0;
-        if (!validDelta || !validStep || maxSteps == 0)
-            return false;
+        FE_AssertDebug(std::isfinite(deltaSeconds) && deltaSeconds >= 0);
+        FE_AssertDebug(std::isfinite(fixedDeltaSeconds) && fixedDeltaSeconds > 0);
+        FE_AssertDebug(maxSteps > 0);
 
         const double stepSeconds = fixedDeltaSeconds;
         m_impl->m_fixedAccumulator += Math::Min(deltaSeconds, stepSeconds * maxSteps);

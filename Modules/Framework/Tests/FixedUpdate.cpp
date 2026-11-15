@@ -1,6 +1,5 @@
 #include <Framework/Entities/EntityWorld.h>
 #include <gtest/gtest.h>
-#include <limits>
 
 using namespace FE;
 using namespace FE::Framework;
@@ -108,21 +107,4 @@ TEST(EntityFixedUpdate, AccumulatesFractionsAndCapsCatchUp)
     ASSERT_TRUE(other.RunFixedUpdates(0.0625, schedule, 0.125f, 3));
     EXPECT_EQ(steps, 7u);
     EXPECT_EQ(other.GetEpoch(), 0u);
-}
-
-
-TEST(EntityFixedUpdate, InvalidTimingDoesNotAdvanceOrConsumeAccumulatedTime)
-{
-    EntityWorld world;
-    const auto schedule = [](EntityWorld&) {};
-    ASSERT_TRUE(world.RunFixedUpdates(0.0625, schedule, 0.125f));
-    EXPECT_FALSE(world.RunFixedUpdates(-1, schedule, 0.125f));
-    EXPECT_FALSE(world.RunFixedUpdates(std::numeric_limits<float>::infinity(), schedule, 0.125f));
-    EXPECT_FALSE(world.RunFixedUpdates(std::numeric_limits<double>::quiet_NaN(), schedule, 0.125f));
-    EXPECT_FALSE(world.RunFixedUpdates(1, schedule, 0));
-    EXPECT_FALSE(world.RunFixedUpdates(1, schedule, std::numeric_limits<float>::infinity()));
-    EXPECT_FALSE(world.RunFixedUpdates(1, schedule, 0.125f, 0));
-    EXPECT_EQ(world.GetEpoch(), 0u);
-    ASSERT_TRUE(world.RunFixedUpdates(0.0625, schedule, 0.125f));
-    EXPECT_EQ(world.GetEpoch(), 1u);
 }

@@ -37,6 +37,7 @@ cmake-build/
 
 *.ferrum-test-file.bin
 .luaurc
+imgui.ini
 
 # Local asset build state, staging and asset server state
 .ferrum-build/

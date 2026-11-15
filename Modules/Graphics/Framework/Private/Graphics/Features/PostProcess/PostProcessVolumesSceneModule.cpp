@@ -1,5 +1,4 @@
 #include <Graphics/Features/PostProcess/PostProcessVolumesSceneModule.h>
-#include <cmath>
 
 namespace FE::Graphics
 {
@@ -27,16 +26,10 @@ namespace FE::Graphics
         if (!bounds.m_isValid)
             return 0;
 
-        if (!std::isfinite(m_weight) || !std::isfinite(m_blendDistance) || !std::isfinite(m_priority))
-            return 0;
-
         // Orthogonal box axes keep blend distance in world units, including nonuniform scale.
         const Vector3 local = Math::Rotate(position - bounds.m_center, Math::Conjugate(bounds.m_rotation));
         const Vector3 outside = Math::Max(Math::Abs(local) - bounds.m_extent, Vector3::kZero);
         const float distance = Math::Length(outside);
-        if (!std::isfinite(distance))
-            return 0;
-
         const float blend =
             m_blendDistance > 0 ? Math::Clamp(1 - distance / m_blendDistance, 0.0f, 1.0f) : (distance == 0 ? 1.0f : 0.0f);
         return Math::Clamp(m_weight, 0.0f, 1.0f) * blend;

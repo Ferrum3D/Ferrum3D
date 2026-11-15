@@ -25,7 +25,6 @@
 #include <Graphics/Features/PostProcess/Exposure.h>
 #include <gtest/gtest.h>
 #include <imgui.h>
-#include <limits>
 
 using namespace FE;
 using namespace FE::Framework;
@@ -759,9 +758,6 @@ TEST(GlobalLighting, RejectsInvalidPhysicalParameters)
     EXPECT_FALSE(parameters.Validate());
     parameters = {};
     parameters.m_directionalLightIlluminanceLux = -1;
-    EXPECT_FALSE(parameters.Validate());
-    parameters = {};
-    parameters.m_directionalLightColor.x = std::numeric_limits<float>::quiet_NaN();
     EXPECT_FALSE(parameters.Validate());
 }
 

@@ -40,16 +40,10 @@ namespace FE::GameFramework
         }
 
 
-        bool IsFinite(const Vector3 value)
-        {
-            return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
-        }
-
-
         bool IsRotation(const Quaternion value)
         {
             const float length = value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w;
-            return std::isfinite(length) && std::abs(length - 1.0f) < 0.001f;
+            return std::abs(length - 1.0f) < 0.001f;
         }
 
 
@@ -224,24 +218,18 @@ namespace FE::GameFramework
             switch (shape.m_type)
             {
             case PhysicsShapeType::kSphere:
-                if (!(std::isfinite(shape.m_radius) && shape.m_radius > 0))
+                if (shape.m_radius <= 0)
                     return invalid();
 
                 return JPH::SphereShapeSettings(shape.m_radius).Create();
             case PhysicsShapeType::kBox:
-                if (!IsFinite(shape.m_halfExtent)
-                    || Math::Min(shape.m_halfExtent.x, Math::Min(shape.m_halfExtent.y, shape.m_halfExtent.z)) <= 0)
-                {
+                if (Math::Min(shape.m_halfExtent.x, Math::Min(shape.m_halfExtent.y, shape.m_halfExtent.z)) <= 0)
                     return invalid();
-                }
 
                 return JPH::BoxShapeSettings(ToJolt(shape.m_halfExtent), 0.0f).Create();
             case PhysicsShapeType::kCapsule:
             case PhysicsShapeType::kCylinder:
-                if (!(std::isfinite(shape.m_radius) && shape.m_radius > 0))
-                    return invalid();
-
-                if (!(std::isfinite(shape.m_halfHeight) && shape.m_halfHeight > 0))
+                if (shape.m_radius <= 0 || shape.m_halfHeight <= 0)
                     return invalid();
 
                 if (shape.m_type == PhysicsShapeType::kCapsule)
@@ -256,7 +244,7 @@ namespace FE::GameFramework
 
         JPH::Ref<JPH::Shape> CreateEntryShape(const PhysicsBodyShape& entry)
         {
-            if (!IsFinite(entry.m_position) || !IsRotation(entry.m_rotation))
+            if (!IsRotation(entry.m_rotation))
                 return {};
 
             const bool hasAsset = entry.m_asset.GetAssetID().IsValid();
@@ -380,22 +368,16 @@ namespace FE::GameFramework
     bool WorldPhysicsService::CreateBody(const PhysicsBodyComponent& definition, const Transform& transform, const Vector3 scale,
                                          uint32_t& body)
     {
-        if (definition.m_shapes.empty() || !IsFinite(scale) || Math::Min(scale.x, Math::Min(scale.y, scale.z)) <= 0)
+        if (definition.m_shapes.empty() || Math::Min(scale.x, Math::Min(scale.y, scale.z)) <= 0)
             return false;
 
-        if (!IsFinite(transform.Translation()) || !IsRotation(transform.Rotation()))
+        if (!IsRotation(transform.Rotation()))
             return false;
 
-        if (!IsFinite(definition.m_linearVelocity) || !IsFinite(definition.m_angularVelocity))
+        if (definition.m_mass <= 0 || definition.m_friction < 0)
             return false;
 
-        if (!(std::isfinite(definition.m_mass) && definition.m_mass > 0))
-            return false;
-
-        if (!(std::isfinite(definition.m_friction) && definition.m_friction >= 0))
-            return false;
-
-        if (!(std::isfinite(definition.m_restitution) && definition.m_restitution >= 0 && definition.m_restitution <= 1))
+        if (definition.m_restitution < 0 || definition.m_restitution > 1)
             return false;
 
         JPH::EMotionType motion;

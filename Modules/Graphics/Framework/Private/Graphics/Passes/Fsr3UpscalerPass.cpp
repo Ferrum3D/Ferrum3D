@@ -47,7 +47,6 @@ namespace FE::Graphics::Fsr3
 
         constexpr uint32_t kMinSize = 8;
         constexpr float kMinRenderScale = 1.0f / 3.0f;
-        constexpr float kDefaultRenderScale = 2.0f / 3.0f;
         constexpr float kDefaultDeltaTime = 1.0f / 60.0f;
         constexpr uint32_t kBaseJitterPhaseCount = 8;
         constexpr uint32_t kSpdTileSize = 64;
@@ -130,8 +129,7 @@ namespace FE::Graphics::Fsr3
 
         Vector2UInt CalculateRenderSize(const float renderScale, const Vector2UInt outputSize)
         {
-            const float scale =
-                std::isfinite(renderScale) ? Math::Clamp(renderScale, kMinRenderScale, 1.0f) : kDefaultRenderScale;
+            const float scale = Math::Clamp(renderScale, kMinRenderScale, 1.0f);
             const uint32_t width = static_cast<uint32_t>(static_cast<float>(outputSize.x) * scale);
             const uint32_t height = static_cast<uint32_t>(static_cast<float>(outputSize.y) * scale);
             return Vector2UInt(Math::Max(kMinSize, width), Math::Max(kMinSize, height));

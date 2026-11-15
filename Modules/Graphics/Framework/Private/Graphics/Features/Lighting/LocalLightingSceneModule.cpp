@@ -21,20 +21,19 @@ namespace FE::Graphics
 
     bool LocalLightParameters::Validate() const
     {
-        if (!std::isfinite(m_intensity) || m_intensity < 0 || !std::isfinite(m_range) || m_range <= 0)
+        if (m_intensity < 0 || m_range <= 0)
             return false;
 
         if (m_unit != LightUnit::kCandela && m_unit != LightUnit::kLumen)
             return false;
 
         if (m_colorMode == LightColorMode::kTemperature)
-            return std::isfinite(m_temperature) && m_temperature >= 1000 && m_temperature <= 40000;
+            return m_temperature >= 1000 && m_temperature <= 40000;
 
         if (m_colorMode != LightColorMode::kRGB)
             return false;
 
-        return std::isfinite(m_color.x) && m_color.x >= 0 && std::isfinite(m_color.y) && m_color.y >= 0
-            && std::isfinite(m_color.z) && m_color.z >= 0;
+        return m_color.x >= 0 && m_color.y >= 0 && m_color.z >= 0;
     }
 
 

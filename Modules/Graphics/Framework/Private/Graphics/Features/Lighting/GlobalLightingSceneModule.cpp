@@ -2,7 +2,6 @@
 #include <Graphics/Features/Lighting/GlobalLightingSceneModule.h>
 #include <Graphics/Features/Lighting/HosekSky.h>
 #include <Shaders/Scene/ViewData.h>
-#include <cmath>
 
 namespace FE::Graphics
 {
@@ -10,24 +9,17 @@ namespace FE::Graphics
     {
         bool IsNonnegative(const PackedVector3F value)
         {
-            return std::isfinite(value.x) && value.x >= 0 && std::isfinite(value.y) && value.y >= 0 && std::isfinite(value.z)
-                && value.z >= 0;
-        }
-
-
-        bool IsPositive(const float value)
-        {
-            return std::isfinite(value) && value > 0;
+            return value.x >= 0 && value.y >= 0 && value.z >= 0;
         }
     } // namespace
 
 
     bool SkyAtmosphereParameters::Validate() const
     {
-        if (!std::isfinite(m_turbidity) || m_turbidity < 1 || m_turbidity > 10)
+        if (m_turbidity < 1 || m_turbidity > 10)
             return false;
 
-        if (!IsPositive(m_sunAngularRadius) || m_sunAngularRadius >= 0.1f)
+        if (m_sunAngularRadius <= 0 || m_sunAngularRadius >= 0.1f)
             return false;
 
         if (!IsNonnegative(m_groundAlbedo) || m_groundAlbedo.x > 1 || m_groundAlbedo.y > 1 || m_groundAlbedo.z > 1)
@@ -39,11 +31,10 @@ namespace FE::Graphics
 
     bool GlobalLightingParameters::Validate() const
     {
-        const float rotationLength = Math::LengthSquared(m_directionalLightOrientation);
-        if (!std::isfinite(rotationLength) || rotationLength < 0.000001f)
+        if (Math::LengthSquared(m_directionalLightOrientation) < 0.000001f)
             return false;
 
-        if (!std::isfinite(m_directionalLightIlluminanceLux) || m_directionalLightIlluminanceLux < 0)
+        if (m_directionalLightIlluminanceLux < 0)
             return false;
 
         return IsNonnegative(m_directionalLightColor) && m_atmosphere.Validate();
