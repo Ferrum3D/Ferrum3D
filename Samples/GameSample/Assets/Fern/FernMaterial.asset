@@ -1,0 +1,90 @@
+{
+    "$type": "196D6B77-484F-429B-A74F-0E99C4F367B2",
+    "$typename": "FE::AssetBuilder::AssetFile",
+    "$version": 0,
+    "$schema": "0xe4105f5e8b39350b",
+    "$value": {
+        "m_sourcePath": "",
+        "m_sourceDependencies": [],
+        "m_artifacts": [
+            {
+                "m_productKey": "Serialized/Primary",
+                "m_name": "MaterialInstanceAsset",
+                "m_assetId": "20D19C52-9BB0-4E8F-9155-5D11F7055FB2",
+                "m_assetTypeId": "44F1653F-B716-4E1D-A631-EAA8E728DC08",
+                "m_buildSettings": {
+                    "m_typeId": "44F1653F-B716-4E1D-A631-EAA8E728DC08",
+                    "m_value": {
+                        "m_material": "09BE103F-FE3F-48EA-918E-A208D7BEC26C",
+                        "m_permutationKey": "TwoSided=1",
+                        "m_parameters": [
+                            {
+                                "m_name": "BaseColor",
+                                "m_value": {
+                                    "x": "00000000",
+                                    "y": "00000000",
+                                    "z": "00000000",
+                                    "w": "00000000"
+                                },
+                                "m_texture": "88971D28-87F1-41EC-A9A0-DBFBB99608BB"
+                            },
+                            {
+                                "m_name": "AlphaCutoff",
+                                "m_value": {
+                                    "x": "0000003f",
+                                    "y": "00000000",
+                                    "z": "00000000",
+                                    "w": "00000000"
+                                },
+                                "m_texture": "00000000-0000-0000-0000-000000000000"
+                            },
+                            {
+                                "m_name": "Normal",
+                                "m_value": {
+                                    "x": "00000000",
+                                    "y": "00000000",
+                                    "z": "00000000",
+                                    "w": "00000000"
+                                },
+                                "m_texture": "5585C4E8-7278-4C55-A098-B8F68EDF7778"
+                            },
+                            {
+                                "m_name": "Roughness",
+                                "m_value": {
+                                    "x": "00000000",
+                                    "y": "00000000",
+                                    "z": "00000000",
+                                    "w": "00000000"
+                                },
+                                "m_texture": "6E233554-8D94-41C4-A239-CACCA9A25F47"
+                            }
+                        ]
+                    }
+                },
+                "m_dependencies": [
+                    {
+                        "m_assetId": "09BE103F-FE3F-48EA-918E-A208D7BEC26C",
+                        "m_expectedTypeId": "8A685626-DFE1-4E08-A4B0-9BE046F58A5D",
+                        "m_kind": 0
+                    },
+                    {
+                        "m_assetId": "88971D28-87F1-41EC-A9A0-DBFBB99608BB",
+                        "m_expectedTypeId": "78A8F995-B51C-42E0-856D-922999074183",
+                        "m_kind": 0
+                    },
+                    {
+                        "m_assetId": "5585C4E8-7278-4C55-A098-B8F68EDF7778",
+                        "m_expectedTypeId": "78A8F995-B51C-42E0-856D-922999074183",
+                        "m_kind": 0
+                    },
+                    {
+                        "m_assetId": "6E233554-8D94-41C4-A239-CACCA9A25F47",
+                        "m_expectedTypeId": "78A8F995-B51C-42E0-856D-922999074183",
+                        "m_kind": 0
+                    }
+                ],
+                "m_isRemoved": false
+            }
+        ]
+    }
+}

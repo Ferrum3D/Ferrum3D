@@ -1,0 +1,27 @@
+{
+    "$type": "196D6B77-484F-429B-A74F-0E99C4F367B2",
+    "$typename": "FE::IO::AssetFile",
+    "$version": 0,
+    "$schema": "0xd8a64605b3d4dfc8",
+    "$value": {
+        "m_sourcePath": "Fern/fern_02_a.dds",
+        "m_sourceDependencies": [],
+        "m_artifacts": [
+            {
+                "m_productKey": "Texture/Primary",
+                "m_name": "Texture",
+                "m_assetId": "88971D28-87F1-41EC-A9A0-DBFBB99608BB",
+                "m_assetTypeId": "78A8F995-B51C-42E0-856D-922999074183",
+                "m_buildSettings": {
+                    "m_typeId": "38A7F222-C636-4947-B700-9E6FA582BC4A",
+                    "m_value": {
+                        "m_sourceObjectIndex": 4294967295,
+                        "m_sourcePath": ""
+                    }
+                },
+                "m_dependencies": [],
+                "m_isRemoved": false
+            }
+        ]
+    }
+}

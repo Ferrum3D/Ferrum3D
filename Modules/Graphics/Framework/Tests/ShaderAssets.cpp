@@ -295,6 +295,7 @@ TEST(ShaderAssets, PackageBuiltFromSourcesIsMountedByItsStreamer)
         EXPECT_TRUE(Core::CreateShaderCompiler()->CompileShader(args).m_codeValid);
     }
 
-    IO::AssetManager::UnregisterStreamer(Rtti::GetTypeID<ShaderPackageAsset>(), &streamer);
+    // Shutdown destroys the package through its streamer, which unmounts it. Unregistering the streamer first would leave the
+    // destroyed package mounted for later tests.
     IO::AssetManager::Shutdown();
 }

@@ -4,7 +4,7 @@
     "$version": 0,
     "$schema": "0x4d3ae890a4a739c5",
     "$value": {
-        "m_artifactId": "88F0964E-64A1-4206-ABAA-BC322F0DA870",
+        "m_artifactId": "12B4FF1F-89B3-4537-9A87-DB2503CB13B2",
         "m_assetId": "AAA69126-4427-4055-B1C4-04013AAE10A0",
         "m_assetTypeId": "AB1B29E1-D167-43AA-8718-B3F8693FE184",
         "m_payloads": [
@@ -12,16 +12,16 @@
                 "m_resolvedDataSource": {
                     "m_filePath": "",
                     "m_byteOffset": 0,
-                    "m_byteSize": 4261
+                    "m_byteSize": 4722
                 },
                 "m_chunks": [
                     {
                         "m_offsetInPayload": 0,
-                        "m_compressedSize": 4261,
-                        "m_uncompressedSize": 69712,
+                        "m_compressedSize": 4722,
+                        "m_uncompressedSize": 74000,
                         "m_compressionMethod": 2,
                         "m_checksum": {
-                            "m_current": 1752509596
+                            "m_current": 3308186161
                         }
                     }
                 ]
@@ -75,6 +75,31 @@
             },
             {
                 "m_assetId": "734E272B-F64D-4421-8767-DC4ECBD9EA3B",
+                "m_expectedTypeId": "2D0926A6-8312-4D3C-8675-F67BB9A62B67",
+                "m_kind": 0
+            },
+            {
+                "m_assetId": "E6BD4949-311E-4E99-8A6A-12788B2E9D14",
+                "m_expectedTypeId": "2D0926A6-8312-4D3C-8675-F67BB9A62B67",
+                "m_kind": 0
+            },
+            {
+                "m_assetId": "20D19C52-9BB0-4E8F-9155-5D11F7055FB2",
+                "m_expectedTypeId": "44F1653F-B716-4E1D-A631-EAA8E728DC08",
+                "m_kind": 0
+            },
+            {
+                "m_assetId": "938CC3E2-1060-4FF5-8CB4-621672C7AFD9",
+                "m_expectedTypeId": "2D0926A6-8312-4D3C-8675-F67BB9A62B67",
+                "m_kind": 0
+            },
+            {
+                "m_assetId": "6177A6A1-CFD4-43EA-B94E-AF677AAB202E",
+                "m_expectedTypeId": "2D0926A6-8312-4D3C-8675-F67BB9A62B67",
+                "m_kind": 0
+            },
+            {
+                "m_assetId": "09C17716-C344-4B8E-9A2C-551FFCE3535B",
                 "m_expectedTypeId": "2D0926A6-8312-4D3C-8675-F67BB9A62B67",
                 "m_kind": 0
             },

@@ -29,6 +29,8 @@ namespace FE::Graphics::Core
                                                   "-fspv-reflect",
                                                   "-fvk-use-dx-layout",
                                                   "-fvk-use-dx-position-w",
+                                                  // Link stage inputs and outputs by semantic, as D3D12 does.
+                                                  "-fvk-stage-io-order=alpha",
                                                   "-Zpr" };
 
         constexpr const char* kDebugCompilerArgs[] = { "-Od", "-Zi" };
@@ -219,7 +221,7 @@ namespace FE::Graphics::Core
     uint64_t ComputeShaderRequestKey(const ShaderCompilerArgs& args)
     {
         // Bump when the meaning of a request changes, e.g. when the compiler arguments of a configuration change.
-        constexpr uint64_t kRequestKeyVersion = 1;
+        constexpr uint64_t kRequestKeyVersion = 2;
 
         Hasher hasher;
         hasher.UpdateRaw(kRequestKeyVersion)

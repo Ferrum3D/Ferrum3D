@@ -1,6 +1,6 @@
 {
     "format": "TexPak Project",
-    "version": 4,
+    "version": 5,
     "nodes": [
         {
             "type": "source",
@@ -134,7 +134,17 @@
             "compressionQualityCustomized": false,
             "generateMips": true,
             "cubeMap": false,
-            "srgb": true
+            "srgb": true,
+            "mipSettings": {
+                "filter": 4,
+                "colorSpace": 0,
+                "colorChannels": 7,
+                "alphaChannel": 3,
+                "alphaWeightedColor": false,
+                "preserveCoverage": false,
+                "alphaCutoff": 0.5,
+                "solidifyRadius": 0
+            }
         },
         {
             "type": "output",
@@ -147,7 +157,17 @@
             "compressionQualityCustomized": false,
             "generateMips": true,
             "cubeMap": false,
-            "srgb": false
+            "srgb": false,
+            "mipSettings": {
+                "filter": 4,
+                "colorSpace": 0,
+                "colorChannels": 7,
+                "alphaChannel": 3,
+                "alphaWeightedColor": false,
+                "preserveCoverage": false,
+                "alphaCutoff": 0.5,
+                "solidifyRadius": 0
+            }
         },
         {
             "type": "output",
@@ -160,7 +180,17 @@
             "compressionQualityCustomized": false,
             "generateMips": true,
             "cubeMap": false,
-            "srgb": true
+            "srgb": true,
+            "mipSettings": {
+                "filter": 4,
+                "colorSpace": 0,
+                "colorChannels": 7,
+                "alphaChannel": 3,
+                "alphaWeightedColor": false,
+                "preserveCoverage": false,
+                "alphaCutoff": 0.5,
+                "solidifyRadius": 0
+            }
         },
         {
             "type": "output",
@@ -173,7 +203,17 @@
             "compressionQualityCustomized": false,
             "generateMips": true,
             "cubeMap": false,
-            "srgb": false
+            "srgb": false,
+            "mipSettings": {
+                "filter": 4,
+                "colorSpace": 0,
+                "colorChannels": 7,
+                "alphaChannel": 3,
+                "alphaWeightedColor": false,
+                "preserveCoverage": false,
+                "alphaCutoff": 0.5,
+                "solidifyRadius": 0
+            }
         }
     ],
     "links": [
@@ -249,7 +289,7 @@
             {
                 "id": 15,
                 "x": 32.0,
-                "y": 1152.0
+                "y": 1024.0
             },
             {
                 "id": 22,
@@ -294,12 +334,12 @@
             {
                 "id": 61,
                 "x": 1024.0,
-                "y": 352.0
+                "y": 416.0
             },
             {
                 "id": 64,
                 "x": 448.0,
-                "y": 1152.0
+                "y": 1024.0
             },
             {
                 "id": 67,

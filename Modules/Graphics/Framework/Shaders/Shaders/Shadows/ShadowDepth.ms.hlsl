@@ -1,17 +1,8 @@
-#include <Shaders/Passes/MeshPass/Common.hlsli>
-#include <Shaders/Shadows/SunShadow.h>
+#include <Shaders/Shadows/ShadowDepth.hlsli>
 
 #ifndef SHADOW_TWO_SIDED
 #    define SHADOW_TWO_SIDED 0
 #endif
-
-struct ShadowVertex
-{
-    float4 m_position : SV_Position;
-    //! The view of the meshlet, which selects the page table block that the pixel shader writes.
-    nointerpolation uint m_viewIndex : VIEW;
-};
-
 
 struct ShadowPrimitive
 {
@@ -92,6 +83,10 @@ void main(uint lane : SV_GroupThreadID, uint3 group : SV_GroupID, out ms_vertice
                                              clipPosition.y * viewScale + clipPosition.w * (1.0f - viewScale));
         verts[lane].m_position = float4(cornerPosition, clipPosition.zw);
         verts[lane].m_viewIndex = visibleMeshlet.m_viewIndex;
+#if MATERIAL_ATTRIBUTES
+        verts[lane].m_uv = LoadVertexUV(draw, vertexIndex);
+        verts[lane].m_materialRow = GetMaterialRow(draw);
+#endif
     }
 
     GroupMemoryBarrierWithGroupSync();

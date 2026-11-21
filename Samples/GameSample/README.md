@@ -141,6 +141,24 @@ composites onto HDR color. This weighted blended order-independent transparency 
 intersecting meshes, but approximates layered alpha compositing; refraction, transmission and shadows cast by
 transparent objects are not implemented. Transparent objects are excluded from the opaque visibility/GBuffer debug views.
 
+## Alpha tested geometry
+
+`AlphaTestedPBR.mat.luau` renders cut-out surfaces through the regular visibility buffer path. Its `DepthVisibility`
+and `ShadowDepth` techniques keep the shared mesh shaders but use the material's own pixel shaders,
+`AlphaTestedPBRVisibility.ps.hlsl` and `AlphaTestedPBRShadowDepth.ps.hlsl`. These discard pixels whose base color alpha
+is below `AlphaCutoff`. The techniques set `MATERIAL_ATTRIBUTES=1`, so the mesh shaders also output the vertex UV and the
+material instance row. The pixel shaders read the parameter block with the material's `MaterialParameters` struct, from
+`AlphaTestedPBR.hlsli`, which the surface evaluator shares. The usual per-technique layout check therefore covers them.
+`Coverage.hlsli` and `ShadowDepth.hlsli` provide the pass inputs and the shadow depth write for such pixel shaders.
+
+The shader compares raw sampled alpha against the cutoff, so mask textures need coverage-preserving mips built at the same
+cutoff. Otherwise averaged mips thin out distant surfaces. The fern textures preserve coverage at 0.5, matching
+`FernMaterial`. `TwoSided` (default on) disables culling. Surface evaluation flips the normal on back faces, so both sides
+of a leaf are lit. Discarding needs the Vulkan 1.3 `shaderDemoteToHelperInvocation` feature.
+
+Eight static ferns (`Assets/Fern`, four variants of `source/Fern/fern_02.glb`) stand on the back half of the floor.
+`FernMaterial.asset` uses BC7 sRGB base color/alpha, a BC5 normal map and a BC4 roughness map.
+
 ## Post-process volumes
 
 The camera authors Exposure and ColorGrading in execution order. Every setting has an explicit override checkbox;

@@ -1,0 +1,68 @@
+{
+    "$type": "BFCD80E4-DB85-41F2-B43D-F08EA62AA6EC",
+    "$typename": "FE::IO::ArtifactRecord",
+    "$version": 0,
+    "$schema": "0x4d3ae890a4a739c5",
+    "$value": {
+        "m_artifactId": "5EDB8D4F-EECC-4FFA-AF30-161306C6D544",
+        "m_assetId": "FC96D186-DB0D-42D7-8503-9485918691E5",
+        "m_assetTypeId": "44EBC248-FD5E-4CF4-AB4C-09511B78362C",
+        "m_payloads": [
+            {
+                "m_resolvedDataSource": {
+                    "m_filePath": "",
+                    "m_byteOffset": 0,
+                    "m_byteSize": 286
+                },
+                "m_chunks": [
+                    {
+                        "m_offsetInPayload": 0,
+                        "m_compressedSize": 286,
+                        "m_uncompressedSize": 480,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 2387483409
+                        }
+                    }
+                ]
+            },
+            {
+                "m_resolvedDataSource": {
+                    "m_filePath": "",
+                    "m_byteOffset": 286,
+                    "m_byteSize": 10283
+                },
+                "m_chunks": [
+                    {
+                        "m_offsetInPayload": 0,
+                        "m_compressedSize": 10283,
+                        "m_uncompressedSize": 16852,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 2325320278
+                        }
+                    }
+                ]
+            },
+            {
+                "m_resolvedDataSource": {
+                    "m_filePath": "",
+                    "m_byteOffset": 10569,
+                    "m_byteSize": 16337
+                },
+                "m_chunks": [
+                    {
+                        "m_offsetInPayload": 0,
+                        "m_compressedSize": 16337,
+                        "m_uncompressedSize": 27844,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 2179302344
+                        }
+                    }
+                ]
+            }
+        ],
+        "m_dependencies": []
+    }
+}

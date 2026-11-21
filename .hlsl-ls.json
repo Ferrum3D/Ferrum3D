@@ -1,0 +1,21 @@
+{
+  // hlsl-ls project configuration, mirroring the engine's DXC arguments in ShaderCompilerDXC.cpp.
+  "version": 1,
+  "includePaths": [
+    "Modules/GameFramework/Shaders",
+    "Modules/Graphics/Framework/Shaders",
+    "Modules/Graphics/Framework/Shaders/ThirdParty/FidelityFX"
+  ],
+  "defines": { "FE_PLATFORM_VULKAN": "1" },
+  "hlslVersion": "2021",
+  "shaderModel": "6_7",
+  "target": "spirv",
+  "extraArgs": ["-fspv-target-env=vulkan1.3", "-fvk-use-dx-layout", "-Zpr"],
+  "stages": {
+    "**/*.cs.hlsl": "cs",
+    "**/*.ps.hlsl": "ps",
+    "**/*.vs.hlsl": "vs",
+    "**/*.ms.hlsl": "ms",
+    "**/*.as.hlsl": "as"
+  }
+}

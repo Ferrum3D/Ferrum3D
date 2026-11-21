@@ -1,0 +1,24 @@
+{
+    "$type": "196D6B77-484F-429B-A74F-0E99C4F367B2",
+    "$typename": "FE::IO::AssetFile",
+    "$version": 0,
+    "$schema": "0xd8a64605b3d4dfc8",
+    "$value": {
+        "m_sourcePath": "AlphaTestedPBR.mat.luau",
+        "m_sourceDependencies": [],
+        "m_artifacts": [
+            {
+                "m_productKey": "Material/Primary",
+                "m_name": "Material",
+                "m_assetId": "09BE103F-FE3F-48EA-918E-A208D7BEC26C",
+                "m_assetTypeId": "8A685626-DFE1-4E08-A4B0-9BE046F58A5D",
+                "m_buildSettings": {
+                    "m_typeId": "A5F968E2-282C-4364-957B-DC52CC51014D",
+                    "m_value": {}
+                },
+                "m_dependencies": [],
+                "m_isRemoved": false
+            }
+        ]
+    }
+}

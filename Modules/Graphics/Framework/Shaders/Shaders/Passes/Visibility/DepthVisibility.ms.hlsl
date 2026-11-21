@@ -1,17 +1,6 @@
 #include <Shaders/Passes/MeshPass/Common.hlsli>
 #include <Shaders/Passes/Visibility/Contracts.h>
-
-struct CoverageVertex
-{
-    float4 m_position : SV_Position;
-};
-
-
-struct CoveragePrimitive
-{
-    nointerpolation uint2 m_visibility : TEXCOORD0;
-};
-
+#include <Shaders/Passes/Visibility/Coverage.hlsli>
 
 FE_NUM_THREADS(kMeshShaderThreadCount, 1, 1)
 FE_OUTPUT_TOPOLOGY("triangle")
@@ -33,6 +22,10 @@ void main(uint lane : SV_GroupThreadID, uint3 group : SV_GroupID, out ms_vertice
         const float3 position = draw.m_geometry.Read<float3>(vertexIndex * sizeof(VertexInput));
         const float4 worldPosition = mul(float4(position, 1.0f), draw.m_worldTransform);
         verts[lane].m_position = mul(worldPosition, GView.m_view.m_viewProjection);
+#if MATERIAL_ATTRIBUTES
+        verts[lane].m_uv = LoadVertexUV(draw, vertexIndex);
+        verts[lane].m_materialRow = GetMaterialRow(draw);
+#endif
     }
 
     if (lane < header.m_primitiveCount)

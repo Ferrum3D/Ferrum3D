@@ -4184,6 +4184,286 @@
                                             "m_residency": 0
                                         },
                                         {
+                                            "m_uuid": "6A433016-2EAB-4C67-84B5-44F6B8B2EECF",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Fern 1",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
+                                                    "m_value": {
+                                                        "m_model": "E6BD4949-311E-4E99-8A6A-12788B2E9D14",
+                                                        "m_material": "20D19C52-9BB0-4E8F-9155-5D11F7055FB2"
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "0b9c00c1",
+                                                                "y": "ec51b83d",
+                                                                "z": "a8e99140",
+                                                                "w": "00004040"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "68c1633f",
+                                                                "z": "00000000",
+                                                                "w": "0ac8e9be"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
+                                        },
+                                        {
+                                            "m_uuid": "FD36B840-0E55-4548-A2C7-84C061A8F1C9",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Fern 2",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
+                                                    "m_value": {
+                                                        "m_model": "938CC3E2-1060-4FF5-8CB4-621672C7AFD9",
+                                                        "m_material": "20D19C52-9BB0-4E8F-9155-5D11F7055FB2"
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "c9474ac0",
+                                                                "y": "ec51b83d",
+                                                                "z": "9be68e40",
+                                                                "w": "00004040"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "f48b693f",
+                                                                "z": "00000000",
+                                                                "w": "57afd13e"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
+                                        },
+                                        {
+                                            "m_uuid": "75643EFE-6F7F-4359-8252-2D5095E03292",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Fern 3",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
+                                                    "m_value": {
+                                                        "m_model": "6177A6A1-CFD4-43EA-B94E-AF677AAB202E",
+                                                        "m_material": "20D19C52-9BB0-4E8F-9155-5D11F7055FB2"
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "8ecd803f",
+                                                                "y": "ec51b83d",
+                                                                "z": "dbcb9240",
+                                                                "w": "00004040"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "58b0f03d",
+                                                                "z": "00000000",
+                                                                "w": "d7397e3f"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
+                                        },
+                                        {
+                                            "m_uuid": "081E9541-2BC9-48DE-BFC7-855568E7A845",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Fern 4",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
+                                                    "m_value": {
+                                                        "m_model": "09C17716-C344-4B8E-9A2C-551FFCE3535B",
+                                                        "m_material": "20D19C52-9BB0-4E8F-9155-5D11F7055FB2"
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "64eda740",
+                                                                "y": "ec51b83d",
+                                                                "z": "8e619040",
+                                                                "w": "00004040"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "c6f18f3e",
+                                                                "z": "00000000",
+                                                                "w": "b1ac753f"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
+                                        },
+                                        {
+                                            "m_uuid": "42E45EBC-ACA8-4CC9-8931-F6D51D89586F",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Fern 5",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
+                                                    "m_value": {
+                                                        "m_model": "E6BD4949-311E-4E99-8A6A-12788B2E9D14",
+                                                        "m_material": "20D19C52-9BB0-4E8F-9155-5D11F7055FB2"
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "cdacb4c0",
+                                                                "y": "ec51b83d",
+                                                                "z": "1160f940",
+                                                                "w": "00004040"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "f526c23e",
+                                                                "z": "00000000",
+                                                                "w": "55e16c3f"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
+                                        },
+                                        {
+                                            "m_uuid": "6A2555E1-83F2-420B-85AA-1F07BC638DA4",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Fern 6",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
+                                                    "m_value": {
+                                                        "m_model": "938CC3E2-1060-4FF5-8CB4-621672C7AFD9",
+                                                        "m_material": "20D19C52-9BB0-4E8F-9155-5D11F7055FB2"
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "cf8fc9bf",
+                                                                "y": "ec51b83d",
+                                                                "z": "77b5e940",
+                                                                "w": "00004040"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "d976273e",
+                                                                "z": "00000000",
+                                                                "w": "ad8d7cbf"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
+                                        },
+                                        {
+                                            "m_uuid": "0821D08F-F77E-4578-A185-93B433867740",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Fern 7",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
+                                                    "m_value": {
+                                                        "m_model": "6177A6A1-CFD4-43EA-B94E-AF677AAB202E",
+                                                        "m_material": "20D19C52-9BB0-4E8F-9155-5D11F7055FB2"
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "d60a3b40",
+                                                                "y": "ec51b83d",
+                                                                "z": "9ce8f940",
+                                                                "w": "00004040"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "f0a1983d",
+                                                                "z": "00000000",
+                                                                "w": "be497fbf"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
+                                        },
+                                        {
+                                            "m_uuid": "2391B9A4-3B72-4A10-8E0E-04AC07DCC289",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Fern 8",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
+                                                    "m_value": {
+                                                        "m_model": "09C17716-C344-4B8E-9A2C-551FFCE3535B",
+                                                        "m_material": "20D19C52-9BB0-4E8F-9155-5D11F7055FB2"
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "b8f3fc40",
+                                                                "y": "ec51b83d",
+                                                                "z": "1557e140",
+                                                                "w": "00004040"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "41164a3f",
+                                                                "z": "00000000",
+                                                                "w": "02271d3f"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
+                                        },
+                                        {
                                             "m_uuid": "AAA69126-4427-4055-B1C4-04013AAE10B2",
                                             "m_parentUuid": "00000000-0000-0000-0000-000000000000",
                                             "m_name": "Camera",
@@ -4606,6 +4886,31 @@
                     },
                     {
                         "m_assetId": "2ED2F61B-71F6-479D-92DC-768039B05CE3",
+                        "m_expectedTypeId": "44F1653F-B716-4E1D-A631-EAA8E728DC08",
+                        "m_kind": 0
+                    },
+                    {
+                        "m_assetId": "E6BD4949-311E-4E99-8A6A-12788B2E9D14",
+                        "m_expectedTypeId": "2D0926A6-8312-4D3C-8675-F67BB9A62B67",
+                        "m_kind": 0
+                    },
+                    {
+                        "m_assetId": "938CC3E2-1060-4FF5-8CB4-621672C7AFD9",
+                        "m_expectedTypeId": "2D0926A6-8312-4D3C-8675-F67BB9A62B67",
+                        "m_kind": 0
+                    },
+                    {
+                        "m_assetId": "6177A6A1-CFD4-43EA-B94E-AF677AAB202E",
+                        "m_expectedTypeId": "2D0926A6-8312-4D3C-8675-F67BB9A62B67",
+                        "m_kind": 0
+                    },
+                    {
+                        "m_assetId": "09C17716-C344-4B8E-9A2C-551FFCE3535B",
+                        "m_expectedTypeId": "2D0926A6-8312-4D3C-8675-F67BB9A62B67",
+                        "m_kind": 0
+                    },
+                    {
+                        "m_assetId": "20D19C52-9BB0-4E8F-9155-5D11F7055FB2",
                         "m_expectedTypeId": "44F1653F-B716-4E1D-A631-EAA8E728DC08",
                         "m_kind": 0
                     }

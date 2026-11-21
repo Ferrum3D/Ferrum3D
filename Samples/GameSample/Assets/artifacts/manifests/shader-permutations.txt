@@ -80,3 +80,12 @@ cs Shaders/Passes/Exposure/Clear.cs.hlsl
 cs Shaders/Passes/Exposure/Histogram.cs.hlsl
 vs Shaders/Passes/Tonemap/Tonemap.vs.hlsl
 ps Shaders/Passes/Tonemap/Tonemap.ps.hlsl
+cs Shaders/Materials/EvaluateAlphaTestedPBR.cs.hlsl
+ms Shaders/Shadows/ShadowDepth.ms.hlsl ALPHA_TEST=1 SHADOW_TWO_SIDED=1
+ps Shaders/Shadows/ShadowDepth.ps.hlsl ALPHA_TEST=1 SHADOW_TWO_SIDED=1
+ms Shaders/Passes/Visibility/DepthVisibility.ms.hlsl ALPHA_TEST=1
+ps Shaders/Passes/Visibility/DepthVisibility.ps.hlsl ALPHA_TEST=1
+ms Shaders/Shadows/ShadowDepth.ms.hlsl MATERIAL_ATTRIBUTES=1 SHADOW_TWO_SIDED=1
+ps Shaders/Materials/AlphaTestedPBRShadowDepth.ps.hlsl MATERIAL_ATTRIBUTES=1 SHADOW_TWO_SIDED=1
+ms Shaders/Passes/Visibility/DepthVisibility.ms.hlsl MATERIAL_ATTRIBUTES=1
+ps Shaders/Materials/AlphaTestedPBRVisibility.ps.hlsl MATERIAL_ATTRIBUTES=1

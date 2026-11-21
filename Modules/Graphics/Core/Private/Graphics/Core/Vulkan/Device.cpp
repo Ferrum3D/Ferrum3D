@@ -180,6 +180,8 @@ namespace FE::Graphics::Vulkan
         deviceFeatures13.pNext = &mutableDescriptorTypeFeatures;
         deviceFeatures13.synchronization2 = true;
         deviceFeatures13.dynamicRendering = true;
+        // DXC lowers discard to OpDemoteToHelperInvocation, used by alpha tested pixel shaders.
+        deviceFeatures13.shaderDemoteToHelperInvocation = true;
         deviceFeatures13.subgroupSizeControl = supported13.subgroupSizeControl;
 
         VkPhysicalDeviceVulkan12Features deviceFeatures12{};
