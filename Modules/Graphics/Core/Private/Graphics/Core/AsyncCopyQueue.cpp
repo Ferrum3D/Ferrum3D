@@ -83,6 +83,47 @@ namespace FE::Graphics::Core
     }
 
 
+    void AsyncCopyCommandListBuilder::UploadTextureRegion(const Texture* texture, const void* data, const uint32_t sourceOffset,
+                                                          const uint32_t sourceRowPitch, const TextureSubresource subresource,
+                                                          const Vector2UInt offset, const Vector2UInt extent)
+    {
+        using namespace InternalAsyncCopyCommands;
+
+        FE_Assert(subresource.m_mipSliceCount == 1 && subresource.m_arraySize == 1);
+
+        AsyncUploadTextureRegionCommand command;
+        command.m_type = AsyncCopyCommandType::kUploadTextureRegion;
+        command.m_texture = texture;
+        command.m_subresource = subresource;
+        command.m_offset = offset;
+        command.m_extent = extent;
+        command.m_data = data;
+        command.m_sourceOffset = sourceOffset;
+        command.m_sourceRowPitch = sourceRowPitch;
+        m_bufferBuilder.WriteBytes(&command, sizeof(command));
+        m_prev.m_type = AsyncCopyCommandType::kUploadTextureRegion;
+    }
+
+
+    void AsyncCopyCommandListBuilder::CopyTexture(const Texture* source, const TextureSubresource sourceSubresource,
+                                                  const Texture* destination, const TextureSubresource destinationSubresource)
+    {
+        using namespace InternalAsyncCopyCommands;
+
+        FE_Assert(sourceSubresource.m_mipSliceCount == destinationSubresource.m_mipSliceCount);
+        FE_Assert(sourceSubresource.m_arraySize == destinationSubresource.m_arraySize);
+
+        AsyncCopyTextureCommand command;
+        command.m_type = AsyncCopyCommandType::kCopyTexture;
+        command.m_source = source;
+        command.m_sourceSubresource = sourceSubresource;
+        command.m_destination = destination;
+        command.m_destinationSubresource = destinationSubresource;
+        m_bufferBuilder.WriteBytes(&command, sizeof(command));
+        m_prev.m_type = AsyncCopyCommandType::kCopyTexture;
+    }
+
+
     AsyncCopyCommandList AsyncCopyCommandListBuilder::Build(WaitGroup* signalWaitGroup)
     {
         AsyncCopyCommandList commandList;

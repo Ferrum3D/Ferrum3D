@@ -6,6 +6,7 @@
 #include <Graphics/Core/Vulkan/PipelineStates.h>
 #include <Graphics/Core/Vulkan/ResourceInstance.h>
 #include <Graphics/Core/Vulkan/ResourcePool.h>
+#include <Graphics/Core/Vulkan/SparseTileMapper.h>
 
 namespace FE::Graphics::Vulkan
 {
@@ -292,6 +293,7 @@ namespace FE::Graphics::Vulkan
         instance->m_bindFlags = commitParams.m_bindFlags;
         instance->m_memoryStatus = commitParams.m_memory;
         instance->m_isTransient = commitParams.m_isTransient;
+        instance->m_sharedQueues = commitParams.m_sharedQueues;
         instance->m_pool = pool;
         return instance;
     }
@@ -351,9 +353,20 @@ namespace FE::Graphics::Vulkan
 
     void TextureInstance::Allocate(const Core::Device* device)
     {
-        FE_PROFILER_ZONE();
+        const bool allocated = AllocateImage(device, false);
+        FE_Assert(allocated);
+    }
 
-        m_subresourceStates.push_back(Common::SubresourceState{});
+
+    bool TextureInstance::AllocateSparse(const Core::Device* device)
+    {
+        return AllocateImage(device, true);
+    }
+
+
+    bool TextureInstance::AllocateImage(const Core::Device* device, const bool sparse)
+    {
+        FE_PROFILER_ZONE();
 
         const Core::ResourceCommitParams params{ .m_bindFlags = m_bindFlags, .m_memory = m_memoryStatus };
 
@@ -423,9 +436,57 @@ namespace FE::Graphics::Vulkan
 
         const VmaAllocator allocator = ImplCast(device)->GetVmaInstance();
 
-        // TODO: maybe handle OOM differently
-        VerifyVk(vmaCreateImage(allocator, &imageCI, &allocationCI, &m_image, &m_vmaAllocation, nullptr));
+        const Device* vkDevice = ImplCast(device);
+        // AMD advises against concurrent sharing because it can disable render target compression, so only images that
+        // are sampled and copied should be shared.
+        festd::fixed_vector<uint32_t, festd::to_underlying(Core::DeviceQueueType::kCount)> families;
+        for (uint32_t queueIndex = 0; queueIndex < families.max_size(); ++queueIndex)
+        {
+            if (!Bit::AllSet(m_sharedQueues, static_cast<Core::DeviceQueueFlags>(1u << queueIndex)))
+                continue;
+
+            const uint32_t family = vkDevice->GetQueueFamilyIndex(static_cast<Core::DeviceQueueType>(queueIndex));
+            if (festd::find(families, family) == families.end())
+                families.push_back(family);
+        }
+
+        m_concurrentSharing = families.size() > 1;
+        if (m_concurrentSharing)
+        {
+            imageCI.sharingMode = VK_SHARING_MODE_CONCURRENT;
+            imageCI.queueFamilyIndexCount = families.size();
+            imageCI.pQueueFamilyIndices = families.data();
+        }
+
+        if (sparse)
+        {
+            imageCI.flags |= VK_IMAGE_CREATE_SPARSE_BINDING_BIT | VK_IMAGE_CREATE_SPARSE_RESIDENCY_BIT;
+            VkImageFormatProperties properties;
+            if (vkGetPhysicalDeviceImageFormatProperties(vkDevice->GetNativeAdapter(),
+                                                         imageCI.format,
+                                                         imageCI.imageType,
+                                                         imageCI.tiling,
+                                                         imageCI.usage,
+                                                         imageCI.flags,
+                                                         &properties)
+                != VK_SUCCESS)
+            {
+                return false;
+            }
+
+            if (vkCreateImage(vkDevice->GetNative(), &imageCI, nullptr, &m_image) != VK_SUCCESS)
+                return false;
+
+            m_isSparse = true;
+        }
+        else
+        {
+            VerifyVk(vmaCreateImage(allocator, &imageCI, &allocationCI, &m_image, &m_vmaAllocation, nullptr));
+        }
+
+        m_subresourceStates.push_back(Common::SubresourceState{});
         InitWholeImageView(device);
+        return true;
     }
 
 
@@ -489,6 +550,21 @@ namespace FE::Graphics::Vulkan
                 vmaDestroyImage(allocator, m_image, m_vmaAllocation);
             }
 
+            if (m_isSparse)
+                vkDestroyImage(vkDevice, m_image, nullptr);
+
+            if (m_sparse)
+            {
+                const Rc<Core::SparseTileMapper> mapper = m_sparse->m_mapper;
+                static_cast<SparseTileMapper*>(mapper.Get())->DestroyImage(m_sparse);
+                m_sparse = nullptr;
+            }
+
+            m_isSparse = false;
+            m_concurrentSharing = false;
+
+            m_wholeImageView = VK_NULL_HANDLE;
+            m_vmaAllocation = nullptr;
             m_image = VK_NULL_HANDLE;
             m_memoryStatus = Core::ResourceMemory::kNotCommitted;
         }

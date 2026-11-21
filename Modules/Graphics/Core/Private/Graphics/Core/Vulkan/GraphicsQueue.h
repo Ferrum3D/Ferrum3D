@@ -2,9 +2,11 @@
 #include <Core/Memory/PoolAllocator.h>
 #include <Core/Threading/SpinLock.h>
 #include <Graphics/Core/GraphicsQueue.h>
+#include <Graphics/Core/Texture.h>
 #include <Graphics/Core/Vulkan/CommandBuffer.h>
 #include <Graphics/Core/Vulkan/Fence.h>
 #include <Graphics/Core/Vulkan/GpuProfiler.h>
+#include <Graphics/Core/Vulkan/GpuTimings.h>
 #include <festd/vector.h>
 
 namespace FE::Graphics::Vulkan
@@ -21,6 +23,11 @@ namespace FE::Graphics::Vulkan
             return m_gpuProfiler;
         }
 
+        [[nodiscard]] GpuTimings& GetGpuTimings()
+        {
+            return m_gpuTimings;
+        }
+
 
         CommandBuffer* GetCurrentCommandBuffer();
 
@@ -29,9 +36,9 @@ namespace FE::Graphics::Vulkan
             return m_frameIndex;
         }
 
-        [[nodiscard]] VkQueue GetNative() const
+        [[nodiscard]] DeviceQueue* GetDeviceQueue() const
         {
-            return m_nativeQueue;
+            return m_queue.Get();
         }
 
         [[nodiscard]] uint64_t GetTrackedFenceValue() const
@@ -47,7 +54,8 @@ namespace FE::Graphics::Vulkan
         Core::FenceSyncPoint GetCurrentFence() const override;
 
         void PublishShaderRead(Core::Buffer* buffer) override;
-        void PublishShaderRead(Core::Texture* texture) override;
+        Core::FenceSyncPoint PublishShaderRead(Core::TextureView texture) override;
+        Core::FenceSyncPoint GetLatestFrameFence() const override;
 
         void BeginFrame() override;
         void SubmitFrame(festd::span<Core::Viewport* const> presentedViewports) override;
@@ -55,7 +63,14 @@ namespace FE::Graphics::Vulkan
         void Drain() override;
 
     private:
+        struct PublishedTexture final
+        {
+            Rc<Core::Texture> m_texture;
+            Core::TextureSubresource m_subresource;
+        };
+
         void BeginRecording();
+        void AcquirePublishedResources(CommandBuffer* commandBuffer);
 
         void DoRelease() override
         {
@@ -69,16 +84,17 @@ namespace FE::Graphics::Vulkan
         bool m_isActive = false;
         bool m_isRecording = false;
 
-        VkQueue m_nativeQueue = VK_NULL_HANDLE;
+        Rc<DeviceQueue> m_queue;
         GpuProfiler m_gpuProfiler;
+        GpuTimings m_gpuTimings;
 
         Memory::SpinLockedPoolAllocator m_sharedPagePool{ "Graphics/GraphicsCommandBufferPagePool", 8096 };
         festd::inline_vector<Rc<CommandBuffer>> m_graphicsCommandBuffers;
         Threading::SpinLock m_publicationLock;
         festd::vector<Rc<Core::Buffer>> m_frameShaderReadBuffers;
-        festd::vector<Rc<Core::Texture>> m_frameShaderReadTextures;
+        festd::vector<PublishedTexture> m_frameShaderReadTextures;
         festd::vector<Rc<Core::Buffer>> m_pendingShaderReadBuffers;
-        festd::vector<Rc<Core::Texture>> m_pendingShaderReadTextures;
+        festd::vector<PublishedTexture> m_pendingShaderReadTextures;
     };
 
     FE_ENABLE_IMPL_CAST(GraphicsQueue);

@@ -17,7 +17,7 @@
 #include <Graphics/Features/PostProcess/Exposure.h>
 #include <Graphics/Features/PostProcess/PostProcess.h>
 #include <Graphics/Features/PostProcess/PostProcessVolumesSceneModule.h>
-#include <Graphics/Features/Shadows/SunShadow.h>
+#include <Graphics/Features/Shadows/Shadows.h>
 #include <Graphics/Passes/DeferredShadingPass.h>
 #include <Graphics/Passes/DepthPyramidPass.h>
 #include <Graphics/Passes/ForwardTransparencyPass.h>
@@ -26,6 +26,7 @@
 #include <Graphics/Passes/ImGuiPass.h>
 #include <Graphics/Passes/RendererPassCommon.h>
 #include <Graphics/Passes/SurfaceEvaluationPass.h>
+#include <Graphics/Passes/TextureFeedbackPass.h>
 #include <Graphics/Passes/Tonemap.h>
 #include <Graphics/Passes/VisibilityDebug.h>
 #include <Graphics/Passes/VisibilityPass.h>
@@ -38,11 +39,14 @@
 #include <Graphics/Scene/ViewImpl.h>
 #include <Graphics/Tables/LocalLightTable.h>
 #include <Graphics/Tables/MaterialInstanceTable.h>
+#include <Graphics/Tables/MaterialTextureTable.h>
 #include <Graphics/Tables/MeshBatchTable.h>
 #include <Graphics/Tables/MeshGroupTable.h>
 #include <Graphics/Tables/MeshInstanceTable.h>
 #include <Graphics/Tables/MeshLodInfoTable.h>
 #include <Graphics/Tables/MeshMemberTable.h>
+#include <Graphics/Tables/TextureResidencyMapTable.h>
+#include <Graphics/Tables/TextureResidencyTable.h>
 #include <Shaders/Deferred/Deferred.h>
 #include <Shaders/Deferred/Surface.h>
 #include <Shaders/Deferred/Tiling.h>
@@ -73,7 +77,9 @@
 #include <Shaders/Passes/Visibility/Debug.h>
 #include <Shaders/Scene/ViewData.h>
 #include <Shaders/Shadows/ScreenSpaceShadow.h>
-#include <Shaders/Shadows/SunShadow.h>
+#include <Shaders/Shadows/Shadows.h>
+#include <Shaders/Streaming/TextureFeedback.h>
+#include <Shaders/Streaming/VisibilityTextureFeedback.h>
 
 
 namespace FE
@@ -747,6 +753,110 @@ namespace FE::Graphics
     }
 
     static Rtti::TypeRegistrar GTypeRegistrar_113ac82790ac48f79a7a4c7ae0695ad8(&ViewImpl::Reflect);
+} // namespace FE::Graphics
+
+
+namespace FE::Graphics
+{
+    const Rtti::TypeID VisibilityTextureFeedbackConstants::TypeID = Rtti::TypeID{
+        0x11, 0x62, 0x38, 0x28, 0x24, 0x26, 0x47, 0x19, 0xa2, 0x9f, 0x93, 0x0b, 0x0c, 0xde, 0x57, 0xc6,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL
+        RTTI_TryCastImpl_1162382824264719a29f930b0cde57c6(VisibilityTextureFeedbackConstants* thisPtr, const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
+                0x11, 0x62, 0x38, 0x28, 0x24, 0x26, 0x47, 0x19,
+                0xa2, 0x9f, 0x93, 0x0b, 0x0c, 0xde, 0x57, 0xc6, // FE::Graphics::VisibilityTextureFeedbackConstants (this type)
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_1162382824264719a29f930b0cde57c6()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& VisibilityTextureFeedbackConstants::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_1162382824264719a29f930b0cde57c6();
+    }
+
+    void VisibilityTextureFeedbackConstants::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_1162382824264719a29f930b0cde57c6();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0x11, 0x62, 0x38, 0x28, 0x24, 0x26, 0x47, 0x19,
+            0xa2, 0x9f, 0x93, 0x0b, 0x0c, 0xde, 0x57, 0xc6, // FE::Graphics::VisibilityTextureFeedbackConstants
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_visibility = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_output = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_sources = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_view = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_resolution = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_phase = {};
+
+        static const festd::array<Rtti::FieldInfo, 6> kFields = {
+            Rtti::ReflectionContext::CreateFieldInfo("m_visibility",
+                                                     &VisibilityTextureFeedbackConstants::m_visibility,
+                                                     kAttributes_m_visibility,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_output",
+                                                     &VisibilityTextureFeedbackConstants::m_output,
+                                                     kAttributes_m_output,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_sources",
+                                                     &VisibilityTextureFeedbackConstants::m_sources,
+                                                     kAttributes_m_sources,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_view",
+                                                     &VisibilityTextureFeedbackConstants::m_view,
+                                                     kAttributes_m_view,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_resolution",
+                                                     &VisibilityTextureFeedbackConstants::m_resolution,
+                                                     kAttributes_m_resolution,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_phase",
+                                                     &VisibilityTextureFeedbackConstants::m_phase,
+                                                     kAttributes_m_phase,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        };
+
+        context.ReflectClass<VisibilityTextureFeedbackConstants>(typeInstance,
+                                                                 Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                                 "FE::Graphics::VisibilityTextureFeedbackConstants",
+                                                                 kBaseClassTypeIDs,
+                                                                 kAttributes,
+                                                                 kFields,
+                                                                 Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return RTTI_TryCastImpl_1162382824264719a29f930b0cde57c6(static_cast<VisibilityTextureFeedbackConstants*>(instance),
+                                                                     target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_1162382824264719a29f930b0cde57c6(&VisibilityTextureFeedbackConstants::Reflect);
 } // namespace FE::Graphics
 
 
@@ -1531,18 +1641,18 @@ namespace FE::Graphics
 
 namespace FE::Graphics
 {
-    const Rtti::TypeID SunShadowClearAtlasConstants::TypeID = Rtti::TypeID{
+    const Rtti::TypeID ShadowClearAtlasConstants::TypeID = Rtti::TypeID{
         0x18, 0x72, 0xdd, 0x60, 0x17, 0x82, 0x4f, 0x94, 0xbb, 0x67, 0x43, 0xe9, 0xb7, 0xd4, 0xa0, 0x97,
     };
 
     namespace
     {
-        FE_FORCE_INLINE void* FE_VECTORCALL
-        RTTI_TryCastImpl_1872dd6017824f94bb6743e9b7d4a097(SunShadowClearAtlasConstants* thisPtr, const Rtti::TypeID typeID)
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_1872dd6017824f94bb6743e9b7d4a097(ShadowClearAtlasConstants* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
         {
             static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
                 0x18, 0x72, 0xdd, 0x60, 0x17, 0x82, 0x4f, 0x94,
-                0xbb, 0x67, 0x43, 0xe9, 0xb7, 0xd4, 0xa0, 0x97, // FE::Graphics::SunShadowClearAtlasConstants (this type)
+                0xbb, 0x67, 0x43, 0xe9, 0xb7, 0xd4, 0xa0, 0x97, // FE::Graphics::ShadowClearAtlasConstants (this type)
             };
 
             __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
@@ -1560,18 +1670,18 @@ namespace FE::Graphics
         }
     } // namespace
 
-    const Rtti::Type& SunShadowClearAtlasConstants::RTTI_GetType()
+    const Rtti::Type& ShadowClearAtlasConstants::RTTI_GetType()
     {
         return RTTI_GetMutableType_1872dd6017824f94bb6743e9b7d4a097();
     }
 
-    void SunShadowClearAtlasConstants::Reflect(Rtti::ReflectionContext& context)
+    void ShadowClearAtlasConstants::Reflect(Rtti::ReflectionContext& context)
     {
         Rtti::Type& typeInstance = RTTI_GetMutableType_1872dd6017824f94bb6743e9b7d4a097();
 
         static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
             0x18, 0x72, 0xdd, 0x60, 0x17, 0x82, 0x4f, 0x94,
-            0xbb, 0x67, 0x43, 0xe9, 0xb7, 0xd4, 0xa0, 0x97, // FE::Graphics::SunShadowClearAtlasConstants
+            0xbb, 0x67, 0x43, 0xe9, 0xb7, 0xd4, 0xa0, 0x97, // FE::Graphics::ShadowClearAtlasConstants
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
@@ -1585,33 +1695,32 @@ namespace FE::Graphics
 
         static const festd::array<Rtti::FieldInfo, 3> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_counters",
-                                                     &SunShadowClearAtlasConstants::m_counters,
+                                                     &ShadowClearAtlasConstants::m_counters,
                                                      kAttributes_m_counters,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_dirtyPages",
-                                                     &SunShadowClearAtlasConstants::m_dirtyPages,
+                                                     &ShadowClearAtlasConstants::m_dirtyPages,
                                                      kAttributes_m_dirtyPages,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_atlas",
-                                                     &SunShadowClearAtlasConstants::m_atlas,
+                                                     &ShadowClearAtlasConstants::m_atlas,
                                                      kAttributes_m_atlas,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
-        context.ReflectClass<SunShadowClearAtlasConstants>(typeInstance,
-                                                           Rtti::TypeID::LoadAligned(kTypeIDBytes),
-                                                           "FE::Graphics::SunShadowClearAtlasConstants",
-                                                           kBaseClassTypeIDs,
-                                                           kAttributes,
-                                                           kFields,
-                                                           Rtti::TypeFlags::kNone);
+        context.ReflectClass<ShadowClearAtlasConstants>(typeInstance,
+                                                        Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                        "FE::Graphics::ShadowClearAtlasConstants",
+                                                        kBaseClassTypeIDs,
+                                                        kAttributes,
+                                                        kFields,
+                                                        Rtti::TypeFlags::kNone);
         typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
-            return RTTI_TryCastImpl_1872dd6017824f94bb6743e9b7d4a097(static_cast<SunShadowClearAtlasConstants*>(instance),
-                                                                     target);
+            return RTTI_TryCastImpl_1872dd6017824f94bb6743e9b7d4a097(static_cast<ShadowClearAtlasConstants*>(instance), target);
         };
     }
 
-    static Rtti::TypeRegistrar GTypeRegistrar_1872dd6017824f94bb6743e9b7d4a097(&SunShadowClearAtlasConstants::Reflect);
+    static Rtti::TypeRegistrar GTypeRegistrar_1872dd6017824f94bb6743e9b7d4a097(&ShadowClearAtlasConstants::Reflect);
 } // namespace FE::Graphics
 
 
@@ -1667,7 +1776,11 @@ namespace FE::Graphics
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_shadowFeedback = {};
 
-        static const festd::array<Rtti::FieldInfo, 2> kFields = {
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_textureFeedback = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_textureFeedbackPhase = {};
+
+        static const festd::array<Rtti::FieldInfo, 4> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_lighting",
                                                      &TransparencyLighting::m_lighting,
                                                      kAttributes_m_lighting,
@@ -1675,6 +1788,14 @@ namespace FE::Graphics
             Rtti::ReflectionContext::CreateFieldInfo("m_shadowFeedback",
                                                      &TransparencyLighting::m_shadowFeedback,
                                                      kAttributes_m_shadowFeedback,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_textureFeedback",
+                                                     &TransparencyLighting::m_textureFeedback,
+                                                     kAttributes_m_textureFeedback,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_textureFeedbackPhase",
+                                                     &TransparencyLighting::m_textureFeedbackPhase,
+                                                     kAttributes_m_textureFeedbackPhase,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
@@ -1750,7 +1871,9 @@ namespace FE::Graphics
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_defaultValue = {};
 
-        static const festd::array<Rtti::FieldInfo, 4> kFields = {
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_mapping = {};
+
+        static const festd::array<Rtti::FieldInfo, 5> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_name",
                                                      &MaterialParameterDesc::m_name,
                                                      kAttributes_m_name,
@@ -1766,6 +1889,10 @@ namespace FE::Graphics
             Rtti::ReflectionContext::CreateFieldInfo("m_defaultValue",
                                                      &MaterialParameterDesc::m_defaultValue,
                                                      kAttributes_m_defaultValue,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_mapping",
+                                                     &MaterialParameterDesc::m_mapping,
+                                                     kAttributes_m_mapping,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
@@ -1791,6 +1918,7 @@ namespace FE::Graphics
             object.Field("m_type", m_type);
             object.Field("m_scope", m_scope);
             object.Field("m_defaultValue", m_defaultValue);
+            object.Field("m_mapping", m_mapping);
         }
 
         return context.GetResultCode();
@@ -1804,6 +1932,7 @@ namespace FE::Graphics
             object.Field("m_type", m_type);
             object.Field("m_scope", m_scope);
             object.Field("m_defaultValue", m_defaultValue);
+            object.Field("m_mapping", m_mapping);
         }
 
         return context.GetResultCode();
@@ -1825,6 +1954,8 @@ namespace FE::Graphics
             hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_scope)>());
             hasher.Update("m_defaultValue", 14);
             hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_defaultValue)>());
+            hasher.Update("m_mapping", 9);
+            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_mapping)>());
             hasher.Update(0);
             return hasher.Finalize();
         }();
@@ -2715,18 +2846,18 @@ namespace FE::Graphics::Fsr3
 
 namespace FE::Graphics
 {
-    const Rtti::TypeID SunShadowRasterView::TypeID = Rtti::TypeID{
+    const Rtti::TypeID ShadowRasterView::TypeID = Rtti::TypeID{
         0x26, 0xe1, 0xa7, 0x6c, 0x89, 0xf6, 0x47, 0x8b, 0xac, 0xc6, 0x2d, 0x93, 0xca, 0xe1, 0x99, 0x19,
     };
 
     namespace
     {
-        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_26e1a76c89f6478bacc62d93cae19919(SunShadowRasterView* thisPtr,
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_26e1a76c89f6478bacc62d93cae19919(ShadowRasterView* thisPtr,
                                                                                               const Rtti::TypeID typeID)
         {
             static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
                 0x26, 0xe1, 0xa7, 0x6c, 0x89, 0xf6, 0x47, 0x8b,
-                0xac, 0xc6, 0x2d, 0x93, 0xca, 0xe1, 0x99, 0x19, // FE::Graphics::SunShadowRasterView (this type)
+                0xac, 0xc6, 0x2d, 0x93, 0xca, 0xe1, 0x99, 0x19, // FE::Graphics::ShadowRasterView (this type)
             };
 
             __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
@@ -2744,18 +2875,18 @@ namespace FE::Graphics
         }
     } // namespace
 
-    const Rtti::Type& SunShadowRasterView::RTTI_GetType()
+    const Rtti::Type& ShadowRasterView::RTTI_GetType()
     {
         return RTTI_GetMutableType_26e1a76c89f6478bacc62d93cae19919();
     }
 
-    void SunShadowRasterView::Reflect(Rtti::ReflectionContext& context)
+    void ShadowRasterView::Reflect(Rtti::ReflectionContext& context)
     {
         Rtti::Type& typeInstance = RTTI_GetMutableType_26e1a76c89f6478bacc62d93cae19919();
 
         static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
             0x26, 0xe1, 0xa7, 0x6c, 0x89, 0xf6, 0x47, 0x8b,
-            0xac, 0xc6, 0x2d, 0x93, 0xca, 0xe1, 0x99, 0x19, // FE::Graphics::SunShadowRasterView
+            0xac, 0xc6, 0x2d, 0x93, 0xca, 0xe1, 0x99, 0x19, // FE::Graphics::ShadowRasterView
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
@@ -2769,32 +2900,32 @@ namespace FE::Graphics
 
         static const festd::array<Rtti::FieldInfo, 3> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_pageOrigin",
-                                                     &SunShadowRasterView::m_pageOrigin,
+                                                     &ShadowRasterView::m_pageOrigin,
                                                      kAttributes_m_pageOrigin,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_level",
-                                                     &SunShadowRasterView::m_level,
+                                                     &ShadowRasterView::m_level,
                                                      kAttributes_m_level,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_size",
-                                                     &SunShadowRasterView::m_size,
+                                                     &ShadowRasterView::m_size,
                                                      kAttributes_m_size,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
-        context.ReflectClass<SunShadowRasterView>(typeInstance,
-                                                  Rtti::TypeID::LoadAligned(kTypeIDBytes),
-                                                  "FE::Graphics::SunShadowRasterView",
-                                                  kBaseClassTypeIDs,
-                                                  kAttributes,
-                                                  kFields,
-                                                  Rtti::TypeFlags::kNone);
+        context.ReflectClass<ShadowRasterView>(typeInstance,
+                                               Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                               "FE::Graphics::ShadowRasterView",
+                                               kBaseClassTypeIDs,
+                                               kAttributes,
+                                               kFields,
+                                               Rtti::TypeFlags::kNone);
         typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
-            return RTTI_TryCastImpl_26e1a76c89f6478bacc62d93cae19919(static_cast<SunShadowRasterView*>(instance), target);
+            return RTTI_TryCastImpl_26e1a76c89f6478bacc62d93cae19919(static_cast<ShadowRasterView*>(instance), target);
         };
     }
 
-    static Rtti::TypeRegistrar GTypeRegistrar_26e1a76c89f6478bacc62d93cae19919(&SunShadowRasterView::Reflect);
+    static Rtti::TypeRegistrar GTypeRegistrar_26e1a76c89f6478bacc62d93cae19919(&ShadowRasterView::Reflect);
 } // namespace FE::Graphics
 
 
@@ -2884,18 +3015,18 @@ namespace FE::Graphics
 
 namespace FE::Graphics
 {
-    const Rtti::TypeID SunShadowUpdateConstants::TypeID = Rtti::TypeID{
+    const Rtti::TypeID ShadowUpdateConstants::TypeID = Rtti::TypeID{
         0x28, 0xcb, 0x9d, 0xb3, 0x34, 0xd8, 0x4a, 0xcf, 0x8d, 0x95, 0x62, 0x2b, 0x4f, 0xb7, 0xe5, 0x1d,
     };
 
     namespace
     {
-        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_28cb9db334d84acf8d95622b4fb7e51d(SunShadowUpdateConstants* thisPtr,
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_28cb9db334d84acf8d95622b4fb7e51d(ShadowUpdateConstants* thisPtr,
                                                                                               const Rtti::TypeID typeID)
         {
             static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
                 0x28, 0xcb, 0x9d, 0xb3, 0x34, 0xd8, 0x4a, 0xcf,
-                0x8d, 0x95, 0x62, 0x2b, 0x4f, 0xb7, 0xe5, 0x1d, // FE::Graphics::SunShadowUpdateConstants (this type)
+                0x8d, 0x95, 0x62, 0x2b, 0x4f, 0xb7, 0xe5, 0x1d, // FE::Graphics::ShadowUpdateConstants (this type)
             };
 
             __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
@@ -2913,18 +3044,18 @@ namespace FE::Graphics
         }
     } // namespace
 
-    const Rtti::Type& SunShadowUpdateConstants::RTTI_GetType()
+    const Rtti::Type& ShadowUpdateConstants::RTTI_GetType()
     {
         return RTTI_GetMutableType_28cb9db334d84acf8d95622b4fb7e51d();
     }
 
-    void SunShadowUpdateConstants::Reflect(Rtti::ReflectionContext& context)
+    void ShadowUpdateConstants::Reflect(Rtti::ReflectionContext& context)
     {
         Rtti::Type& typeInstance = RTTI_GetMutableType_28cb9db334d84acf8d95622b4fb7e51d();
 
         static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
             0x28, 0xcb, 0x9d, 0xb3, 0x34, 0xd8, 0x4a, 0xcf,
-            0x8d, 0x95, 0x62, 0x2b, 0x4f, 0xb7, 0xe5, 0x1d, // FE::Graphics::SunShadowUpdateConstants
+            0x8d, 0x95, 0x62, 0x2b, 0x4f, 0xb7, 0xe5, 0x1d, // FE::Graphics::ShadowUpdateConstants
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
@@ -2948,69 +3079,69 @@ namespace FE::Graphics
 
         static const festd::array<Rtti::FieldInfo, 8> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_pageTable",
-                                                     &SunShadowUpdateConstants::m_pageTable,
+                                                     &ShadowUpdateConstants::m_pageTable,
                                                      kAttributes_m_pageTable,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_owners",
-                                                     &SunShadowUpdateConstants::m_owners,
+                                                     &ShadowUpdateConstants::m_owners,
                                                      kAttributes_m_owners,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_counters",
-                                                     &SunShadowUpdateConstants::m_counters,
+                                                     &ShadowUpdateConstants::m_counters,
                                                      kAttributes_m_counters,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_scroll",
-                                                     &SunShadowUpdateConstants::m_scroll,
+                                                     &ShadowUpdateConstants::m_scroll,
                                                      kAttributes_m_scroll,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_pageCount",
-                                                     &SunShadowUpdateConstants::m_pageCount,
+                                                     &ShadowUpdateConstants::m_pageCount,
                                                      kAttributes_m_pageCount,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_isReset",
-                                                     &SunShadowUpdateConstants::m_isReset,
+                                                     &ShadowUpdateConstants::m_isReset,
                                                      kAttributes_m_isReset,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_feedback",
-                                                     &SunShadowUpdateConstants::m_feedback,
+                                                     &ShadowUpdateConstants::m_feedback,
                                                      kAttributes_m_feedback,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_forceCoarsePages",
-                                                     &SunShadowUpdateConstants::m_forceCoarsePages,
+                                                     &ShadowUpdateConstants::m_forceCoarsePages,
                                                      kAttributes_m_forceCoarsePages,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
-        context.ReflectClass<SunShadowUpdateConstants>(typeInstance,
-                                                       Rtti::TypeID::LoadAligned(kTypeIDBytes),
-                                                       "FE::Graphics::SunShadowUpdateConstants",
-                                                       kBaseClassTypeIDs,
-                                                       kAttributes,
-                                                       kFields,
-                                                       Rtti::TypeFlags::kNone);
+        context.ReflectClass<ShadowUpdateConstants>(typeInstance,
+                                                    Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                    "FE::Graphics::ShadowUpdateConstants",
+                                                    kBaseClassTypeIDs,
+                                                    kAttributes,
+                                                    kFields,
+                                                    Rtti::TypeFlags::kNone);
         typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
-            return RTTI_TryCastImpl_28cb9db334d84acf8d95622b4fb7e51d(static_cast<SunShadowUpdateConstants*>(instance), target);
+            return RTTI_TryCastImpl_28cb9db334d84acf8d95622b4fb7e51d(static_cast<ShadowUpdateConstants*>(instance), target);
         };
     }
 
-    static Rtti::TypeRegistrar GTypeRegistrar_28cb9db334d84acf8d95622b4fb7e51d(&SunShadowUpdateConstants::Reflect);
+    static Rtti::TypeRegistrar GTypeRegistrar_28cb9db334d84acf8d95622b4fb7e51d(&ShadowUpdateConstants::Reflect);
 } // namespace FE::Graphics
 
 
 namespace FE::Graphics
 {
-    const Rtti::TypeID SunShadowData::TypeID = Rtti::TypeID{
+    const Rtti::TypeID ShadowData::TypeID = Rtti::TypeID{
         0x28, 0xdc, 0x5a, 0xe5, 0xcd, 0xbc, 0x4a, 0xc3, 0x9e, 0xfc, 0xc6, 0xc5, 0x81, 0x06, 0xa6, 0x48,
     };
 
     namespace
     {
-        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_28dc5ae5cdbc4ac39efcc6c58106a648(SunShadowData* thisPtr,
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_28dc5ae5cdbc4ac39efcc6c58106a648(ShadowData* thisPtr,
                                                                                               const Rtti::TypeID typeID)
         {
             static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
                 0x28, 0xdc, 0x5a, 0xe5, 0xcd, 0xbc, 0x4a, 0xc3,
-                0x9e, 0xfc, 0xc6, 0xc5, 0x81, 0x06, 0xa6, 0x48, // FE::Graphics::SunShadowData (this type)
+                0x9e, 0xfc, 0xc6, 0xc5, 0x81, 0x06, 0xa6, 0x48, // FE::Graphics::ShadowData (this type)
             };
 
             __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
@@ -3028,18 +3159,18 @@ namespace FE::Graphics
         }
     } // namespace
 
-    const Rtti::Type& SunShadowData::RTTI_GetType()
+    const Rtti::Type& ShadowData::RTTI_GetType()
     {
         return RTTI_GetMutableType_28dc5ae5cdbc4ac39efcc6c58106a648();
     }
 
-    void SunShadowData::Reflect(Rtti::ReflectionContext& context)
+    void ShadowData::Reflect(Rtti::ReflectionContext& context)
     {
         Rtti::Type& typeInstance = RTTI_GetMutableType_28dc5ae5cdbc4ac39efcc6c58106a648();
 
         static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
             0x28, 0xdc, 0x5a, 0xe5, 0xcd, 0xbc, 0x4a, 0xc3,
-            0x9e, 0xfc, 0xc6, 0xc5, 0x81, 0x06, 0xa6, 0x48, // FE::Graphics::SunShadowData
+            0x9e, 0xfc, 0xc6, 0xc5, 0x81, 0x06, 0xa6, 0x48, // FE::Graphics::ShadowData
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
@@ -3061,54 +3192,90 @@ namespace FE::Graphics
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_screenTraceTexels = {};
 
-        static const festd::array<Rtti::FieldInfo, 8> kFields = {
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_penumbraPerDistance = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_maxKernelRadius = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_frameIndex = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_rayCount = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_raySampleCount = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_padding = {};
+
+        static const festd::array<Rtti::FieldInfo, 14> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_levels",
-                                                     &SunShadowData::m_levels,
+                                                     &ShadowData::m_levels,
                                                      kAttributes_m_levels,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_cameraPosition",
-                                                     &SunShadowData::m_cameraPosition,
+                                                     &ShadowData::m_cameraPosition,
                                                      kAttributes_m_cameraPosition,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_levelCount",
-                                                     &SunShadowData::m_levelCount,
+                                                     &ShadowData::m_levelCount,
                                                      kAttributes_m_levelCount,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_isOrthographicCamera",
-                                                     &SunShadowData::m_isOrthographicCamera,
+                                                     &ShadowData::m_isOrthographicCamera,
                                                      kAttributes_m_isOrthographicCamera,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_level0TexelSize",
-                                                     &SunShadowData::m_level0TexelSize,
+                                                     &ShadowData::m_level0TexelSize,
                                                      kAttributes_m_level0TexelSize,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_depthPerUnit",
-                                                     &SunShadowData::m_depthPerUnit,
+                                                     &ShadowData::m_depthPerUnit,
                                                      kAttributes_m_depthPerUnit,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_levelBias",
-                                                     &SunShadowData::m_levelBias,
+                                                     &ShadowData::m_levelBias,
                                                      kAttributes_m_levelBias,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_screenTraceTexels",
-                                                     &SunShadowData::m_screenTraceTexels,
+                                                     &ShadowData::m_screenTraceTexels,
                                                      kAttributes_m_screenTraceTexels,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_penumbraPerDistance",
+                                                     &ShadowData::m_penumbraPerDistance,
+                                                     kAttributes_m_penumbraPerDistance,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_maxKernelRadius",
+                                                     &ShadowData::m_maxKernelRadius,
+                                                     kAttributes_m_maxKernelRadius,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_frameIndex",
+                                                     &ShadowData::m_frameIndex,
+                                                     kAttributes_m_frameIndex,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_rayCount",
+                                                     &ShadowData::m_rayCount,
+                                                     kAttributes_m_rayCount,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_raySampleCount",
+                                                     &ShadowData::m_raySampleCount,
+                                                     kAttributes_m_raySampleCount,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_padding",
+                                                     &ShadowData::m_padding,
+                                                     kAttributes_m_padding,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
-        context.ReflectClass<SunShadowData>(typeInstance,
-                                            Rtti::TypeID::LoadAligned(kTypeIDBytes),
-                                            "FE::Graphics::SunShadowData",
-                                            kBaseClassTypeIDs,
-                                            kAttributes,
-                                            kFields,
-                                            Rtti::TypeFlags::kNone);
+        context.ReflectClass<ShadowData>(typeInstance,
+                                         Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                         "FE::Graphics::ShadowData",
+                                         kBaseClassTypeIDs,
+                                         kAttributes,
+                                         kFields,
+                                         Rtti::TypeFlags::kNone);
         typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
-            return RTTI_TryCastImpl_28dc5ae5cdbc4ac39efcc6c58106a648(static_cast<SunShadowData*>(instance), target);
+            return RTTI_TryCastImpl_28dc5ae5cdbc4ac39efcc6c58106a648(static_cast<ShadowData*>(instance), target);
         };
     }
 
-    static Rtti::TypeRegistrar GTypeRegistrar_28dc5ae5cdbc4ac39efcc6c58106a648(&SunShadowData::Reflect);
+    static Rtti::TypeRegistrar GTypeRegistrar_28dc5ae5cdbc4ac39efcc6c58106a648(&ShadowData::Reflect);
 } // namespace FE::Graphics
 
 
@@ -4040,18 +4207,18 @@ namespace FE::Graphics::Fsr3
 
 namespace FE::Graphics
 {
-    const Rtti::TypeID SunShadowLevel::TypeID = Rtti::TypeID{
+    const Rtti::TypeID DirectionalShadowLevel::TypeID = Rtti::TypeID{
         0x3f, 0x6a, 0x9c, 0x21, 0x7b, 0x4e, 0x4d, 0x18, 0xa2, 0xc6, 0x9e, 0x1d, 0x07, 0xb5, 0xf3, 0x84,
     };
 
     namespace
     {
-        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_3f6a9c217b4e4d18a2c69e1d07b5f384(SunShadowLevel* thisPtr,
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_3f6a9c217b4e4d18a2c69e1d07b5f384(DirectionalShadowLevel* thisPtr,
                                                                                               const Rtti::TypeID typeID)
         {
             static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
                 0x3f, 0x6a, 0x9c, 0x21, 0x7b, 0x4e, 0x4d, 0x18,
-                0xa2, 0xc6, 0x9e, 0x1d, 0x07, 0xb5, 0xf3, 0x84, // FE::Graphics::SunShadowLevel (this type)
+                0xa2, 0xc6, 0x9e, 0x1d, 0x07, 0xb5, 0xf3, 0x84, // FE::Graphics::DirectionalShadowLevel (this type)
             };
 
             __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
@@ -4069,18 +4236,18 @@ namespace FE::Graphics
         }
     } // namespace
 
-    const Rtti::Type& SunShadowLevel::RTTI_GetType()
+    const Rtti::Type& DirectionalShadowLevel::RTTI_GetType()
     {
         return RTTI_GetMutableType_3f6a9c217b4e4d18a2c69e1d07b5f384();
     }
 
-    void SunShadowLevel::Reflect(Rtti::ReflectionContext& context)
+    void DirectionalShadowLevel::Reflect(Rtti::ReflectionContext& context)
     {
         Rtti::Type& typeInstance = RTTI_GetMutableType_3f6a9c217b4e4d18a2c69e1d07b5f384();
 
         static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
             0x3f, 0x6a, 0x9c, 0x21, 0x7b, 0x4e, 0x4d, 0x18,
-            0xa2, 0xc6, 0x9e, 0x1d, 0x07, 0xb5, 0xf3, 0x84, // FE::Graphics::SunShadowLevel
+            0xa2, 0xc6, 0x9e, 0x1d, 0x07, 0xb5, 0xf3, 0x84, // FE::Graphics::DirectionalShadowLevel
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
@@ -4096,36 +4263,36 @@ namespace FE::Graphics
 
         static const festd::array<Rtti::FieldInfo, 4> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_viewProjection",
-                                                     &SunShadowLevel::m_viewProjection,
+                                                     &DirectionalShadowLevel::m_viewProjection,
                                                      kAttributes_m_viewProjection,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_texelSize",
-                                                     &SunShadowLevel::m_texelSize,
+                                                     &DirectionalShadowLevel::m_texelSize,
                                                      kAttributes_m_texelSize,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_padding",
-                                                     &SunShadowLevel::m_padding,
+                                                     &DirectionalShadowLevel::m_padding,
                                                      kAttributes_m_padding,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_pageOrigin",
-                                                     &SunShadowLevel::m_pageOrigin,
+                                                     &DirectionalShadowLevel::m_pageOrigin,
                                                      kAttributes_m_pageOrigin,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
-        context.ReflectClass<SunShadowLevel>(typeInstance,
-                                             Rtti::TypeID::LoadAligned(kTypeIDBytes),
-                                             "FE::Graphics::SunShadowLevel",
-                                             kBaseClassTypeIDs,
-                                             kAttributes,
-                                             kFields,
-                                             Rtti::TypeFlags::kNone);
+        context.ReflectClass<DirectionalShadowLevel>(typeInstance,
+                                                     Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                     "FE::Graphics::DirectionalShadowLevel",
+                                                     kBaseClassTypeIDs,
+                                                     kAttributes,
+                                                     kFields,
+                                                     Rtti::TypeFlags::kNone);
         typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
-            return RTTI_TryCastImpl_3f6a9c217b4e4d18a2c69e1d07b5f384(static_cast<SunShadowLevel*>(instance), target);
+            return RTTI_TryCastImpl_3f6a9c217b4e4d18a2c69e1d07b5f384(static_cast<DirectionalShadowLevel*>(instance), target);
         };
     }
 
-    static Rtti::TypeRegistrar GTypeRegistrar_3f6a9c217b4e4d18a2c69e1d07b5f384(&SunShadowLevel::Reflect);
+    static Rtti::TypeRegistrar GTypeRegistrar_3f6a9c217b4e4d18a2c69e1d07b5f384(&DirectionalShadowLevel::Reflect);
 } // namespace FE::Graphics
 
 
@@ -4767,18 +4934,18 @@ namespace FE::Graphics
 
 namespace FE::Graphics
 {
-    const Rtti::TypeID SunShadowMarkRasterPassDesc::TypeID = Rtti::TypeID{
+    const Rtti::TypeID ShadowMarkRasterPassDesc::TypeID = Rtti::TypeID{
         0x46, 0x5c, 0x55, 0x0c, 0xfb, 0x30, 0x48, 0xc4, 0x99, 0x55, 0x94, 0x10, 0x47, 0xdd, 0xfb, 0x20,
     };
 
     namespace
     {
-        FE_FORCE_INLINE void* FE_VECTORCALL
-        RTTI_TryCastImpl_465c550cfb3048c49955941047ddfb20(SunShadowMarkRasterPassDesc* thisPtr, const Rtti::TypeID typeID)
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_465c550cfb3048c49955941047ddfb20(ShadowMarkRasterPassDesc* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
         {
             static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
                 0x46, 0x5c, 0x55, 0x0c, 0xfb, 0x30, 0x48, 0xc4,
-                0x99, 0x55, 0x94, 0x10, 0x47, 0xdd, 0xfb, 0x20, // FE::Graphics::SunShadowMarkRasterPassDesc (this type)
+                0x99, 0x55, 0x94, 0x10, 0x47, 0xdd, 0xfb, 0x20, // FE::Graphics::ShadowMarkRasterPassDesc (this type)
             };
 
             __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
@@ -4796,18 +4963,18 @@ namespace FE::Graphics
         }
     } // namespace
 
-    const Rtti::Type& SunShadowMarkRasterPassDesc::RTTI_GetType()
+    const Rtti::Type& ShadowMarkRasterPassDesc::RTTI_GetType()
     {
         return RTTI_GetMutableType_465c550cfb3048c49955941047ddfb20();
     }
 
-    void SunShadowMarkRasterPassDesc::Reflect(Rtti::ReflectionContext& context)
+    void ShadowMarkRasterPassDesc::Reflect(Rtti::ReflectionContext& context)
     {
         Rtti::Type& typeInstance = RTTI_GetMutableType_465c550cfb3048c49955941047ddfb20();
 
         static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
             0x46, 0x5c, 0x55, 0x0c, 0xfb, 0x30, 0x48, 0xc4,
-            0x99, 0x55, 0x94, 0x10, 0x47, 0xdd, 0xfb, 0x20, // FE::Graphics::SunShadowMarkRasterPassDesc
+            0x99, 0x55, 0x94, 0x10, 0x47, 0xdd, 0xfb, 0x20, // FE::Graphics::ShadowMarkRasterPassDesc
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
@@ -4819,45 +4986,45 @@ namespace FE::Graphics
 
         static const festd::array<Rtti::FieldInfo, 2> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_depthTarget",
-                                                     &SunShadowMarkRasterPassDesc::m_depthTarget,
+                                                     &ShadowMarkRasterPassDesc::m_depthTarget,
                                                      kAttributes_m_depthTarget,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_viewport",
-                                                     &SunShadowMarkRasterPassDesc::m_viewport,
+                                                     &ShadowMarkRasterPassDesc::m_viewport,
                                                      kAttributes_m_viewport,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
-        context.ReflectClass<SunShadowMarkRasterPassDesc>(typeInstance,
-                                                          Rtti::TypeID::LoadAligned(kTypeIDBytes),
-                                                          "FE::Graphics::SunShadowMarkRasterPassDesc",
-                                                          kBaseClassTypeIDs,
-                                                          kAttributes,
-                                                          kFields,
-                                                          Rtti::TypeFlags::kNone);
+        context.ReflectClass<ShadowMarkRasterPassDesc>(typeInstance,
+                                                       Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                       "FE::Graphics::ShadowMarkRasterPassDesc",
+                                                       kBaseClassTypeIDs,
+                                                       kAttributes,
+                                                       kFields,
+                                                       Rtti::TypeFlags::kNone);
         typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
-            return RTTI_TryCastImpl_465c550cfb3048c49955941047ddfb20(static_cast<SunShadowMarkRasterPassDesc*>(instance), target);
+            return RTTI_TryCastImpl_465c550cfb3048c49955941047ddfb20(static_cast<ShadowMarkRasterPassDesc*>(instance), target);
         };
     }
 
-    static Rtti::TypeRegistrar GTypeRegistrar_465c550cfb3048c49955941047ddfb20(&SunShadowMarkRasterPassDesc::Reflect);
+    static Rtti::TypeRegistrar GTypeRegistrar_465c550cfb3048c49955941047ddfb20(&ShadowMarkRasterPassDesc::Reflect);
 } // namespace FE::Graphics
 
 
 namespace FE::Graphics
 {
-    const Rtti::TypeID SunShadowAllocateConstants::TypeID = Rtti::TypeID{
+    const Rtti::TypeID ShadowAllocateConstants::TypeID = Rtti::TypeID{
         0x47, 0x3b, 0xc9, 0x36, 0xcc, 0xd3, 0x46, 0xbe, 0xa1, 0x65, 0xbb, 0x6b, 0x8f, 0xa3, 0x56, 0xbe,
     };
 
     namespace
     {
-        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_473bc936ccd346bea165bb6b8fa356be(SunShadowAllocateConstants* thisPtr,
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_473bc936ccd346bea165bb6b8fa356be(ShadowAllocateConstants* thisPtr,
                                                                                               const Rtti::TypeID typeID)
         {
             static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
                 0x47, 0x3b, 0xc9, 0x36, 0xcc, 0xd3, 0x46, 0xbe,
-                0xa1, 0x65, 0xbb, 0x6b, 0x8f, 0xa3, 0x56, 0xbe, // FE::Graphics::SunShadowAllocateConstants (this type)
+                0xa1, 0x65, 0xbb, 0x6b, 0x8f, 0xa3, 0x56, 0xbe, // FE::Graphics::ShadowAllocateConstants (this type)
             };
 
             __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
@@ -4875,18 +5042,18 @@ namespace FE::Graphics
         }
     } // namespace
 
-    const Rtti::Type& SunShadowAllocateConstants::RTTI_GetType()
+    const Rtti::Type& ShadowAllocateConstants::RTTI_GetType()
     {
         return RTTI_GetMutableType_473bc936ccd346bea165bb6b8fa356be();
     }
 
-    void SunShadowAllocateConstants::Reflect(Rtti::ReflectionContext& context)
+    void ShadowAllocateConstants::Reflect(Rtti::ReflectionContext& context)
     {
         Rtti::Type& typeInstance = RTTI_GetMutableType_473bc936ccd346bea165bb6b8fa356be();
 
         static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
             0x47, 0x3b, 0xc9, 0x36, 0xcc, 0xd3, 0x46, 0xbe,
-            0xa1, 0x65, 0xbb, 0x6b, 0x8f, 0xa3, 0x56, 0xbe, // FE::Graphics::SunShadowAllocateConstants
+            0xa1, 0x65, 0xbb, 0x6b, 0x8f, 0xa3, 0x56, 0xbe, // FE::Graphics::ShadowAllocateConstants
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
@@ -4916,64 +5083,64 @@ namespace FE::Graphics
 
         static const festd::array<Rtti::FieldInfo, 11> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_pageTable",
-                                                     &SunShadowAllocateConstants::m_pageTable,
+                                                     &ShadowAllocateConstants::m_pageTable,
                                                      kAttributes_m_pageTable,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_owners",
-                                                     &SunShadowAllocateConstants::m_owners,
+                                                     &ShadowAllocateConstants::m_owners,
                                                      kAttributes_m_owners,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_freePages",
-                                                     &SunShadowAllocateConstants::m_freePages,
+                                                     &ShadowAllocateConstants::m_freePages,
                                                      kAttributes_m_freePages,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_evictablePages",
-                                                     &SunShadowAllocateConstants::m_evictablePages,
+                                                     &ShadowAllocateConstants::m_evictablePages,
                                                      kAttributes_m_evictablePages,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_dirtyPages",
-                                                     &SunShadowAllocateConstants::m_dirtyPages,
+                                                     &ShadowAllocateConstants::m_dirtyPages,
                                                      kAttributes_m_dirtyPages,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_counters",
-                                                     &SunShadowAllocateConstants::m_counters,
+                                                     &ShadowAllocateConstants::m_counters,
                                                      kAttributes_m_counters,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_pageCount",
-                                                     &SunShadowAllocateConstants::m_pageCount,
+                                                     &ShadowAllocateConstants::m_pageCount,
                                                      kAttributes_m_pageCount,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_levelCount",
-                                                     &SunShadowAllocateConstants::m_levelCount,
+                                                     &ShadowAllocateConstants::m_levelCount,
                                                      kAttributes_m_levelCount,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_phase",
-                                                     &SunShadowAllocateConstants::m_phase,
+                                                     &ShadowAllocateConstants::m_phase,
                                                      kAttributes_m_phase,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_requestRanks",
-                                                     &SunShadowAllocateConstants::m_requestRanks,
+                                                     &ShadowAllocateConstants::m_requestRanks,
                                                      kAttributes_m_requestRanks,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_scroll",
-                                                     &SunShadowAllocateConstants::m_scroll,
+                                                     &ShadowAllocateConstants::m_scroll,
                                                      kAttributes_m_scroll,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
-        context.ReflectClass<SunShadowAllocateConstants>(typeInstance,
-                                                         Rtti::TypeID::LoadAligned(kTypeIDBytes),
-                                                         "FE::Graphics::SunShadowAllocateConstants",
-                                                         kBaseClassTypeIDs,
-                                                         kAttributes,
-                                                         kFields,
-                                                         Rtti::TypeFlags::kNone);
+        context.ReflectClass<ShadowAllocateConstants>(typeInstance,
+                                                      Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                      "FE::Graphics::ShadowAllocateConstants",
+                                                      kBaseClassTypeIDs,
+                                                      kAttributes,
+                                                      kFields,
+                                                      Rtti::TypeFlags::kNone);
         typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
-            return RTTI_TryCastImpl_473bc936ccd346bea165bb6b8fa356be(static_cast<SunShadowAllocateConstants*>(instance), target);
+            return RTTI_TryCastImpl_473bc936ccd346bea165bb6b8fa356be(static_cast<ShadowAllocateConstants*>(instance), target);
         };
     }
 
-    static Rtti::TypeRegistrar GTypeRegistrar_473bc936ccd346bea165bb6b8fa356be(&SunShadowAllocateConstants::Reflect);
+    static Rtti::TypeRegistrar GTypeRegistrar_473bc936ccd346bea165bb6b8fa356be(&ShadowAllocateConstants::Reflect);
 } // namespace FE::Graphics
 
 
@@ -5025,33 +5192,16 @@ namespace FE::Graphics
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
 
-        static constexpr auto kAttributeValues_m_directionalLightOrientation = Rtti::DisplayName("Sun orientation");
-        static constexpr auto kAttributes_m_directionalLightOrientation =
-            Rtti::DescribeAttributes(kAttributeValues_m_directionalLightOrientation);
-
-        static constexpr auto kAttributeValues_m_directionalLightColor = Rtti::DisplayName("Sun color (linear RGB)");
-        static constexpr auto kAttributes_m_directionalLightColor =
-            Rtti::DescribeAttributes(kAttributeValues_m_directionalLightColor);
-
-        static constexpr auto kAttributeValues_m_directionalLightIlluminanceLux = Rtti::DisplayName("Sun illuminance (lux)");
-        static constexpr auto kAttributes_m_directionalLightIlluminanceLux =
-            Rtti::DescribeAttributes(kAttributeValues_m_directionalLightIlluminanceLux);
+        static constexpr auto kAttributeValues_m_directionalLight = Rtti::DisplayName("Directional light");
+        static constexpr auto kAttributes_m_directionalLight = Rtti::DescribeAttributes(kAttributeValues_m_directionalLight);
 
         static constexpr auto kAttributeValues_m_atmosphere = Rtti::DisplayName("Sky atmosphere");
         static constexpr auto kAttributes_m_atmosphere = Rtti::DescribeAttributes(kAttributeValues_m_atmosphere);
 
-        static const festd::array<Rtti::FieldInfo, 4> kFields = {
-            Rtti::ReflectionContext::CreateFieldInfo("m_directionalLightOrientation",
-                                                     &GlobalLightingParameters::m_directionalLightOrientation,
-                                                     kAttributes_m_directionalLightOrientation,
-                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
-            Rtti::ReflectionContext::CreateFieldInfo("m_directionalLightColor",
-                                                     &GlobalLightingParameters::m_directionalLightColor,
-                                                     kAttributes_m_directionalLightColor,
-                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
-            Rtti::ReflectionContext::CreateFieldInfo("m_directionalLightIlluminanceLux",
-                                                     &GlobalLightingParameters::m_directionalLightIlluminanceLux,
-                                                     kAttributes_m_directionalLightIlluminanceLux,
+        static const festd::array<Rtti::FieldInfo, 2> kFields = {
+            Rtti::ReflectionContext::CreateFieldInfo("m_directionalLight",
+                                                     &GlobalLightingParameters::m_directionalLight,
+                                                     kAttributes_m_directionalLight,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_atmosphere",
                                                      &GlobalLightingParameters::m_atmosphere,
@@ -5077,9 +5227,7 @@ namespace FE::Graphics
     {
         if (auto object = context.BeginObject())
         {
-            object.Field("m_directionalLightOrientation", m_directionalLightOrientation);
-            object.Field("m_directionalLightColor", m_directionalLightColor);
-            object.Field("m_directionalLightIlluminanceLux", m_directionalLightIlluminanceLux);
+            object.Field("m_directionalLight", m_directionalLight);
             object.Field("m_atmosphere", m_atmosphere);
         }
 
@@ -5090,9 +5238,7 @@ namespace FE::Graphics
     {
         if (auto object = context.BeginObject())
         {
-            object.Field("m_directionalLightOrientation", m_directionalLightOrientation);
-            object.Field("m_directionalLightColor", m_directionalLightColor);
-            object.Field("m_directionalLightIlluminanceLux", m_directionalLightIlluminanceLux);
+            object.Field("m_directionalLight", m_directionalLight);
             object.Field("m_atmosphere", m_atmosphere);
         }
 
@@ -5107,12 +5253,8 @@ namespace FE::Graphics
             };
             FE::Hasher hasher;
             hasher.Update(kTypeIDBytes, sizeof(kTypeIDBytes));
-            hasher.Update("m_directionalLightOrientation", 29);
-            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_directionalLightOrientation)>());
-            hasher.Update("m_directionalLightColor", 23);
-            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_directionalLightColor)>());
-            hasher.Update("m_directionalLightIlluminanceLux", 32);
-            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_directionalLightIlluminanceLux)>());
+            hasher.Update("m_directionalLight", 18);
+            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_directionalLight)>());
             hasher.Update("m_atmosphere", 12);
             hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_atmosphere)>());
             hasher.Update(0);
@@ -5969,13 +6111,19 @@ namespace FE::Graphics::MeshPass
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_materials = {};
 
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_materialTextures = {};
+
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_batches = {};
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_members = {};
 
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_textureResidency = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_textureResidencyMaps = {};
+
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_visibilityType = {};
 
-        static const festd::array<Rtti::FieldInfo, 7> kFields = {
+        static const festd::array<Rtti::FieldInfo, 10> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_instances",
                                                      &MeshSceneData::m_instances,
                                                      kAttributes_m_instances,
@@ -5992,6 +6140,10 @@ namespace FE::Graphics::MeshPass
                                                      &MeshSceneData::m_materials,
                                                      kAttributes_m_materials,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_materialTextures",
+                                                     &MeshSceneData::m_materialTextures,
+                                                     kAttributes_m_materialTextures,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_batches",
                                                      &MeshSceneData::m_batches,
                                                      kAttributes_m_batches,
@@ -5999,6 +6151,14 @@ namespace FE::Graphics::MeshPass
             Rtti::ReflectionContext::CreateFieldInfo("m_members",
                                                      &MeshSceneData::m_members,
                                                      kAttributes_m_members,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_textureResidency",
+                                                     &MeshSceneData::m_textureResidency,
+                                                     kAttributes_m_textureResidency,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_textureResidencyMaps",
+                                                     &MeshSceneData::m_textureResidencyMaps,
+                                                     kAttributes_m_textureResidencyMaps,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_visibilityType",
                                                      &MeshSceneData::m_visibilityType,
@@ -6305,10 +6465,7 @@ namespace FE::Graphics
         static constexpr auto kAttributeValues_m_groundAlbedo = Rtti::DisplayName("Ground albedo");
         static constexpr auto kAttributes_m_groundAlbedo = Rtti::DescribeAttributes(kAttributeValues_m_groundAlbedo);
 
-        static constexpr auto kAttributeValues_m_sunAngularRadius = Rtti::DisplayName("Sun angular radius (radians)");
-        static constexpr auto kAttributes_m_sunAngularRadius = Rtti::DescribeAttributes(kAttributeValues_m_sunAngularRadius);
-
-        static const festd::array<Rtti::FieldInfo, 3> kFields = {
+        static const festd::array<Rtti::FieldInfo, 2> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_turbidity",
                                                      &SkyAtmosphereParameters::m_turbidity,
                                                      kAttributes_m_turbidity,
@@ -6316,10 +6473,6 @@ namespace FE::Graphics
             Rtti::ReflectionContext::CreateFieldInfo("m_groundAlbedo",
                                                      &SkyAtmosphereParameters::m_groundAlbedo,
                                                      kAttributes_m_groundAlbedo,
-                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
-            Rtti::ReflectionContext::CreateFieldInfo("m_sunAngularRadius",
-                                                     &SkyAtmosphereParameters::m_sunAngularRadius,
-                                                     kAttributes_m_sunAngularRadius,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
@@ -6343,7 +6496,6 @@ namespace FE::Graphics
         {
             object.Field("m_turbidity", m_turbidity);
             object.Field("m_groundAlbedo", m_groundAlbedo);
-            object.Field("m_sunAngularRadius", m_sunAngularRadius);
         }
 
         return context.GetResultCode();
@@ -6355,7 +6507,6 @@ namespace FE::Graphics
         {
             object.Field("m_turbidity", m_turbidity);
             object.Field("m_groundAlbedo", m_groundAlbedo);
-            object.Field("m_sunAngularRadius", m_sunAngularRadius);
         }
 
         return context.GetResultCode();
@@ -6373,8 +6524,6 @@ namespace FE::Graphics
             hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_turbidity)>());
             hasher.Update("m_groundAlbedo", 14);
             hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_groundAlbedo)>());
-            hasher.Update("m_sunAngularRadius", 18);
-            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_sunAngularRadius)>());
             hasher.Update(0);
             return hasher.Finalize();
         }();
@@ -8248,7 +8397,15 @@ namespace FE::Graphics
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_descriptorIndex = {};
 
-        static const festd::array<Rtti::FieldInfo, 7> kFields = {
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_feedbackOffset = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_feedbackTileShift = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_streamingIndex = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_refinementCount = {};
+
+        static const festd::array<Rtti::FieldInfo, 11> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_desc",
                                                      &TextureAsset::m_desc,
                                                      kAttributes_m_desc,
@@ -8279,6 +8436,26 @@ namespace FE::Graphics
             Rtti::ReflectionContext::CreateFieldInfo("m_descriptorIndex",
                                                      &TextureAsset::m_descriptorIndex,
                                                      kAttributes_m_descriptorIndex,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic
+                                                         | Rtti::FieldFlags::kTransient),
+            Rtti::ReflectionContext::CreateFieldInfo("m_feedbackOffset",
+                                                     &TextureAsset::m_feedbackOffset,
+                                                     kAttributes_m_feedbackOffset,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic
+                                                         | Rtti::FieldFlags::kTransient),
+            Rtti::ReflectionContext::CreateFieldInfo("m_feedbackTileShift",
+                                                     &TextureAsset::m_feedbackTileShift,
+                                                     kAttributes_m_feedbackTileShift,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic
+                                                         | Rtti::FieldFlags::kTransient),
+            Rtti::ReflectionContext::CreateFieldInfo("m_streamingIndex",
+                                                     &TextureAsset::m_streamingIndex,
+                                                     kAttributes_m_streamingIndex,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic
+                                                         | Rtti::FieldFlags::kTransient),
+            Rtti::ReflectionContext::CreateFieldInfo("m_refinementCount",
+                                                     &TextureAsset::m_refinementCount,
+                                                     kAttributes_m_refinementCount,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic
                                                          | Rtti::FieldFlags::kTransient),
         };
@@ -9199,6 +9376,98 @@ namespace FE::Graphics::MeshPass::CullMeshInstances
 } // namespace FE::Graphics::MeshPass::CullMeshInstances
 
 
+namespace FE::Graphics::TextureFeedback
+{
+    const Rtti::TypeID ViewModule::TypeID = Rtti::TypeID{
+        0x86, 0x0a, 0x38, 0x8e, 0x5b, 0x92, 0x45, 0xe7, 0x9b, 0x07, 0xe1, 0x7b, 0xe1, 0x38, 0xa8, 0x69,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_860a388e5b9245e79b07e17be138a869(ViewModule* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[3 * sizeof(Rtti::TypeID)] = {
+                0x86, 0x0a, 0x38, 0x8e, 0x5b, 0x92, 0x45, 0xe7,
+                0x9b, 0x07, 0xe1, 0x7b, 0xe1, 0x38, 0xa8, 0x69, // FE::Graphics::TextureFeedback::ViewModule (this type)
+                0x77, 0xbc, 0x4d, 0xe9, 0xa7, 0x92, 0x4a, 0x65,
+                0xbc, 0xb8, 0xf2, 0x35, 0x56, 0x55, 0x17, 0x74, // FE::Graphics::ViewModuleBase
+                0xb4, 0xfa, 0x5c, 0x63, 0x69, 0xc0, 0x46, 0x66,
+                0x8a, 0x92, 0x72, 0x6f, 0x07, 0x0d, 0x76, 0x9b, // FE::Memory::RefCountedObjectBase
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 1 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::Graphics::ViewModuleBase*>(thisPtr);
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 2 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::Memory::RefCountedObjectBase*>(thisPtr);
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_860a388e5b9245e79b07e17be138a869()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& ViewModule::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_860a388e5b9245e79b07e17be138a869();
+    }
+
+    void* FE_VECTORCALL ViewModule::RTTI_TryCast(const Rtti::TypeID typeID)
+    {
+        return RTTI_TryCastImpl_860a388e5b9245e79b07e17be138a869(this, typeID);
+    }
+
+    const void* FE_VECTORCALL ViewModule::RTTI_TryCast(const Rtti::TypeID typeID) const
+    {
+        return RTTI_TryCastImpl_860a388e5b9245e79b07e17be138a869(const_cast<ViewModule*>(this), typeID);
+    }
+    void ViewModule::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_860a388e5b9245e79b07e17be138a869();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0x86, 0x0a, 0x38, 0x8e, 0x5b, 0x92, 0x45, 0xe7,
+            0x9b, 0x07, 0xe1, 0x7b, 0xe1, 0x38, 0xa8, 0x69, // FE::Graphics::TextureFeedback::ViewModule
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 2 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
+            0x77, 0xbc, 0x4d, 0xe9, 0xa7, 0x92, 0x4a, 0x65,
+            0xbc, 0xb8, 0xf2, 0x35, 0x56, 0x55, 0x17, 0x74, // FE::Graphics::ViewModuleBase
+            0xb4, 0xfa, 0x5c, 0x63, 0x69, 0xc0, 0x46, 0x66,
+            0x8a, 0x92, 0x72, 0x6f, 0x07, 0x0d, 0x76, 0x9b, // FE::Memory::RefCountedObjectBase
+        };
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+
+        static const festd::array<Rtti::FieldInfo, 0> kFields = {};
+
+        context.ReflectClass<ViewModule>(typeInstance,
+                                         Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                         "FE::Graphics::TextureFeedback::ViewModule",
+                                         kBaseClassTypeIDs,
+                                         kAttributes,
+                                         kFields,
+                                         Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return static_cast<ViewModule*>(instance)->RTTI_TryCast(target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_860a388e5b9245e79b07e17be138a869(&ViewModule::Reflect);
+} // namespace FE::Graphics::TextureFeedback
+
+
 namespace FE::Graphics
 {
     const Rtti::TypeID Renderer::TypeID = Rtti::TypeID{
@@ -9623,7 +9892,7 @@ namespace FE::Graphics
 } // namespace FE::Graphics
 
 
-namespace FE::Graphics::SunShadow
+namespace FE::Graphics::Shadows
 {
     const Rtti::TypeID ViewModule::TypeID = Rtti::TypeID{
         0x8a, 0xe8, 0x91, 0x0b, 0xa0, 0xdf, 0x41, 0x5c, 0xa6, 0xe3, 0x2c, 0xc1, 0x90, 0x1d, 0x5a, 0x3b,
@@ -9636,7 +9905,7 @@ namespace FE::Graphics::SunShadow
         {
             static constexpr alignas(16) uint8_t kBaseClassTypeIDs[3 * sizeof(Rtti::TypeID)] = {
                 0x8a, 0xe8, 0x91, 0x0b, 0xa0, 0xdf, 0x41, 0x5c,
-                0xa6, 0xe3, 0x2c, 0xc1, 0x90, 0x1d, 0x5a, 0x3b, // FE::Graphics::SunShadow::ViewModule (this type)
+                0xa6, 0xe3, 0x2c, 0xc1, 0x90, 0x1d, 0x5a, 0x3b, // FE::Graphics::Shadows::ViewModule (this type)
                 0x77, 0xbc, 0x4d, 0xe9, 0xa7, 0x92, 0x4a, 0x65,
                 0xbc, 0xb8, 0xf2, 0x35, 0x56, 0x55, 0x17, 0x74, // FE::Graphics::ViewModuleBase
                 0xb4, 0xfa, 0x5c, 0x63, 0x69, 0xc0, 0x46, 0x66,
@@ -9686,7 +9955,7 @@ namespace FE::Graphics::SunShadow
 
         static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
             0x8a, 0xe8, 0x91, 0x0b, 0xa0, 0xdf, 0x41, 0x5c,
-            0xa6, 0xe3, 0x2c, 0xc1, 0x90, 0x1d, 0x5a, 0x3b, // FE::Graphics::SunShadow::ViewModule
+            0xa6, 0xe3, 0x2c, 0xc1, 0x90, 0x1d, 0x5a, 0x3b, // FE::Graphics::Shadows::ViewModule
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 2 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
@@ -9701,7 +9970,7 @@ namespace FE::Graphics::SunShadow
 
         context.ReflectClass<ViewModule>(typeInstance,
                                          Rtti::TypeID::LoadAligned(kTypeIDBytes),
-                                         "FE::Graphics::SunShadow::ViewModule",
+                                         "FE::Graphics::Shadows::ViewModule",
                                          kBaseClassTypeIDs,
                                          kAttributes,
                                          kFields,
@@ -9712,7 +9981,99 @@ namespace FE::Graphics::SunShadow
     }
 
     static Rtti::TypeRegistrar GTypeRegistrar_8ae8910ba0df415ca6e32cc1901d5a3b(&ViewModule::Reflect);
-} // namespace FE::Graphics::SunShadow
+} // namespace FE::Graphics::Shadows
+
+
+namespace FE::Graphics
+{
+    const Rtti::TypeID MaterialTextureTable::TypeID = Rtti::TypeID{
+        0x8d, 0x84, 0xac, 0xd8, 0x2f, 0x18, 0x58, 0x64, 0xa7, 0x0d, 0x59, 0xf6, 0x06, 0xb7, 0x5d, 0x34,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_8d84acd82f185864a70d59f606b75d34(MaterialTextureTable* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[3 * sizeof(Rtti::TypeID)] = {
+                0x8d, 0x84, 0xac, 0xd8, 0x2f, 0x18, 0x58, 0x64,
+                0xa7, 0x0d, 0x59, 0xf6, 0x06, 0xb7, 0x5d, 0x34, // FE::Graphics::MaterialTextureTable (this type)
+                0xb0, 0xb2, 0x92, 0x17, 0x3d, 0x30, 0x4b, 0x35,
+                0x80, 0x26, 0x9d, 0x0e, 0xb9, 0x1b, 0x8f, 0xd2, // FE::Graphics::DB::TableBase
+                0xb4, 0xfa, 0x5c, 0x63, 0x69, 0xc0, 0x46, 0x66,
+                0x8a, 0x92, 0x72, 0x6f, 0x07, 0x0d, 0x76, 0x9b, // FE::Memory::RefCountedObjectBase
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 1 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::Graphics::DB::TableBase*>(thisPtr);
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 2 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::Memory::RefCountedObjectBase*>(thisPtr);
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_8d84acd82f185864a70d59f606b75d34()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& MaterialTextureTable::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_8d84acd82f185864a70d59f606b75d34();
+    }
+
+    void* FE_VECTORCALL MaterialTextureTable::RTTI_TryCast(const Rtti::TypeID typeID)
+    {
+        return RTTI_TryCastImpl_8d84acd82f185864a70d59f606b75d34(this, typeID);
+    }
+
+    const void* FE_VECTORCALL MaterialTextureTable::RTTI_TryCast(const Rtti::TypeID typeID) const
+    {
+        return RTTI_TryCastImpl_8d84acd82f185864a70d59f606b75d34(const_cast<MaterialTextureTable*>(this), typeID);
+    }
+    void MaterialTextureTable::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_8d84acd82f185864a70d59f606b75d34();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0x8d, 0x84, 0xac, 0xd8, 0x2f, 0x18, 0x58, 0x64,
+            0xa7, 0x0d, 0x59, 0xf6, 0x06, 0xb7, 0x5d, 0x34, // FE::Graphics::MaterialTextureTable
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 2 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
+            0xb0, 0xb2, 0x92, 0x17, 0x3d, 0x30, 0x4b, 0x35,
+            0x80, 0x26, 0x9d, 0x0e, 0xb9, 0x1b, 0x8f, 0xd2, // FE::Graphics::DB::TableBase
+            0xb4, 0xfa, 0x5c, 0x63, 0x69, 0xc0, 0x46, 0x66,
+            0x8a, 0x92, 0x72, 0x6f, 0x07, 0x0d, 0x76, 0x9b, // FE::Memory::RefCountedObjectBase
+        };
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+
+        static const festd::array<Rtti::FieldInfo, 0> kFields = {};
+
+        context.ReflectClass<MaterialTextureTable>(typeInstance,
+                                                   Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                   "FE::Graphics::MaterialTextureTable",
+                                                   kBaseClassTypeIDs,
+                                                   kAttributes,
+                                                   kFields,
+                                                   Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return static_cast<MaterialTextureTable*>(instance)->RTTI_TryCast(target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_8d84acd82f185864a70d59f606b75d34(&MaterialTextureTable::Reflect);
+} // namespace FE::Graphics
 
 
 namespace FE::Graphics::MeshPass::FinalizeMeshletCommands
@@ -9880,7 +10241,9 @@ namespace FE::Graphics
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_castsShadows = {};
 
-        static const festd::array<Rtti::FieldInfo, 7> kFields = {
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_size = {};
+
+        static const festd::array<Rtti::FieldInfo, 8> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_unit",
                                                      &LocalLightParameters::m_unit,
                                                      kAttributes_m_unit,
@@ -9909,6 +10272,10 @@ namespace FE::Graphics
                                                      &LocalLightParameters::m_castsShadows,
                                                      kAttributes_m_castsShadows,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_size",
+                                                     &LocalLightParameters::m_size,
+                                                     kAttributes_m_size,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
         context.ReflectClass<LocalLightParameters>(typeInstance,
@@ -9936,6 +10303,7 @@ namespace FE::Graphics
             object.Field("m_color", m_color);
             object.Field("m_range", m_range);
             object.Field("m_castsShadows", m_castsShadows);
+            object.Field("m_size", m_size);
         }
 
         return context.GetResultCode();
@@ -9952,6 +10320,7 @@ namespace FE::Graphics
             object.Field("m_color", m_color);
             object.Field("m_range", m_range);
             object.Field("m_castsShadows", m_castsShadows);
+            object.Field("m_size", m_size);
         }
 
         return context.GetResultCode();
@@ -9979,6 +10348,8 @@ namespace FE::Graphics
             hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_range)>());
             hasher.Update("m_castsShadows", 14);
             hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_castsShadows)>());
+            hasher.Update("m_size", 6);
+            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_size)>());
             hasher.Update(0);
             return hasher.Finalize();
         }();
@@ -10173,18 +10544,18 @@ namespace FE::Graphics::MeshPass
 
 namespace FE::Graphics
 {
-    const Rtti::TypeID SunShadowInvalidateConstants::TypeID = Rtti::TypeID{
+    const Rtti::TypeID ShadowInvalidateConstants::TypeID = Rtti::TypeID{
         0x98, 0x9c, 0xb8, 0x24, 0xd8, 0x85, 0x40, 0x04, 0xa2, 0x98, 0x67, 0x2c, 0x2b, 0x61, 0x0e, 0xe6,
     };
 
     namespace
     {
-        FE_FORCE_INLINE void* FE_VECTORCALL
-        RTTI_TryCastImpl_989cb824d8854004a298672c2b610ee6(SunShadowInvalidateConstants* thisPtr, const Rtti::TypeID typeID)
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_989cb824d8854004a298672c2b610ee6(ShadowInvalidateConstants* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
         {
             static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
                 0x98, 0x9c, 0xb8, 0x24, 0xd8, 0x85, 0x40, 0x04,
-                0xa2, 0x98, 0x67, 0x2c, 0x2b, 0x61, 0x0e, 0xe6, // FE::Graphics::SunShadowInvalidateConstants (this type)
+                0xa2, 0x98, 0x67, 0x2c, 0x2b, 0x61, 0x0e, 0xe6, // FE::Graphics::ShadowInvalidateConstants (this type)
             };
 
             __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
@@ -10202,18 +10573,18 @@ namespace FE::Graphics
         }
     } // namespace
 
-    const Rtti::Type& SunShadowInvalidateConstants::RTTI_GetType()
+    const Rtti::Type& ShadowInvalidateConstants::RTTI_GetType()
     {
         return RTTI_GetMutableType_989cb824d8854004a298672c2b610ee6();
     }
 
-    void SunShadowInvalidateConstants::Reflect(Rtti::ReflectionContext& context)
+    void ShadowInvalidateConstants::Reflect(Rtti::ReflectionContext& context)
     {
         Rtti::Type& typeInstance = RTTI_GetMutableType_989cb824d8854004a298672c2b610ee6();
 
         static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
             0x98, 0x9c, 0xb8, 0x24, 0xd8, 0x85, 0x40, 0x04,
-            0xa2, 0x98, 0x67, 0x2c, 0x2b, 0x61, 0x0e, 0xe6, // FE::Graphics::SunShadowInvalidateConstants
+            0xa2, 0x98, 0x67, 0x2c, 0x2b, 0x61, 0x0e, 0xe6, // FE::Graphics::ShadowInvalidateConstants
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
@@ -10231,41 +10602,40 @@ namespace FE::Graphics
 
         static const festd::array<Rtti::FieldInfo, 5> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_blocks",
-                                                     &SunShadowInvalidateConstants::m_blocks,
+                                                     &ShadowInvalidateConstants::m_blocks,
                                                      kAttributes_m_blocks,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_regions",
-                                                     &SunShadowInvalidateConstants::m_regions,
+                                                     &ShadowInvalidateConstants::m_regions,
                                                      kAttributes_m_regions,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_pageTable",
-                                                     &SunShadowInvalidateConstants::m_pageTable,
+                                                     &ShadowInvalidateConstants::m_pageTable,
                                                      kAttributes_m_pageTable,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_owners",
-                                                     &SunShadowInvalidateConstants::m_owners,
+                                                     &ShadowInvalidateConstants::m_owners,
                                                      kAttributes_m_owners,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_marksDynamic",
-                                                     &SunShadowInvalidateConstants::m_marksDynamic,
+                                                     &ShadowInvalidateConstants::m_marksDynamic,
                                                      kAttributes_m_marksDynamic,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
-        context.ReflectClass<SunShadowInvalidateConstants>(typeInstance,
-                                                           Rtti::TypeID::LoadAligned(kTypeIDBytes),
-                                                           "FE::Graphics::SunShadowInvalidateConstants",
-                                                           kBaseClassTypeIDs,
-                                                           kAttributes,
-                                                           kFields,
-                                                           Rtti::TypeFlags::kNone);
+        context.ReflectClass<ShadowInvalidateConstants>(typeInstance,
+                                                        Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                        "FE::Graphics::ShadowInvalidateConstants",
+                                                        kBaseClassTypeIDs,
+                                                        kAttributes,
+                                                        kFields,
+                                                        Rtti::TypeFlags::kNone);
         typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
-            return RTTI_TryCastImpl_989cb824d8854004a298672c2b610ee6(static_cast<SunShadowInvalidateConstants*>(instance),
-                                                                     target);
+            return RTTI_TryCastImpl_989cb824d8854004a298672c2b610ee6(static_cast<ShadowInvalidateConstants*>(instance), target);
         };
     }
 
-    static Rtti::TypeRegistrar GTypeRegistrar_989cb824d8854004a298672c2b610ee6(&SunShadowInvalidateConstants::Reflect);
+    static Rtti::TypeRegistrar GTypeRegistrar_989cb824d8854004a298672c2b610ee6(&ShadowInvalidateConstants::Reflect);
 } // namespace FE::Graphics
 
 
@@ -10356,18 +10726,18 @@ namespace FE::Graphics::MeshPass::PropagateMeshBucketOffsets
 
 namespace FE::Graphics
 {
-    const Rtti::TypeID SunShadowBinding::TypeID = Rtti::TypeID{
+    const Rtti::TypeID ShadowBinding::TypeID = Rtti::TypeID{
         0x99, 0x86, 0xfa, 0x74, 0x47, 0x58, 0x47, 0xda, 0xab, 0x81, 0x3a, 0x69, 0x53, 0x06, 0x05, 0x64,
     };
 
     namespace
     {
-        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_9986fa74475847daab813a6953060564(SunShadowBinding* thisPtr,
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_9986fa74475847daab813a6953060564(ShadowBinding* thisPtr,
                                                                                               const Rtti::TypeID typeID)
         {
             static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
                 0x99, 0x86, 0xfa, 0x74, 0x47, 0x58, 0x47, 0xda,
-                0xab, 0x81, 0x3a, 0x69, 0x53, 0x06, 0x05, 0x64, // FE::Graphics::SunShadowBinding (this type)
+                0xab, 0x81, 0x3a, 0x69, 0x53, 0x06, 0x05, 0x64, // FE::Graphics::ShadowBinding (this type)
             };
 
             __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
@@ -10385,18 +10755,18 @@ namespace FE::Graphics
         }
     } // namespace
 
-    const Rtti::Type& SunShadowBinding::RTTI_GetType()
+    const Rtti::Type& ShadowBinding::RTTI_GetType()
     {
         return RTTI_GetMutableType_9986fa74475847daab813a6953060564();
     }
 
-    void SunShadowBinding::Reflect(Rtti::ReflectionContext& context)
+    void ShadowBinding::Reflect(Rtti::ReflectionContext& context)
     {
         Rtti::Type& typeInstance = RTTI_GetMutableType_9986fa74475847daab813a6953060564();
 
         static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
             0x99, 0x86, 0xfa, 0x74, 0x47, 0x58, 0x47, 0xda,
-            0xab, 0x81, 0x3a, 0x69, 0x53, 0x06, 0x05, 0x64, // FE::Graphics::SunShadowBinding
+            0xab, 0x81, 0x3a, 0x69, 0x53, 0x06, 0x05, 0x64, // FE::Graphics::ShadowBinding
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
@@ -10418,48 +10788,48 @@ namespace FE::Graphics
 
         static const festd::array<Rtti::FieldInfo, 7> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_data",
-                                                     &SunShadowBinding::m_data,
+                                                     &ShadowBinding::m_data,
                                                      kAttributes_m_data,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_pageTable",
-                                                     &SunShadowBinding::m_pageTable,
+                                                     &ShadowBinding::m_pageTable,
                                                      kAttributes_m_pageTable,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_atlas",
-                                                     &SunShadowBinding::m_atlas,
+                                                     &ShadowBinding::m_atlas,
                                                      kAttributes_m_atlas,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_staticAtlas",
-                                                     &SunShadowBinding::m_staticAtlas,
+                                                     &ShadowBinding::m_staticAtlas,
                                                      kAttributes_m_staticAtlas,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_feedback",
-                                                     &SunShadowBinding::m_feedback,
+                                                     &ShadowBinding::m_feedback,
                                                      kAttributes_m_feedback,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_localMaps",
-                                                     &SunShadowBinding::m_localMaps,
+                                                     &ShadowBinding::m_localMaps,
                                                      kAttributes_m_localMaps,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_localLightMaps",
-                                                     &SunShadowBinding::m_localLightMaps,
+                                                     &ShadowBinding::m_localLightMaps,
                                                      kAttributes_m_localLightMaps,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
-        context.ReflectClass<SunShadowBinding>(typeInstance,
-                                               Rtti::TypeID::LoadAligned(kTypeIDBytes),
-                                               "FE::Graphics::SunShadowBinding",
-                                               kBaseClassTypeIDs,
-                                               kAttributes,
-                                               kFields,
-                                               Rtti::TypeFlags::kNone);
+        context.ReflectClass<ShadowBinding>(typeInstance,
+                                            Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                            "FE::Graphics::ShadowBinding",
+                                            kBaseClassTypeIDs,
+                                            kAttributes,
+                                            kFields,
+                                            Rtti::TypeFlags::kNone);
         typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
-            return RTTI_TryCastImpl_9986fa74475847daab813a6953060564(static_cast<SunShadowBinding*>(instance), target);
+            return RTTI_TryCastImpl_9986fa74475847daab813a6953060564(static_cast<ShadowBinding*>(instance), target);
         };
     }
 
-    static Rtti::TypeRegistrar GTypeRegistrar_9986fa74475847daab813a6953060564(&SunShadowBinding::Reflect);
+    static Rtti::TypeRegistrar GTypeRegistrar_9986fa74475847daab813a6953060564(&ShadowBinding::Reflect);
 } // namespace FE::Graphics
 
 
@@ -11042,18 +11412,18 @@ namespace FE::Graphics
 
 namespace FE::Graphics
 {
-    const Rtti::TypeID SunShadowRasterPassDesc::TypeID = Rtti::TypeID{
+    const Rtti::TypeID ShadowRasterPassDesc::TypeID = Rtti::TypeID{
         0xa3, 0xe1, 0x52, 0x3a, 0x9a, 0x5e, 0x43, 0xef, 0x95, 0x9c, 0xed, 0x7b, 0x9d, 0x42, 0x89, 0x05,
     };
 
     namespace
     {
-        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_a3e1523a9a5e43ef959ced7b9d428905(SunShadowRasterPassDesc* thisPtr,
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_a3e1523a9a5e43ef959ced7b9d428905(ShadowRasterPassDesc* thisPtr,
                                                                                               const Rtti::TypeID typeID)
         {
             static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
                 0xa3, 0xe1, 0x52, 0x3a, 0x9a, 0x5e, 0x43, 0xef,
-                0x95, 0x9c, 0xed, 0x7b, 0x9d, 0x42, 0x89, 0x05, // FE::Graphics::SunShadowRasterPassDesc (this type)
+                0x95, 0x9c, 0xed, 0x7b, 0x9d, 0x42, 0x89, 0x05, // FE::Graphics::ShadowRasterPassDesc (this type)
             };
 
             __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
@@ -11071,18 +11441,18 @@ namespace FE::Graphics
         }
     } // namespace
 
-    const Rtti::Type& SunShadowRasterPassDesc::RTTI_GetType()
+    const Rtti::Type& ShadowRasterPassDesc::RTTI_GetType()
     {
         return RTTI_GetMutableType_a3e1523a9a5e43ef959ced7b9d428905();
     }
 
-    void SunShadowRasterPassDesc::Reflect(Rtti::ReflectionContext& context)
+    void ShadowRasterPassDesc::Reflect(Rtti::ReflectionContext& context)
     {
         Rtti::Type& typeInstance = RTTI_GetMutableType_a3e1523a9a5e43ef959ced7b9d428905();
 
         static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
             0xa3, 0xe1, 0x52, 0x3a, 0x9a, 0x5e, 0x43, 0xef,
-            0x95, 0x9c, 0xed, 0x7b, 0x9d, 0x42, 0x89, 0x05, // FE::Graphics::SunShadowRasterPassDesc
+            0x95, 0x9c, 0xed, 0x7b, 0x9d, 0x42, 0x89, 0x05, // FE::Graphics::ShadowRasterPassDesc
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
@@ -11094,28 +11464,28 @@ namespace FE::Graphics
 
         static const festd::array<Rtti::FieldInfo, 2> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_depthTarget",
-                                                     &SunShadowRasterPassDesc::m_depthTarget,
+                                                     &ShadowRasterPassDesc::m_depthTarget,
                                                      kAttributes_m_depthTarget,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_viewport",
-                                                     &SunShadowRasterPassDesc::m_viewport,
+                                                     &ShadowRasterPassDesc::m_viewport,
                                                      kAttributes_m_viewport,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
-        context.ReflectClass<SunShadowRasterPassDesc>(typeInstance,
-                                                      Rtti::TypeID::LoadAligned(kTypeIDBytes),
-                                                      "FE::Graphics::SunShadowRasterPassDesc",
-                                                      kBaseClassTypeIDs,
-                                                      kAttributes,
-                                                      kFields,
-                                                      Rtti::TypeFlags::kNone);
+        context.ReflectClass<ShadowRasterPassDesc>(typeInstance,
+                                                   Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                   "FE::Graphics::ShadowRasterPassDesc",
+                                                   kBaseClassTypeIDs,
+                                                   kAttributes,
+                                                   kFields,
+                                                   Rtti::TypeFlags::kNone);
         typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
-            return RTTI_TryCastImpl_a3e1523a9a5e43ef959ced7b9d428905(static_cast<SunShadowRasterPassDesc*>(instance), target);
+            return RTTI_TryCastImpl_a3e1523a9a5e43ef959ced7b9d428905(static_cast<ShadowRasterPassDesc*>(instance), target);
         };
     }
 
-    static Rtti::TypeRegistrar GTypeRegistrar_a3e1523a9a5e43ef959ced7b9d428905(&SunShadowRasterPassDesc::Reflect);
+    static Rtti::TypeRegistrar GTypeRegistrar_a3e1523a9a5e43ef959ced7b9d428905(&ShadowRasterPassDesc::Reflect);
 } // namespace FE::Graphics
 
 
@@ -11907,18 +12277,18 @@ namespace FE::Graphics::MeshPass::ScanMeshBuckets
 
 namespace FE::Graphics
 {
-    const Rtti::TypeID SunShadowCollectConstants::TypeID = Rtti::TypeID{
+    const Rtti::TypeID ShadowCollectConstants::TypeID = Rtti::TypeID{
         0xb1, 0xf8, 0x07, 0x79, 0x54, 0x48, 0x49, 0x5f, 0xb8, 0x29, 0x36, 0x0d, 0x17, 0xba, 0x8d, 0xa6,
     };
 
     namespace
     {
-        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_b1f807795448495fb829360d17ba8da6(SunShadowCollectConstants* thisPtr,
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_b1f807795448495fb829360d17ba8da6(ShadowCollectConstants* thisPtr,
                                                                                               const Rtti::TypeID typeID)
         {
             static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
                 0xb1, 0xf8, 0x07, 0x79, 0x54, 0x48, 0x49, 0x5f,
-                0xb8, 0x29, 0x36, 0x0d, 0x17, 0xba, 0x8d, 0xa6, // FE::Graphics::SunShadowCollectConstants (this type)
+                0xb8, 0x29, 0x36, 0x0d, 0x17, 0xba, 0x8d, 0xa6, // FE::Graphics::ShadowCollectConstants (this type)
             };
 
             __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
@@ -11936,18 +12306,18 @@ namespace FE::Graphics
         }
     } // namespace
 
-    const Rtti::Type& SunShadowCollectConstants::RTTI_GetType()
+    const Rtti::Type& ShadowCollectConstants::RTTI_GetType()
     {
         return RTTI_GetMutableType_b1f807795448495fb829360d17ba8da6();
     }
 
-    void SunShadowCollectConstants::Reflect(Rtti::ReflectionContext& context)
+    void ShadowCollectConstants::Reflect(Rtti::ReflectionContext& context)
     {
         Rtti::Type& typeInstance = RTTI_GetMutableType_b1f807795448495fb829360d17ba8da6();
 
         static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
             0xb1, 0xf8, 0x07, 0x79, 0x54, 0x48, 0x49, 0x5f,
-            0xb8, 0x29, 0x36, 0x0d, 0x17, 0xba, 0x8d, 0xa6, // FE::Graphics::SunShadowCollectConstants
+            0xb8, 0x29, 0x36, 0x0d, 0x17, 0xba, 0x8d, 0xa6, // FE::Graphics::ShadowCollectConstants
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
@@ -11965,40 +12335,40 @@ namespace FE::Graphics
 
         static const festd::array<Rtti::FieldInfo, 5> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_pageTable",
-                                                     &SunShadowCollectConstants::m_pageTable,
+                                                     &ShadowCollectConstants::m_pageTable,
                                                      kAttributes_m_pageTable,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_owners",
-                                                     &SunShadowCollectConstants::m_owners,
+                                                     &ShadowCollectConstants::m_owners,
                                                      kAttributes_m_owners,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_freePages",
-                                                     &SunShadowCollectConstants::m_freePages,
+                                                     &ShadowCollectConstants::m_freePages,
                                                      kAttributes_m_freePages,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_evictablePages",
-                                                     &SunShadowCollectConstants::m_evictablePages,
+                                                     &ShadowCollectConstants::m_evictablePages,
                                                      kAttributes_m_evictablePages,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_counters",
-                                                     &SunShadowCollectConstants::m_counters,
+                                                     &ShadowCollectConstants::m_counters,
                                                      kAttributes_m_counters,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
-        context.ReflectClass<SunShadowCollectConstants>(typeInstance,
-                                                        Rtti::TypeID::LoadAligned(kTypeIDBytes),
-                                                        "FE::Graphics::SunShadowCollectConstants",
-                                                        kBaseClassTypeIDs,
-                                                        kAttributes,
-                                                        kFields,
-                                                        Rtti::TypeFlags::kNone);
+        context.ReflectClass<ShadowCollectConstants>(typeInstance,
+                                                     Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                     "FE::Graphics::ShadowCollectConstants",
+                                                     kBaseClassTypeIDs,
+                                                     kAttributes,
+                                                     kFields,
+                                                     Rtti::TypeFlags::kNone);
         typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
-            return RTTI_TryCastImpl_b1f807795448495fb829360d17ba8da6(static_cast<SunShadowCollectConstants*>(instance), target);
+            return RTTI_TryCastImpl_b1f807795448495fb829360d17ba8da6(static_cast<ShadowCollectConstants*>(instance), target);
         };
     }
 
-    static Rtti::TypeRegistrar GTypeRegistrar_b1f807795448495fb829360d17ba8da6(&SunShadowCollectConstants::Reflect);
+    static Rtti::TypeRegistrar GTypeRegistrar_b1f807795448495fb829360d17ba8da6(&ShadowCollectConstants::Reflect);
 } // namespace FE::Graphics
 
 
@@ -12155,7 +12525,7 @@ namespace FE::Graphics::Visibility
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_shaderCount = {};
 
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_sunScreenShadow = {};
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_directionalLightScreenShadow = {};
 
         static const festd::array<Rtti::FieldInfo, 11> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_view",
@@ -12198,9 +12568,9 @@ namespace FE::Graphics::Visibility
                                                      &DeferredConstants::m_shaderCount,
                                                      kAttributes_m_shaderCount,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
-            Rtti::ReflectionContext::CreateFieldInfo("m_sunScreenShadow",
-                                                     &DeferredConstants::m_sunScreenShadow,
-                                                     kAttributes_m_sunScreenShadow,
+            Rtti::ReflectionContext::CreateFieldInfo("m_directionalLightScreenShadow",
+                                                     &DeferredConstants::m_directionalLightScreenShadow,
+                                                     kAttributes_m_directionalLightScreenShadow,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
@@ -12222,18 +12592,18 @@ namespace FE::Graphics::Visibility
 
 namespace FE::Graphics
 {
-    const Rtti::TypeID SunShadowDebugConstants::TypeID = Rtti::TypeID{
+    const Rtti::TypeID ShadowDebugConstants::TypeID = Rtti::TypeID{
         0xb5, 0x05, 0xa0, 0x20, 0x55, 0xdf, 0x4b, 0x11, 0x94, 0xec, 0x97, 0x4a, 0x31, 0xf9, 0x1b, 0xe4,
     };
 
     namespace
     {
-        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_b505a02055df4b1194ec974a31f91be4(SunShadowDebugConstants* thisPtr,
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_b505a02055df4b1194ec974a31f91be4(ShadowDebugConstants* thisPtr,
                                                                                               const Rtti::TypeID typeID)
         {
             static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
                 0xb5, 0x05, 0xa0, 0x20, 0x55, 0xdf, 0x4b, 0x11,
-                0x94, 0xec, 0x97, 0x4a, 0x31, 0xf9, 0x1b, 0xe4, // FE::Graphics::SunShadowDebugConstants (this type)
+                0x94, 0xec, 0x97, 0x4a, 0x31, 0xf9, 0x1b, 0xe4, // FE::Graphics::ShadowDebugConstants (this type)
             };
 
             __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
@@ -12251,18 +12621,18 @@ namespace FE::Graphics
         }
     } // namespace
 
-    const Rtti::Type& SunShadowDebugConstants::RTTI_GetType()
+    const Rtti::Type& ShadowDebugConstants::RTTI_GetType()
     {
         return RTTI_GetMutableType_b505a02055df4b1194ec974a31f91be4();
     }
 
-    void SunShadowDebugConstants::Reflect(Rtti::ReflectionContext& context)
+    void ShadowDebugConstants::Reflect(Rtti::ReflectionContext& context)
     {
         Rtti::Type& typeInstance = RTTI_GetMutableType_b505a02055df4b1194ec974a31f91be4();
 
         static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
             0xb5, 0x05, 0xa0, 0x20, 0x55, 0xdf, 0x4b, 0x11,
-            0x94, 0xec, 0x97, 0x4a, 0x31, 0xf9, 0x1b, 0xe4, // FE::Graphics::SunShadowDebugConstants
+            0x94, 0xec, 0x97, 0x4a, 0x31, 0xf9, 0x1b, 0xe4, // FE::Graphics::ShadowDebugConstants
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
@@ -12286,52 +12656,386 @@ namespace FE::Graphics
 
         static const festd::array<Rtti::FieldInfo, 8> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_shadow",
-                                                     &SunShadowDebugConstants::m_shadow,
+                                                     &ShadowDebugConstants::m_shadow,
                                                      kAttributes_m_shadow,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_localLighting",
-                                                     &SunShadowDebugConstants::m_localLighting,
+                                                     &ShadowDebugConstants::m_localLighting,
                                                      kAttributes_m_localLighting,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_view",
-                                                     &SunShadowDebugConstants::m_view,
+                                                     &ShadowDebugConstants::m_view,
                                                      kAttributes_m_view,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_depth",
-                                                     &SunShadowDebugConstants::m_depth,
+                                                     &ShadowDebugConstants::m_depth,
                                                      kAttributes_m_depth,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_g1",
-                                                     &SunShadowDebugConstants::m_g1,
+                                                     &ShadowDebugConstants::m_g1,
                                                      kAttributes_m_g1,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_output",
-                                                     &SunShadowDebugConstants::m_output,
+                                                     &ShadowDebugConstants::m_output,
                                                      kAttributes_m_output,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_resolution",
-                                                     &SunShadowDebugConstants::m_resolution,
+                                                     &ShadowDebugConstants::m_resolution,
                                                      kAttributes_m_resolution,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_mode",
-                                                     &SunShadowDebugConstants::m_mode,
+                                                     &ShadowDebugConstants::m_mode,
                                                      kAttributes_m_mode,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
-        context.ReflectClass<SunShadowDebugConstants>(typeInstance,
-                                                      Rtti::TypeID::LoadAligned(kTypeIDBytes),
-                                                      "FE::Graphics::SunShadowDebugConstants",
-                                                      kBaseClassTypeIDs,
-                                                      kAttributes,
-                                                      kFields,
-                                                      Rtti::TypeFlags::kNone);
+        context.ReflectClass<ShadowDebugConstants>(typeInstance,
+                                                   Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                   "FE::Graphics::ShadowDebugConstants",
+                                                   kBaseClassTypeIDs,
+                                                   kAttributes,
+                                                   kFields,
+                                                   Rtti::TypeFlags::kNone);
         typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
-            return RTTI_TryCastImpl_b505a02055df4b1194ec974a31f91be4(static_cast<SunShadowDebugConstants*>(instance), target);
+            return RTTI_TryCastImpl_b505a02055df4b1194ec974a31f91be4(static_cast<ShadowDebugConstants*>(instance), target);
         };
     }
 
-    static Rtti::TypeRegistrar GTypeRegistrar_b505a02055df4b1194ec974a31f91be4(&SunShadowDebugConstants::Reflect);
+    static Rtti::TypeRegistrar GTypeRegistrar_b505a02055df4b1194ec974a31f91be4(&ShadowDebugConstants::Reflect);
+} // namespace FE::Graphics
+
+
+namespace FE::Graphics
+{
+    const Rtti::TypeID TextureResidencyMapTable::TypeID = Rtti::TypeID{
+        0xb5, 0x7c, 0xa2, 0x3b, 0xf0, 0x2a, 0x5b, 0x60, 0x94, 0x98, 0x21, 0xba, 0xfb, 0xc7, 0xc4, 0xc6,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_b57ca23bf02a5b60949821bafbc7c4c6(TextureResidencyMapTable* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[3 * sizeof(Rtti::TypeID)] = {
+                0xb5, 0x7c, 0xa2, 0x3b, 0xf0, 0x2a, 0x5b, 0x60,
+                0x94, 0x98, 0x21, 0xba, 0xfb, 0xc7, 0xc4, 0xc6, // FE::Graphics::TextureResidencyMapTable (this type)
+                0xb0, 0xb2, 0x92, 0x17, 0x3d, 0x30, 0x4b, 0x35,
+                0x80, 0x26, 0x9d, 0x0e, 0xb9, 0x1b, 0x8f, 0xd2, // FE::Graphics::DB::TableBase
+                0xb4, 0xfa, 0x5c, 0x63, 0x69, 0xc0, 0x46, 0x66,
+                0x8a, 0x92, 0x72, 0x6f, 0x07, 0x0d, 0x76, 0x9b, // FE::Memory::RefCountedObjectBase
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 1 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::Graphics::DB::TableBase*>(thisPtr);
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 2 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::Memory::RefCountedObjectBase*>(thisPtr);
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_b57ca23bf02a5b60949821bafbc7c4c6()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& TextureResidencyMapTable::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_b57ca23bf02a5b60949821bafbc7c4c6();
+    }
+
+    void* FE_VECTORCALL TextureResidencyMapTable::RTTI_TryCast(const Rtti::TypeID typeID)
+    {
+        return RTTI_TryCastImpl_b57ca23bf02a5b60949821bafbc7c4c6(this, typeID);
+    }
+
+    const void* FE_VECTORCALL TextureResidencyMapTable::RTTI_TryCast(const Rtti::TypeID typeID) const
+    {
+        return RTTI_TryCastImpl_b57ca23bf02a5b60949821bafbc7c4c6(const_cast<TextureResidencyMapTable*>(this), typeID);
+    }
+    void TextureResidencyMapTable::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_b57ca23bf02a5b60949821bafbc7c4c6();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0xb5, 0x7c, 0xa2, 0x3b, 0xf0, 0x2a, 0x5b, 0x60,
+            0x94, 0x98, 0x21, 0xba, 0xfb, 0xc7, 0xc4, 0xc6, // FE::Graphics::TextureResidencyMapTable
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 2 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
+            0xb0, 0xb2, 0x92, 0x17, 0x3d, 0x30, 0x4b, 0x35,
+            0x80, 0x26, 0x9d, 0x0e, 0xb9, 0x1b, 0x8f, 0xd2, // FE::Graphics::DB::TableBase
+            0xb4, 0xfa, 0x5c, 0x63, 0x69, 0xc0, 0x46, 0x66,
+            0x8a, 0x92, 0x72, 0x6f, 0x07, 0x0d, 0x76, 0x9b, // FE::Memory::RefCountedObjectBase
+        };
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+
+        static const festd::array<Rtti::FieldInfo, 0> kFields = {};
+
+        context.ReflectClass<TextureResidencyMapTable>(typeInstance,
+                                                       Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                       "FE::Graphics::TextureResidencyMapTable",
+                                                       kBaseClassTypeIDs,
+                                                       kAttributes,
+                                                       kFields,
+                                                       Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return static_cast<TextureResidencyMapTable*>(instance)->RTTI_TryCast(target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_b57ca23bf02a5b60949821bafbc7c4c6(&TextureResidencyMapTable::Reflect);
+} // namespace FE::Graphics
+
+
+namespace FE::Graphics
+{
+    const Rtti::TypeID TextureResidencyTable::TypeID = Rtti::TypeID{
+        0xb7, 0x1b, 0xb7, 0xb4, 0x63, 0xdb, 0x56, 0x56, 0x88, 0x41, 0xd5, 0xdf, 0xf6, 0x81, 0xbc, 0xe0,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_b71bb7b463db56568841d5dff681bce0(TextureResidencyTable* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[3 * sizeof(Rtti::TypeID)] = {
+                0xb7, 0x1b, 0xb7, 0xb4, 0x63, 0xdb, 0x56, 0x56,
+                0x88, 0x41, 0xd5, 0xdf, 0xf6, 0x81, 0xbc, 0xe0, // FE::Graphics::TextureResidencyTable (this type)
+                0xb0, 0xb2, 0x92, 0x17, 0x3d, 0x30, 0x4b, 0x35,
+                0x80, 0x26, 0x9d, 0x0e, 0xb9, 0x1b, 0x8f, 0xd2, // FE::Graphics::DB::TableBase
+                0xb4, 0xfa, 0x5c, 0x63, 0x69, 0xc0, 0x46, 0x66,
+                0x8a, 0x92, 0x72, 0x6f, 0x07, 0x0d, 0x76, 0x9b, // FE::Memory::RefCountedObjectBase
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 1 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::Graphics::DB::TableBase*>(thisPtr);
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 2 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::Memory::RefCountedObjectBase*>(thisPtr);
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_b71bb7b463db56568841d5dff681bce0()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& TextureResidencyTable::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_b71bb7b463db56568841d5dff681bce0();
+    }
+
+    void* FE_VECTORCALL TextureResidencyTable::RTTI_TryCast(const Rtti::TypeID typeID)
+    {
+        return RTTI_TryCastImpl_b71bb7b463db56568841d5dff681bce0(this, typeID);
+    }
+
+    const void* FE_VECTORCALL TextureResidencyTable::RTTI_TryCast(const Rtti::TypeID typeID) const
+    {
+        return RTTI_TryCastImpl_b71bb7b463db56568841d5dff681bce0(const_cast<TextureResidencyTable*>(this), typeID);
+    }
+    void TextureResidencyTable::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_b71bb7b463db56568841d5dff681bce0();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0xb7, 0x1b, 0xb7, 0xb4, 0x63, 0xdb, 0x56, 0x56,
+            0x88, 0x41, 0xd5, 0xdf, 0xf6, 0x81, 0xbc, 0xe0, // FE::Graphics::TextureResidencyTable
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 2 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
+            0xb0, 0xb2, 0x92, 0x17, 0x3d, 0x30, 0x4b, 0x35,
+            0x80, 0x26, 0x9d, 0x0e, 0xb9, 0x1b, 0x8f, 0xd2, // FE::Graphics::DB::TableBase
+            0xb4, 0xfa, 0x5c, 0x63, 0x69, 0xc0, 0x46, 0x66,
+            0x8a, 0x92, 0x72, 0x6f, 0x07, 0x0d, 0x76, 0x9b, // FE::Memory::RefCountedObjectBase
+        };
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+
+        static const festd::array<Rtti::FieldInfo, 0> kFields = {};
+
+        context.ReflectClass<TextureResidencyTable>(typeInstance,
+                                                    Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                    "FE::Graphics::TextureResidencyTable",
+                                                    kBaseClassTypeIDs,
+                                                    kAttributes,
+                                                    kFields,
+                                                    Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return static_cast<TextureResidencyTable*>(instance)->RTTI_TryCast(target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_b71bb7b463db56568841d5dff681bce0(&TextureResidencyTable::Reflect);
+} // namespace FE::Graphics
+
+
+namespace FE::Graphics
+{
+    const Rtti::TypeID DirectionalLightParameters::TypeID = Rtti::TypeID{
+        0xb7, 0x5a, 0x26, 0xb1, 0xc9, 0x49, 0x49, 0xc5, 0xa0, 0x11, 0xc0, 0x33, 0xaa, 0xb6, 0x45, 0x55,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_b75a26b1c94949c5a011c033aab64555(DirectionalLightParameters* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
+                0xb7, 0x5a, 0x26, 0xb1, 0xc9, 0x49, 0x49, 0xc5,
+                0xa0, 0x11, 0xc0, 0x33, 0xaa, 0xb6, 0x45, 0x55, // FE::Graphics::DirectionalLightParameters (this type)
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_b75a26b1c94949c5a011c033aab64555()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& DirectionalLightParameters::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_b75a26b1c94949c5a011c033aab64555();
+    }
+
+    void DirectionalLightParameters::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_b75a26b1c94949c5a011c033aab64555();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0xb7, 0x5a, 0x26, 0xb1, 0xc9, 0x49, 0x49, 0xc5,
+            0xa0, 0x11, 0xc0, 0x33, 0xaa, 0xb6, 0x45, 0x55, // FE::Graphics::DirectionalLightParameters
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+
+        static constexpr auto kAttributeValues_m_orientation = Rtti::DisplayName("Orientation");
+        static constexpr auto kAttributes_m_orientation = Rtti::DescribeAttributes(kAttributeValues_m_orientation);
+
+        static constexpr auto kAttributeValues_m_color = Rtti::DisplayName("Color (linear RGB)");
+        static constexpr auto kAttributes_m_color = Rtti::DescribeAttributes(kAttributeValues_m_color);
+
+        static constexpr auto kAttributeValues_m_illuminanceLux = Rtti::DisplayName("Illuminance (lux)");
+        static constexpr auto kAttributes_m_illuminanceLux = Rtti::DescribeAttributes(kAttributeValues_m_illuminanceLux);
+
+        static constexpr auto kAttributeValues_m_angularRadius = Rtti::DisplayName("Angular radius (radians)");
+        static constexpr auto kAttributes_m_angularRadius = Rtti::DescribeAttributes(kAttributeValues_m_angularRadius);
+
+        static const festd::array<Rtti::FieldInfo, 4> kFields = {
+            Rtti::ReflectionContext::CreateFieldInfo("m_orientation",
+                                                     &DirectionalLightParameters::m_orientation,
+                                                     kAttributes_m_orientation,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_color",
+                                                     &DirectionalLightParameters::m_color,
+                                                     kAttributes_m_color,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_illuminanceLux",
+                                                     &DirectionalLightParameters::m_illuminanceLux,
+                                                     kAttributes_m_illuminanceLux,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_angularRadius",
+                                                     &DirectionalLightParameters::m_angularRadius,
+                                                     kAttributes_m_angularRadius,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        };
+
+        context.ReflectClass<DirectionalLightParameters>(typeInstance,
+                                                         Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                         "FE::Graphics::DirectionalLightParameters",
+                                                         kBaseClassTypeIDs,
+                                                         kAttributes,
+                                                         kFields,
+                                                         Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return RTTI_TryCastImpl_b75a26b1c94949c5a011c033aab64555(static_cast<DirectionalLightParameters*>(instance), target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_b75a26b1c94949c5a011c033aab64555(&DirectionalLightParameters::Reflect);
+
+    FE::Serialization::ResultCode DirectionalLightParameters::Serialize(FE::Serialization::SerializationContext& context) const
+    {
+        if (auto object = context.BeginObject())
+        {
+            object.Field("m_orientation", m_orientation);
+            object.Field("m_color", m_color);
+            object.Field("m_illuminanceLux", m_illuminanceLux);
+            object.Field("m_angularRadius", m_angularRadius);
+        }
+
+        return context.GetResultCode();
+    }
+
+    FE::Serialization::ResultCode DirectionalLightParameters::Deserialize(FE::Serialization::DeserializationContext& context)
+    {
+        if (auto object = context.BeginObject())
+        {
+            object.Field("m_orientation", m_orientation);
+            object.Field("m_color", m_color);
+            object.Field("m_illuminanceLux", m_illuminanceLux);
+            object.Field("m_angularRadius", m_angularRadius);
+        }
+
+        return context.GetResultCode();
+    }
+
+    uint64_t DirectionalLightParameters::RTTI_GetSerializationSchemaHash()
+    {
+        static const uint64_t kHash = [] {
+            static constexpr uint8_t kTypeIDBytes[] = {
+                0xb7, 0x5a, 0x26, 0xb1, 0xc9, 0x49, 0x49, 0xc5, 0xa0, 0x11, 0xc0, 0x33, 0xaa, 0xb6, 0x45, 0x55,
+            };
+            FE::Hasher hasher;
+            hasher.Update(kTypeIDBytes, sizeof(kTypeIDBytes));
+            hasher.Update("m_orientation", 13);
+            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_orientation)>());
+            hasher.Update("m_color", 7);
+            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_color)>());
+            hasher.Update("m_illuminanceLux", 16);
+            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_illuminanceLux)>());
+            hasher.Update("m_angularRadius", 15);
+            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_angularRadius)>());
+            hasher.Update(0);
+            return hasher.Finalize();
+        }();
+
+        return kHash;
+    }
+
+    uint32_t DirectionalLightParameters::RTTI_GetSerializationVersion()
+    {
+        return 0;
+    }
+
 } // namespace FE::Graphics
 
 
@@ -12477,13 +13181,13 @@ namespace FE::Graphics
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_directionIlluminance = {};
 
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_colorSunRadius = {};
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_colorAngularRadius = {};
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_skyCoefficients = {};
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_skyRadiance = {};
 
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_sunIlluminance = {};
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_directionalIlluminance = {};
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_groundRadiance = {};
 
@@ -12492,9 +13196,9 @@ namespace FE::Graphics
                                                      &GlobalLightingData::m_directionIlluminance,
                                                      kAttributes_m_directionIlluminance,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
-            Rtti::ReflectionContext::CreateFieldInfo("m_colorSunRadius",
-                                                     &GlobalLightingData::m_colorSunRadius,
-                                                     kAttributes_m_colorSunRadius,
+            Rtti::ReflectionContext::CreateFieldInfo("m_colorAngularRadius",
+                                                     &GlobalLightingData::m_colorAngularRadius,
+                                                     kAttributes_m_colorAngularRadius,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_skyCoefficients",
                                                      &GlobalLightingData::m_skyCoefficients,
@@ -12504,9 +13208,9 @@ namespace FE::Graphics
                                                      &GlobalLightingData::m_skyRadiance,
                                                      kAttributes_m_skyRadiance,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
-            Rtti::ReflectionContext::CreateFieldInfo("m_sunIlluminance",
-                                                     &GlobalLightingData::m_sunIlluminance,
-                                                     kAttributes_m_sunIlluminance,
+            Rtti::ReflectionContext::CreateFieldInfo("m_directionalIlluminance",
+                                                     &GlobalLightingData::m_directionalIlluminance,
+                                                     kAttributes_m_directionalIlluminance,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_groundRadiance",
                                                      &GlobalLightingData::m_groundRadiance,
@@ -12613,6 +13317,79 @@ namespace FE::Graphics::MeshPass
 
     static Rtti::TypeRegistrar GTypeRegistrar_c3621d2994e842daa4d8ba3fd6ebec1e(&PassDesc::Reflect);
 } // namespace FE::Graphics::MeshPass
+
+
+namespace FE::Graphics
+{
+    const Rtti::TypeID TextureFeedbackSource::TypeID = Rtti::TypeID{
+        0xc3, 0xb4, 0xf5, 0x42, 0x90, 0x46, 0x44, 0x59, 0xbd, 0xbd, 0x9f, 0x79, 0xfc, 0xc1, 0x0e, 0x32,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_c3b4f54290464459bdbd9f79fcc10e32(TextureFeedbackSource* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
+                0xc3, 0xb4, 0xf5, 0x42, 0x90, 0x46, 0x44, 0x59,
+                0xbd, 0xbd, 0x9f, 0x79, 0xfc, 0xc1, 0x0e, 0x32, // FE::Graphics::TextureFeedbackSource (this type)
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_c3b4f54290464459bdbd9f79fcc10e32()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& TextureFeedbackSource::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_c3b4f54290464459bdbd9f79fcc10e32();
+    }
+
+    void TextureFeedbackSource::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_c3b4f54290464459bdbd9f79fcc10e32();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0xc3, 0xb4, 0xf5, 0x42, 0x90, 0x46, 0x44, 0x59,
+            0xbd, 0xbd, 0x9f, 0x79, 0xfc, 0xc1, 0x0e, 0x32, // FE::Graphics::TextureFeedbackSource
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_geometry = {};
+
+        static const festd::array<Rtti::FieldInfo, 1> kFields = {
+            Rtti::ReflectionContext::CreateFieldInfo("m_geometry",
+                                                     &TextureFeedbackSource::m_geometry,
+                                                     kAttributes_m_geometry,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        };
+
+        context.ReflectClass<TextureFeedbackSource>(typeInstance,
+                                                    Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                    "FE::Graphics::TextureFeedbackSource",
+                                                    kBaseClassTypeIDs,
+                                                    kAttributes,
+                                                    kFields,
+                                                    Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return RTTI_TryCastImpl_c3b4f54290464459bdbd9f79fcc10e32(static_cast<TextureFeedbackSource*>(instance), target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_c3b4f54290464459bdbd9f79fcc10e32(&TextureFeedbackSource::Reflect);
+} // namespace FE::Graphics
 
 
 namespace FE::Graphics::Tools::DepthPyramid
@@ -12738,18 +13515,18 @@ namespace FE::Graphics::Tools::DepthPyramid
 
 namespace FE::Graphics
 {
-    const Rtti::TypeID SunShadowRasterData::TypeID = Rtti::TypeID{
+    const Rtti::TypeID ShadowRasterData::TypeID = Rtti::TypeID{
         0xc9, 0x43, 0x87, 0x32, 0x66, 0xf5, 0x45, 0x1d, 0xa2, 0x19, 0xb7, 0x1d, 0x3a, 0x5f, 0xb4, 0x49,
     };
 
     namespace
     {
-        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_c943873266f5451da219b71d3a5fb449(SunShadowRasterData* thisPtr,
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_c943873266f5451da219b71d3a5fb449(ShadowRasterData* thisPtr,
                                                                                               const Rtti::TypeID typeID)
         {
             static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
                 0xc9, 0x43, 0x87, 0x32, 0x66, 0xf5, 0x45, 0x1d,
-                0xa2, 0x19, 0xb7, 0x1d, 0x3a, 0x5f, 0xb4, 0x49, // FE::Graphics::SunShadowRasterData (this type)
+                0xa2, 0x19, 0xb7, 0x1d, 0x3a, 0x5f, 0xb4, 0x49, // FE::Graphics::ShadowRasterData (this type)
             };
 
             __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
@@ -12767,18 +13544,18 @@ namespace FE::Graphics
         }
     } // namespace
 
-    const Rtti::Type& SunShadowRasterData::RTTI_GetType()
+    const Rtti::Type& ShadowRasterData::RTTI_GetType()
     {
         return RTTI_GetMutableType_c943873266f5451da219b71d3a5fb449();
     }
 
-    void SunShadowRasterData::Reflect(Rtti::ReflectionContext& context)
+    void ShadowRasterData::Reflect(Rtti::ReflectionContext& context)
     {
         Rtti::Type& typeInstance = RTTI_GetMutableType_c943873266f5451da219b71d3a5fb449();
 
         static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
             0xc9, 0x43, 0x87, 0x32, 0x66, 0xf5, 0x45, 0x1d,
-            0xa2, 0x19, 0xb7, 0x1d, 0x3a, 0x5f, 0xb4, 0x49, // FE::Graphics::SunShadowRasterData
+            0xa2, 0x19, 0xb7, 0x1d, 0x3a, 0x5f, 0xb4, 0x49, // FE::Graphics::ShadowRasterData
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
@@ -12794,36 +13571,36 @@ namespace FE::Graphics
 
         static const festd::array<Rtti::FieldInfo, 4> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_pageTable",
-                                                     &SunShadowRasterData::m_pageTable,
+                                                     &ShadowRasterData::m_pageTable,
                                                      kAttributes_m_pageTable,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_atlas",
-                                                     &SunShadowRasterData::m_atlas,
+                                                     &ShadowRasterData::m_atlas,
                                                      kAttributes_m_atlas,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_views",
-                                                     &SunShadowRasterData::m_views,
+                                                     &ShadowRasterData::m_views,
                                                      kAttributes_m_views,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_requiredFlags",
-                                                     &SunShadowRasterData::m_requiredFlags,
+                                                     &ShadowRasterData::m_requiredFlags,
                                                      kAttributes_m_requiredFlags,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
-        context.ReflectClass<SunShadowRasterData>(typeInstance,
-                                                  Rtti::TypeID::LoadAligned(kTypeIDBytes),
-                                                  "FE::Graphics::SunShadowRasterData",
-                                                  kBaseClassTypeIDs,
-                                                  kAttributes,
-                                                  kFields,
-                                                  Rtti::TypeFlags::kNone);
+        context.ReflectClass<ShadowRasterData>(typeInstance,
+                                               Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                               "FE::Graphics::ShadowRasterData",
+                                               kBaseClassTypeIDs,
+                                               kAttributes,
+                                               kFields,
+                                               Rtti::TypeFlags::kNone);
         typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
-            return RTTI_TryCastImpl_c943873266f5451da219b71d3a5fb449(static_cast<SunShadowRasterData*>(instance), target);
+            return RTTI_TryCastImpl_c943873266f5451da219b71d3a5fb449(static_cast<ShadowRasterData*>(instance), target);
         };
     }
 
-    static Rtti::TypeRegistrar GTypeRegistrar_c943873266f5451da219b71d3a5fb449(&SunShadowRasterData::Reflect);
+    static Rtti::TypeRegistrar GTypeRegistrar_c943873266f5451da219b71d3a5fb449(&ShadowRasterData::Reflect);
 } // namespace FE::Graphics
 
 
@@ -12958,7 +13735,7 @@ namespace FE::Graphics
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_local = {};
 
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_sunShadow = {};
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_shadow = {};
 
         static const festd::array<Rtti::FieldInfo, 3> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_global",
@@ -12969,9 +13746,9 @@ namespace FE::Graphics
                                                      &ViewLighting::m_local,
                                                      kAttributes_m_local,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
-            Rtti::ReflectionContext::CreateFieldInfo("m_sunShadow",
-                                                     &ViewLighting::m_sunShadow,
-                                                     kAttributes_m_sunShadow,
+            Rtti::ReflectionContext::CreateFieldInfo("m_shadow",
+                                                     &ViewLighting::m_shadow,
+                                                     kAttributes_m_shadow,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
@@ -12988,6 +13765,142 @@ namespace FE::Graphics
     }
 
     static Rtti::TypeRegistrar GTypeRegistrar_cb8ca482132a49cfb3d59d388b626d20(&ViewLighting::Reflect);
+} // namespace FE::Graphics
+
+
+namespace FE::Graphics
+{
+    const Rtti::TypeID MaterialTextureMapping::TypeID = Rtti::TypeID{
+        0xcd, 0x1a, 0x58, 0x03, 0x41, 0x3f, 0x4a, 0x3b, 0x9a, 0xfc, 0xa1, 0x88, 0xe1, 0x32, 0x23, 0x3b,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_cd1a5803413f4a3b9afca188e132233b(MaterialTextureMapping* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
+                0xcd, 0x1a, 0x58, 0x03, 0x41, 0x3f, 0x4a, 0x3b,
+                0x9a, 0xfc, 0xa1, 0x88, 0xe1, 0x32, 0x23, 0x3b, // FE::Graphics::MaterialTextureMapping (this type)
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_cd1a5803413f4a3b9afca188e132233b()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& MaterialTextureMapping::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_cd1a5803413f4a3b9afca188e132233b();
+    }
+
+    void MaterialTextureMapping::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_cd1a5803413f4a3b9afca188e132233b();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0xcd, 0x1a, 0x58, 0x03, 0x41, 0x3f, 0x4a, 0x3b,
+            0x9a, 0xfc, 0xa1, 0x88, 0xe1, 0x32, 0x23, 0x3b, // FE::Graphics::MaterialTextureMapping
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_projection = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_uvSet = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_uvTransform = {};
+
+        static const festd::array<Rtti::FieldInfo, 3> kFields = {
+            Rtti::ReflectionContext::CreateFieldInfo("m_projection",
+                                                     &MaterialTextureMapping::m_projection,
+                                                     kAttributes_m_projection,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_uvSet",
+                                                     &MaterialTextureMapping::m_uvSet,
+                                                     kAttributes_m_uvSet,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_uvTransform",
+                                                     &MaterialTextureMapping::m_uvTransform,
+                                                     kAttributes_m_uvTransform,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        };
+
+        context.ReflectClass<MaterialTextureMapping>(typeInstance,
+                                                     Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                     "FE::Graphics::MaterialTextureMapping",
+                                                     kBaseClassTypeIDs,
+                                                     kAttributes,
+                                                     kFields,
+                                                     Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return RTTI_TryCastImpl_cd1a5803413f4a3b9afca188e132233b(static_cast<MaterialTextureMapping*>(instance), target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_cd1a5803413f4a3b9afca188e132233b(&MaterialTextureMapping::Reflect);
+
+    FE::Serialization::ResultCode MaterialTextureMapping::Serialize(FE::Serialization::SerializationContext& context) const
+    {
+        if (auto object = context.BeginObject())
+        {
+            object.Field("m_projection", m_projection);
+            object.Field("m_uvSet", m_uvSet);
+            object.Field("m_uvTransform", m_uvTransform);
+        }
+
+        return context.GetResultCode();
+    }
+
+    FE::Serialization::ResultCode MaterialTextureMapping::Deserialize(FE::Serialization::DeserializationContext& context)
+    {
+        if (auto object = context.BeginObject())
+        {
+            object.Field("m_projection", m_projection);
+            object.Field("m_uvSet", m_uvSet);
+            object.Field("m_uvTransform", m_uvTransform);
+        }
+
+        return context.GetResultCode();
+    }
+
+    uint64_t MaterialTextureMapping::RTTI_GetSerializationSchemaHash()
+    {
+        static const uint64_t kHash = [] {
+            static constexpr uint8_t kTypeIDBytes[] = {
+                0xcd, 0x1a, 0x58, 0x03, 0x41, 0x3f, 0x4a, 0x3b, 0x9a, 0xfc, 0xa1, 0x88, 0xe1, 0x32, 0x23, 0x3b,
+            };
+            FE::Hasher hasher;
+            hasher.Update(kTypeIDBytes, sizeof(kTypeIDBytes));
+            hasher.Update("m_projection", 12);
+            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_projection)>());
+            hasher.Update("m_uvSet", 7);
+            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_uvSet)>());
+            hasher.Update("m_uvTransform", 13);
+            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_uvTransform)>());
+            hasher.Update(0);
+            return hasher.Finalize();
+        }();
+
+        return kHash;
+    }
+
+    uint32_t MaterialTextureMapping::RTTI_GetSerializationVersion()
+    {
+        return 0;
+    }
+
 } // namespace FE::Graphics
 
 
@@ -13564,6 +14477,86 @@ namespace FE::Graphics::ColorGrading
 } // namespace FE::Graphics::ColorGrading
 
 
+namespace FE::Graphics
+{
+    const Rtti::TypeID ClearTextureFeedbackConstants::TypeID = Rtti::TypeID{
+        0xd5, 0x3e, 0x47, 0x5c, 0x11, 0x1b, 0x4a, 0x68, 0x93, 0xd1, 0x18, 0xf8, 0xf6, 0xbf, 0xa1, 0xce,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL
+        RTTI_TryCastImpl_d53e475c111b4a6893d118f8f6bfa1ce(ClearTextureFeedbackConstants* thisPtr, const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
+                0xd5, 0x3e, 0x47, 0x5c, 0x11, 0x1b, 0x4a, 0x68,
+                0x93, 0xd1, 0x18, 0xf8, 0xf6, 0xbf, 0xa1, 0xce, // FE::Graphics::ClearTextureFeedbackConstants (this type)
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_d53e475c111b4a6893d118f8f6bfa1ce()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& ClearTextureFeedbackConstants::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_d53e475c111b4a6893d118f8f6bfa1ce();
+    }
+
+    void ClearTextureFeedbackConstants::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_d53e475c111b4a6893d118f8f6bfa1ce();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0xd5, 0x3e, 0x47, 0x5c, 0x11, 0x1b, 0x4a, 0x68,
+            0x93, 0xd1, 0x18, 0xf8, 0xf6, 0xbf, 0xa1, 0xce, // FE::Graphics::ClearTextureFeedbackConstants
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_output = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_wordCount = {};
+
+        static const festd::array<Rtti::FieldInfo, 2> kFields = {
+            Rtti::ReflectionContext::CreateFieldInfo("m_output",
+                                                     &ClearTextureFeedbackConstants::m_output,
+                                                     kAttributes_m_output,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_wordCount",
+                                                     &ClearTextureFeedbackConstants::m_wordCount,
+                                                     kAttributes_m_wordCount,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        };
+
+        context.ReflectClass<ClearTextureFeedbackConstants>(typeInstance,
+                                                            Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                            "FE::Graphics::ClearTextureFeedbackConstants",
+                                                            kBaseClassTypeIDs,
+                                                            kAttributes,
+                                                            kFields,
+                                                            Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return RTTI_TryCastImpl_d53e475c111b4a6893d118f8f6bfa1ce(static_cast<ClearTextureFeedbackConstants*>(instance),
+                                                                     target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_d53e475c111b4a6893d118f8f6bfa1ce(&ClearTextureFeedbackConstants::Reflect);
+} // namespace FE::Graphics
+
+
 namespace FE::Graphics::Fsr3
 {
     const Rtti::TypeID PrepareInputsConstants::TypeID = Rtti::TypeID{
@@ -13785,18 +14778,18 @@ namespace FE::Graphics::Visibility
 
 namespace FE::Graphics
 {
-    const Rtti::TypeID SunShadowPageMaskConstants::TypeID = Rtti::TypeID{
+    const Rtti::TypeID ShadowPageMaskConstants::TypeID = Rtti::TypeID{
         0xda, 0x1d, 0x75, 0xb4, 0x3d, 0x68, 0x49, 0x1f, 0xb2, 0xf5, 0x4f, 0x3a, 0xbd, 0xd1, 0x08, 0xd3,
     };
 
     namespace
     {
-        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_da1d75b43d68491fb2f54f3abdd108d3(SunShadowPageMaskConstants* thisPtr,
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_da1d75b43d68491fb2f54f3abdd108d3(ShadowPageMaskConstants* thisPtr,
                                                                                               const Rtti::TypeID typeID)
         {
             static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
                 0xda, 0x1d, 0x75, 0xb4, 0x3d, 0x68, 0x49, 0x1f,
-                0xb2, 0xf5, 0x4f, 0x3a, 0xbd, 0xd1, 0x08, 0xd3, // FE::Graphics::SunShadowPageMaskConstants (this type)
+                0xb2, 0xf5, 0x4f, 0x3a, 0xbd, 0xd1, 0x08, 0xd3, // FE::Graphics::ShadowPageMaskConstants (this type)
             };
 
             __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
@@ -13814,18 +14807,18 @@ namespace FE::Graphics
         }
     } // namespace
 
-    const Rtti::Type& SunShadowPageMaskConstants::RTTI_GetType()
+    const Rtti::Type& ShadowPageMaskConstants::RTTI_GetType()
     {
         return RTTI_GetMutableType_da1d75b43d68491fb2f54f3abdd108d3();
     }
 
-    void SunShadowPageMaskConstants::Reflect(Rtti::ReflectionContext& context)
+    void ShadowPageMaskConstants::Reflect(Rtti::ReflectionContext& context)
     {
         Rtti::Type& typeInstance = RTTI_GetMutableType_da1d75b43d68491fb2f54f3abdd108d3();
 
         static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
             0xda, 0x1d, 0x75, 0xb4, 0x3d, 0x68, 0x49, 0x1f,
-            0xb2, 0xf5, 0x4f, 0x3a, 0xbd, 0xd1, 0x08, 0xd3, // FE::Graphics::SunShadowPageMaskConstants
+            0xb2, 0xf5, 0x4f, 0x3a, 0xbd, 0xd1, 0x08, 0xd3, // FE::Graphics::ShadowPageMaskConstants
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
@@ -13837,28 +14830,28 @@ namespace FE::Graphics
 
         static const festd::array<Rtti::FieldInfo, 2> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_pageTable",
-                                                     &SunShadowPageMaskConstants::m_pageTable,
+                                                     &ShadowPageMaskConstants::m_pageTable,
                                                      kAttributes_m_pageTable,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_targets",
-                                                     &SunShadowPageMaskConstants::m_targets,
+                                                     &ShadowPageMaskConstants::m_targets,
                                                      kAttributes_m_targets,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
-        context.ReflectClass<SunShadowPageMaskConstants>(typeInstance,
-                                                         Rtti::TypeID::LoadAligned(kTypeIDBytes),
-                                                         "FE::Graphics::SunShadowPageMaskConstants",
-                                                         kBaseClassTypeIDs,
-                                                         kAttributes,
-                                                         kFields,
-                                                         Rtti::TypeFlags::kNone);
+        context.ReflectClass<ShadowPageMaskConstants>(typeInstance,
+                                                      Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                      "FE::Graphics::ShadowPageMaskConstants",
+                                                      kBaseClassTypeIDs,
+                                                      kAttributes,
+                                                      kFields,
+                                                      Rtti::TypeFlags::kNone);
         typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
-            return RTTI_TryCastImpl_da1d75b43d68491fb2f54f3abdd108d3(static_cast<SunShadowPageMaskConstants*>(instance), target);
+            return RTTI_TryCastImpl_da1d75b43d68491fb2f54f3abdd108d3(static_cast<ShadowPageMaskConstants*>(instance), target);
         };
     }
 
-    static Rtti::TypeRegistrar GTypeRegistrar_da1d75b43d68491fb2f54f3abdd108d3(&SunShadowPageMaskConstants::Reflect);
+    static Rtti::TypeRegistrar GTypeRegistrar_da1d75b43d68491fb2f54f3abdd108d3(&ShadowPageMaskConstants::Reflect);
 } // namespace FE::Graphics
 
 
@@ -14156,18 +15149,18 @@ namespace FE::Graphics::Fsr3
 
 namespace FE::Graphics
 {
-    const Rtti::TypeID SunShadowCopyPagesConstants::TypeID = Rtti::TypeID{
+    const Rtti::TypeID ShadowCopyPagesConstants::TypeID = Rtti::TypeID{
         0xe0, 0xb9, 0xe7, 0xa5, 0xdc, 0x51, 0x4e, 0x6f, 0xa9, 0xff, 0xe4, 0xd0, 0x63, 0xd5, 0xb4, 0x36,
     };
 
     namespace
     {
-        FE_FORCE_INLINE void* FE_VECTORCALL
-        RTTI_TryCastImpl_e0b9e7a5dc514e6fa9ffe4d063d5b436(SunShadowCopyPagesConstants* thisPtr, const Rtti::TypeID typeID)
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_e0b9e7a5dc514e6fa9ffe4d063d5b436(ShadowCopyPagesConstants* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
         {
             static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
                 0xe0, 0xb9, 0xe7, 0xa5, 0xdc, 0x51, 0x4e, 0x6f,
-                0xa9, 0xff, 0xe4, 0xd0, 0x63, 0xd5, 0xb4, 0x36, // FE::Graphics::SunShadowCopyPagesConstants (this type)
+                0xa9, 0xff, 0xe4, 0xd0, 0x63, 0xd5, 0xb4, 0x36, // FE::Graphics::ShadowCopyPagesConstants (this type)
             };
 
             __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
@@ -14185,18 +15178,18 @@ namespace FE::Graphics
         }
     } // namespace
 
-    const Rtti::Type& SunShadowCopyPagesConstants::RTTI_GetType()
+    const Rtti::Type& ShadowCopyPagesConstants::RTTI_GetType()
     {
         return RTTI_GetMutableType_e0b9e7a5dc514e6fa9ffe4d063d5b436();
     }
 
-    void SunShadowCopyPagesConstants::Reflect(Rtti::ReflectionContext& context)
+    void ShadowCopyPagesConstants::Reflect(Rtti::ReflectionContext& context)
     {
         Rtti::Type& typeInstance = RTTI_GetMutableType_e0b9e7a5dc514e6fa9ffe4d063d5b436();
 
         static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
             0xe0, 0xb9, 0xe7, 0xa5, 0xdc, 0x51, 0x4e, 0x6f,
-            0xa9, 0xff, 0xe4, 0xd0, 0x63, 0xd5, 0xb4, 0x36, // FE::Graphics::SunShadowCopyPagesConstants
+            0xa9, 0xff, 0xe4, 0xd0, 0x63, 0xd5, 0xb4, 0x36, // FE::Graphics::ShadowCopyPagesConstants
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
@@ -14214,40 +15207,40 @@ namespace FE::Graphics
 
         static const festd::array<Rtti::FieldInfo, 5> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_pageTable",
-                                                     &SunShadowCopyPagesConstants::m_pageTable,
+                                                     &ShadowCopyPagesConstants::m_pageTable,
                                                      kAttributes_m_pageTable,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_owners",
-                                                     &SunShadowCopyPagesConstants::m_owners,
+                                                     &ShadowCopyPagesConstants::m_owners,
                                                      kAttributes_m_owners,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_source",
-                                                     &SunShadowCopyPagesConstants::m_source,
+                                                     &ShadowCopyPagesConstants::m_source,
                                                      kAttributes_m_source,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_target",
-                                                     &SunShadowCopyPagesConstants::m_target,
+                                                     &ShadowCopyPagesConstants::m_target,
                                                      kAttributes_m_target,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_block",
-                                                     &SunShadowCopyPagesConstants::m_block,
+                                                     &ShadowCopyPagesConstants::m_block,
                                                      kAttributes_m_block,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
-        context.ReflectClass<SunShadowCopyPagesConstants>(typeInstance,
-                                                          Rtti::TypeID::LoadAligned(kTypeIDBytes),
-                                                          "FE::Graphics::SunShadowCopyPagesConstants",
-                                                          kBaseClassTypeIDs,
-                                                          kAttributes,
-                                                          kFields,
-                                                          Rtti::TypeFlags::kNone);
+        context.ReflectClass<ShadowCopyPagesConstants>(typeInstance,
+                                                       Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                       "FE::Graphics::ShadowCopyPagesConstants",
+                                                       kBaseClassTypeIDs,
+                                                       kAttributes,
+                                                       kFields,
+                                                       Rtti::TypeFlags::kNone);
         typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
-            return RTTI_TryCastImpl_e0b9e7a5dc514e6fa9ffe4d063d5b436(static_cast<SunShadowCopyPagesConstants*>(instance), target);
+            return RTTI_TryCastImpl_e0b9e7a5dc514e6fa9ffe4d063d5b436(static_cast<ShadowCopyPagesConstants*>(instance), target);
         };
     }
 
-    static Rtti::TypeRegistrar GTypeRegistrar_e0b9e7a5dc514e6fa9ffe4d063d5b436(&SunShadowCopyPagesConstants::Reflect);
+    static Rtti::TypeRegistrar GTypeRegistrar_e0b9e7a5dc514e6fa9ffe4d063d5b436(&ShadowCopyPagesConstants::Reflect);
 } // namespace FE::Graphics
 
 
@@ -14489,18 +15482,18 @@ namespace FE::Graphics::Visibility
 
 namespace FE::Graphics
 {
-    const Rtti::TypeID SunShadowMarkConstants::TypeID = Rtti::TypeID{
+    const Rtti::TypeID ShadowMarkConstants::TypeID = Rtti::TypeID{
         0xe5, 0x07, 0xbe, 0x80, 0x30, 0xf5, 0x4f, 0x93, 0x90, 0x07, 0x47, 0x65, 0xc5, 0x6f, 0xef, 0xec,
     };
 
     namespace
     {
-        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_e507be8030f54f9390074765c56fefec(SunShadowMarkConstants* thisPtr,
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_e507be8030f54f9390074765c56fefec(ShadowMarkConstants* thisPtr,
                                                                                               const Rtti::TypeID typeID)
         {
             static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
                 0xe5, 0x07, 0xbe, 0x80, 0x30, 0xf5, 0x4f, 0x93,
-                0x90, 0x07, 0x47, 0x65, 0xc5, 0x6f, 0xef, 0xec, // FE::Graphics::SunShadowMarkConstants (this type)
+                0x90, 0x07, 0x47, 0x65, 0xc5, 0x6f, 0xef, 0xec, // FE::Graphics::ShadowMarkConstants (this type)
             };
 
             __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
@@ -14518,18 +15511,18 @@ namespace FE::Graphics
         }
     } // namespace
 
-    const Rtti::Type& SunShadowMarkConstants::RTTI_GetType()
+    const Rtti::Type& ShadowMarkConstants::RTTI_GetType()
     {
         return RTTI_GetMutableType_e507be8030f54f9390074765c56fefec();
     }
 
-    void SunShadowMarkConstants::Reflect(Rtti::ReflectionContext& context)
+    void ShadowMarkConstants::Reflect(Rtti::ReflectionContext& context)
     {
         Rtti::Type& typeInstance = RTTI_GetMutableType_e507be8030f54f9390074765c56fefec();
 
         static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
             0xe5, 0x07, 0xbe, 0x80, 0x30, 0xf5, 0x4f, 0x93,
-            0x90, 0x07, 0x47, 0x65, 0xc5, 0x6f, 0xef, 0xec, // FE::Graphics::SunShadowMarkConstants
+            0x90, 0x07, 0x47, 0x65, 0xc5, 0x6f, 0xef, 0xec, // FE::Graphics::ShadowMarkConstants
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
@@ -14559,64 +15552,64 @@ namespace FE::Graphics
 
         static const festd::array<Rtti::FieldInfo, 11> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_data",
-                                                     &SunShadowMarkConstants::m_data,
+                                                     &ShadowMarkConstants::m_data,
                                                      kAttributes_m_data,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_view",
-                                                     &SunShadowMarkConstants::m_view,
+                                                     &ShadowMarkConstants::m_view,
                                                      kAttributes_m_view,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_depth",
-                                                     &SunShadowMarkConstants::m_depth,
+                                                     &ShadowMarkConstants::m_depth,
                                                      kAttributes_m_depth,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_pageTable",
-                                                     &SunShadowMarkConstants::m_pageTable,
+                                                     &ShadowMarkConstants::m_pageTable,
                                                      kAttributes_m_pageTable,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_localLighting",
-                                                     &SunShadowMarkConstants::m_localLighting,
+                                                     &ShadowMarkConstants::m_localLighting,
                                                      kAttributes_m_localLighting,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_localMaps",
-                                                     &SunShadowMarkConstants::m_localMaps,
+                                                     &ShadowMarkConstants::m_localMaps,
                                                      kAttributes_m_localMaps,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_localLightMaps",
-                                                     &SunShadowMarkConstants::m_localLightMaps,
+                                                     &ShadowMarkConstants::m_localLightMaps,
                                                      kAttributes_m_localLightMaps,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_resolution",
-                                                     &SunShadowMarkConstants::m_resolution,
+                                                     &ShadowMarkConstants::m_resolution,
                                                      kAttributes_m_resolution,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_isCoarse",
-                                                     &SunShadowMarkConstants::m_isCoarse,
+                                                     &ShadowMarkConstants::m_isCoarse,
                                                      kAttributes_m_isCoarse,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_coarseRect",
-                                                     &SunShadowMarkConstants::m_coarseRect,
+                                                     &ShadowMarkConstants::m_coarseRect,
                                                      kAttributes_m_coarseRect,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_coarseRange",
-                                                     &SunShadowMarkConstants::m_coarseRange,
+                                                     &ShadowMarkConstants::m_coarseRange,
                                                      kAttributes_m_coarseRange,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
-        context.ReflectClass<SunShadowMarkConstants>(typeInstance,
-                                                     Rtti::TypeID::LoadAligned(kTypeIDBytes),
-                                                     "FE::Graphics::SunShadowMarkConstants",
-                                                     kBaseClassTypeIDs,
-                                                     kAttributes,
-                                                     kFields,
-                                                     Rtti::TypeFlags::kNone);
+        context.ReflectClass<ShadowMarkConstants>(typeInstance,
+                                                  Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                  "FE::Graphics::ShadowMarkConstants",
+                                                  kBaseClassTypeIDs,
+                                                  kAttributes,
+                                                  kFields,
+                                                  Rtti::TypeFlags::kNone);
         typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
-            return RTTI_TryCastImpl_e507be8030f54f9390074765c56fefec(static_cast<SunShadowMarkConstants*>(instance), target);
+            return RTTI_TryCastImpl_e507be8030f54f9390074765c56fefec(static_cast<ShadowMarkConstants*>(instance), target);
         };
     }
 
-    static Rtti::TypeRegistrar GTypeRegistrar_e507be8030f54f9390074765c56fefec(&SunShadowMarkConstants::Reflect);
+    static Rtti::TypeRegistrar GTypeRegistrar_e507be8030f54f9390074765c56fefec(&ShadowMarkConstants::Reflect);
 } // namespace FE::Graphics
 
 
@@ -15206,18 +16199,18 @@ namespace FE::Graphics::MeshPass::OcclusionCullMeshInstances
 
 namespace FE::Graphics
 {
-    const Rtti::TypeID SunShadowMarkRasterData::TypeID = Rtti::TypeID{
+    const Rtti::TypeID ShadowMarkRasterData::TypeID = Rtti::TypeID{
         0xf1, 0x90, 0x5e, 0xb0, 0x46, 0xbe, 0x4f, 0x0c, 0x9d, 0xce, 0x40, 0xd7, 0x8a, 0xa3, 0xf9, 0x7f,
     };
 
     namespace
     {
-        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_f1905eb046be4f0c9dce40d78aa3f97f(SunShadowMarkRasterData* thisPtr,
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_f1905eb046be4f0c9dce40d78aa3f97f(ShadowMarkRasterData* thisPtr,
                                                                                               const Rtti::TypeID typeID)
         {
             static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
                 0xf1, 0x90, 0x5e, 0xb0, 0x46, 0xbe, 0x4f, 0x0c,
-                0x9d, 0xce, 0x40, 0xd7, 0x8a, 0xa3, 0xf9, 0x7f, // FE::Graphics::SunShadowMarkRasterData (this type)
+                0x9d, 0xce, 0x40, 0xd7, 0x8a, 0xa3, 0xf9, 0x7f, // FE::Graphics::ShadowMarkRasterData (this type)
             };
 
             __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
@@ -15235,18 +16228,18 @@ namespace FE::Graphics
         }
     } // namespace
 
-    const Rtti::Type& SunShadowMarkRasterData::RTTI_GetType()
+    const Rtti::Type& ShadowMarkRasterData::RTTI_GetType()
     {
         return RTTI_GetMutableType_f1905eb046be4f0c9dce40d78aa3f97f();
     }
 
-    void SunShadowMarkRasterData::Reflect(Rtti::ReflectionContext& context)
+    void ShadowMarkRasterData::Reflect(Rtti::ReflectionContext& context)
     {
         Rtti::Type& typeInstance = RTTI_GetMutableType_f1905eb046be4f0c9dce40d78aa3f97f();
 
         static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
             0xf1, 0x90, 0x5e, 0xb0, 0x46, 0xbe, 0x4f, 0x0c,
-            0x9d, 0xce, 0x40, 0xd7, 0x8a, 0xa3, 0xf9, 0x7f, // FE::Graphics::SunShadowMarkRasterData
+            0x9d, 0xce, 0x40, 0xd7, 0x8a, 0xa3, 0xf9, 0x7f, // FE::Graphics::ShadowMarkRasterData
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
@@ -15264,40 +16257,40 @@ namespace FE::Graphics
 
         static const festd::array<Rtti::FieldInfo, 5> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_data",
-                                                     &SunShadowMarkRasterData::m_data,
+                                                     &ShadowMarkRasterData::m_data,
                                                      kAttributes_m_data,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_pageTable",
-                                                     &SunShadowMarkRasterData::m_pageTable,
+                                                     &ShadowMarkRasterData::m_pageTable,
                                                      kAttributes_m_pageTable,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_localLighting",
-                                                     &SunShadowMarkRasterData::m_localLighting,
+                                                     &ShadowMarkRasterData::m_localLighting,
                                                      kAttributes_m_localLighting,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_localMaps",
-                                                     &SunShadowMarkRasterData::m_localMaps,
+                                                     &ShadowMarkRasterData::m_localMaps,
                                                      kAttributes_m_localMaps,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_localLightMaps",
-                                                     &SunShadowMarkRasterData::m_localLightMaps,
+                                                     &ShadowMarkRasterData::m_localLightMaps,
                                                      kAttributes_m_localLightMaps,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
-        context.ReflectClass<SunShadowMarkRasterData>(typeInstance,
-                                                      Rtti::TypeID::LoadAligned(kTypeIDBytes),
-                                                      "FE::Graphics::SunShadowMarkRasterData",
-                                                      kBaseClassTypeIDs,
-                                                      kAttributes,
-                                                      kFields,
-                                                      Rtti::TypeFlags::kNone);
+        context.ReflectClass<ShadowMarkRasterData>(typeInstance,
+                                                   Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                   "FE::Graphics::ShadowMarkRasterData",
+                                                   kBaseClassTypeIDs,
+                                                   kAttributes,
+                                                   kFields,
+                                                   Rtti::TypeFlags::kNone);
         typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
-            return RTTI_TryCastImpl_f1905eb046be4f0c9dce40d78aa3f97f(static_cast<SunShadowMarkRasterData*>(instance), target);
+            return RTTI_TryCastImpl_f1905eb046be4f0c9dce40d78aa3f97f(static_cast<ShadowMarkRasterData*>(instance), target);
         };
     }
 
-    static Rtti::TypeRegistrar GTypeRegistrar_f1905eb046be4f0c9dce40d78aa3f97f(&SunShadowMarkRasterData::Reflect);
+    static Rtti::TypeRegistrar GTypeRegistrar_f1905eb046be4f0c9dce40d78aa3f97f(&ShadowMarkRasterData::Reflect);
 } // namespace FE::Graphics
 
 
@@ -15503,18 +16496,18 @@ namespace FE::Graphics::MeshPass::ScatterMeshWork
 
 namespace FE::Graphics
 {
-    const Rtti::TypeID SunShadowPageMaskTarget::TypeID = Rtti::TypeID{
+    const Rtti::TypeID ShadowPageMaskTarget::TypeID = Rtti::TypeID{
         0xf4, 0x85, 0x98, 0x8a, 0x52, 0xdb, 0x40, 0x31, 0x9f, 0xcd, 0xbe, 0x5d, 0x55, 0xba, 0xaa, 0xe9,
     };
 
     namespace
     {
-        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_f485988a52db40319fcdbe5d55baaae9(SunShadowPageMaskTarget* thisPtr,
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_f485988a52db40319fcdbe5d55baaae9(ShadowPageMaskTarget* thisPtr,
                                                                                               const Rtti::TypeID typeID)
         {
             static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
                 0xf4, 0x85, 0x98, 0x8a, 0x52, 0xdb, 0x40, 0x31,
-                0x9f, 0xcd, 0xbe, 0x5d, 0x55, 0xba, 0xaa, 0xe9, // FE::Graphics::SunShadowPageMaskTarget (this type)
+                0x9f, 0xcd, 0xbe, 0x5d, 0x55, 0xba, 0xaa, 0xe9, // FE::Graphics::ShadowPageMaskTarget (this type)
             };
 
             __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
@@ -15532,18 +16525,18 @@ namespace FE::Graphics
         }
     } // namespace
 
-    const Rtti::Type& SunShadowPageMaskTarget::RTTI_GetType()
+    const Rtti::Type& ShadowPageMaskTarget::RTTI_GetType()
     {
         return RTTI_GetMutableType_f485988a52db40319fcdbe5d55baaae9();
     }
 
-    void SunShadowPageMaskTarget::Reflect(Rtti::ReflectionContext& context)
+    void ShadowPageMaskTarget::Reflect(Rtti::ReflectionContext& context)
     {
         Rtti::Type& typeInstance = RTTI_GetMutableType_f485988a52db40319fcdbe5d55baaae9();
 
         static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
             0xf4, 0x85, 0x98, 0x8a, 0x52, 0xdb, 0x40, 0x31,
-            0x9f, 0xcd, 0xbe, 0x5d, 0x55, 0xba, 0xaa, 0xe9, // FE::Graphics::SunShadowPageMaskTarget
+            0x9f, 0xcd, 0xbe, 0x5d, 0x55, 0xba, 0xaa, 0xe9, // FE::Graphics::ShadowPageMaskTarget
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
@@ -15561,40 +16554,40 @@ namespace FE::Graphics
 
         static const festd::array<Rtti::FieldInfo, 5> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_mips",
-                                                     &SunShadowPageMaskTarget::m_mips,
+                                                     &ShadowPageMaskTarget::m_mips,
                                                      kAttributes_m_mips,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_level",
-                                                     &SunShadowPageMaskTarget::m_level,
+                                                     &ShadowPageMaskTarget::m_level,
                                                      kAttributes_m_level,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_requiredFlags",
-                                                     &SunShadowPageMaskTarget::m_requiredFlags,
+                                                     &ShadowPageMaskTarget::m_requiredFlags,
                                                      kAttributes_m_requiredFlags,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_pageOrigin",
-                                                     &SunShadowPageMaskTarget::m_pageOrigin,
+                                                     &ShadowPageMaskTarget::m_pageOrigin,
                                                      kAttributes_m_pageOrigin,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_pagesPerAxis",
-                                                     &SunShadowPageMaskTarget::m_pagesPerAxis,
+                                                     &ShadowPageMaskTarget::m_pagesPerAxis,
                                                      kAttributes_m_pagesPerAxis,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
-        context.ReflectClass<SunShadowPageMaskTarget>(typeInstance,
-                                                      Rtti::TypeID::LoadAligned(kTypeIDBytes),
-                                                      "FE::Graphics::SunShadowPageMaskTarget",
-                                                      kBaseClassTypeIDs,
-                                                      kAttributes,
-                                                      kFields,
-                                                      Rtti::TypeFlags::kNone);
+        context.ReflectClass<ShadowPageMaskTarget>(typeInstance,
+                                                   Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                   "FE::Graphics::ShadowPageMaskTarget",
+                                                   kBaseClassTypeIDs,
+                                                   kAttributes,
+                                                   kFields,
+                                                   Rtti::TypeFlags::kNone);
         typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
-            return RTTI_TryCastImpl_f485988a52db40319fcdbe5d55baaae9(static_cast<SunShadowPageMaskTarget*>(instance), target);
+            return RTTI_TryCastImpl_f485988a52db40319fcdbe5d55baaae9(static_cast<ShadowPageMaskTarget*>(instance), target);
         };
     }
 
-    static Rtti::TypeRegistrar GTypeRegistrar_f485988a52db40319fcdbe5d55baaae9(&SunShadowPageMaskTarget::Reflect);
+    static Rtti::TypeRegistrar GTypeRegistrar_f485988a52db40319fcdbe5d55baaae9(&ShadowPageMaskTarget::Reflect);
 } // namespace FE::Graphics
 
 

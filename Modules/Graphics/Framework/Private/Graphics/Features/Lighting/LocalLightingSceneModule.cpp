@@ -24,6 +24,9 @@ namespace FE::Graphics
         if (m_intensity < 0 || m_range <= 0)
             return false;
 
+        if (!(m_size >= 0 && m_size < m_range))
+            return false;
+
         if (m_unit != LightUnit::kCandela && m_unit != LightUnit::kLumen)
             return false;
 
@@ -143,6 +146,7 @@ namespace FE::Graphics
         Slot& slot = m_slots[handle.m_value];
         slot.m_active = false;
         slot.m_castsShadows = false;
+        slot.m_size = 0.0f;
         ++slot.m_generation;
         while (m_slotCount != 0 && !m_slots[m_slotCount - 1].m_active)
             --m_slotCount;
@@ -153,6 +157,13 @@ namespace FE::Graphics
     {
         if (FindLight(handle) != nullptr)
             m_slots[handle.m_value].m_castsShadows = castsShadows;
+    }
+
+
+    void LocalLightingSceneModule::SetLightSize(const LightHandle handle, const float size)
+    {
+        if (FindLight(handle) != nullptr)
+            m_slots[handle.m_value].m_size = Math::Max(size, 0.0f);
     }
 
 

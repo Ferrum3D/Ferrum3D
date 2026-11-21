@@ -18,7 +18,16 @@ namespace FE::Graphics
         [[nodiscard]] Core::GraphicsPipeline* GetPipeline(Env::Name role);
         [[nodiscard]] Core::ComputePipeline* GetComputePipeline(Env::Name role, uint32_t waveLaneCount = 32);
         [[nodiscard]] bool HasTechnique(Env::Name role) const;
+
+        //! Whether the pixel shader of the technique reads the material parameters, e.g. to test an alpha mask.
+        [[nodiscard]] bool ReadsMaterialInPixelShader(Env::Name role) const;
         [[nodiscard]] BufferPointer GetMaterialParameters() const;
+
+        //! The packed coordinate mapping of a texture parameter for its material texture row, see TextureMapping.h.
+        //! Returns kTextureMappingUnsupported when the parameter is not a texture or feedback cannot reconstruct it.
+        [[nodiscard]] uint32_t GetTextureMapping(Env::Name parameter) const;
+        [[nodiscard]] uint32_t PackTextureMapping(const MaterialTextureMapping& mapping) const;
+
         [[nodiscard]] MaterialParameterAllocator::Allocation AllocateInstanceParameters();
         void FreeInstanceParameters(MaterialParameterAllocator::Allocation allocation);
         void RefreshDescriptors();
@@ -41,6 +50,7 @@ namespace FE::Graphics
         void RefreshLayouts();
         [[nodiscard]] bool HasAllParameters(const Core::ShaderStructLayout& layout, MaterialParameterScope scope) const;
         const MaterialTechniqueDesc* FindTechnique(Env::Name role) const;
+        const MaterialParameterDesc* FindParameter(Env::Name name) const;
         const MaterialParameterValue* FindValue(Env::Name name) const;
         festd::vector<std::byte> PackParameters(MaterialParameterScope scope) const;
         const Core::ShaderStructLayout& GetLayout(MaterialParameterScope scope) const;

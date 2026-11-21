@@ -24,6 +24,7 @@ namespace FE::Graphics::LocalShadows
         {
             LightHandle m_light;
             LocalLightData m_data;
+            float m_size = 0.0f;
             uint32_t m_faceCount = 1;
             float m_priority = 0.0f;
         };
@@ -54,6 +55,7 @@ namespace FE::Graphics::LocalShadows
             map.m_lightData = data;
             map.m_face = face;
             map.m_faceCount = candidate.m_faceCount;
+            map.m_lightRadius = candidate.m_size;
             map.m_isUsed = true;
 
             Vector3 forward;
@@ -76,7 +78,7 @@ namespace FE::Graphics::LocalShadows
             // Matches View::SetCameraTransform followed by View::SetProjection.
             const Matrix4x4 viewMatrix = Transform::ToMatrix(Math::Invert(map.m_camera));
             map.m_viewProjection = viewMatrix * Matrix4x4::Projection(map.m_fovY, 1.0f, map.m_near, map.m_far);
-            map.m_texelScale = 2.0f * std::tan(map.m_fovY * 0.5f) / kSunShadowVirtualSize;
+            map.m_texelScale = 2.0f * std::tan(map.m_fovY * 0.5f) / kShadowVirtualSize;
             return map;
         }
 
@@ -84,7 +86,7 @@ namespace FE::Graphics::LocalShadows
         void CollectCandidates(const LocalLightingSceneModule& lights, const CameraDesc& camera,
                                festd::inline_vector<Candidate, 32>& candidates)
         {
-            lights.ForEachShadowCaster([&](const LightHandle light, const LocalLightData& data) {
+            lights.ForEachShadowCaster([&](const LightHandle light, const LocalLightData& data, const float size) {
                 const Vector3 position(data.m_positionRange.x, data.m_positionRange.y, data.m_positionRange.z);
                 const float range = data.m_positionRange.w;
                 if (!(range > 0.0f))
@@ -99,6 +101,7 @@ namespace FE::Graphics::LocalShadows
                 Candidate& candidate = candidates.emplace_back();
                 candidate.m_light = light;
                 candidate.m_data = data;
+                candidate.m_size = size;
                 candidate.m_faceCount = IsPointLight(data) ? kLocalShadowPointFaceCount : 1;
                 candidate.m_priority = range / Math::Max(distance - range, 0.1f);
             });
@@ -221,6 +224,11 @@ namespace FE::Graphics::LocalShadows
         data.m_positionTexelScale = PackedVector4F(Vector4(position, map.m_texelScale));
         data.m_forward = PackedVector3F(Math::Rotate(Vector3::AxisZ(), map.m_camera.Rotation()));
         data.m_firstBlock = firstBlock;
+
+        // Inverts the reverse-Z depth of Matrix4x4::Projection.
+        const float depthRange = map.m_far - map.m_near;
+        data.m_depthToDistance = Vector2(map.m_far * map.m_near / depthRange, map.m_near / depthRange);
+        data.m_lightRadius = map.m_lightRadius;
         return data;
     }
 } // namespace FE::Graphics::LocalShadows

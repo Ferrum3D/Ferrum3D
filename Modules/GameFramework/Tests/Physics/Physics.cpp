@@ -1,4 +1,4 @@
-#include <AssetBuilder/AssetFile.h>
+﻿#include <AssetBuilder/AssetFile.h>
 #include <AssetBuilder/AssetPipeline.h>
 #include <Core/IO/Artifact.h>
 #include <Core/IO/AssetManager.h>
@@ -370,7 +370,7 @@ TEST_F(PhysicsFixture, DISABLED_StepBenchmark)
         total += sample;
     }
 
-    std::sort(samples.begin(), samples.end());
+    festd::sort(samples.begin(), samples.end());
     Logger::LogInfo("Physics step (11 bodies): mean {} us, median {} us, p95 {} us, max {} us",
                     total / samples.size(),
                     samples[samples.size() / 2],

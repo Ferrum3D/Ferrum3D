@@ -1,4 +1,5 @@
 #include <Shaders/Materials/EvaluateMesh.hlsli>
+#include <Shaders/Materials/TextureMapping.hlsli>
 #include <Shaders/Shading/PBR.hlsli>
 
 struct MaterialParameters
@@ -33,20 +34,22 @@ void main(uint lane : SV_GroupThreadID, uint3 dispatch : SV_GroupID)
         return;
     }
 
-    MaterialParameters material = context.m_materialParameters.Read<MaterialParameters>(0);
+    MaterialParameters material = context.m_materialParameters.ReadNonUniform<MaterialParameters>(0);
     material.BaseColor.m_index = SurfaceWaveUniform(material.BaseColor.m_index);
     material.AORoughnessMetallic.m_index = SurfaceWaveUniform(material.AORoughnessMetallic.m_index);
     material.Normal.m_index = SurfaceWaveUniform(material.Normal.m_index);
     material.Emissive.m_index = SurfaceWaveUniform(material.Emissive.m_index);
 
-    const float2 scale = context.m_instanceParameters.Read<InstanceParameters>(0).UvScale.xy;
-    const float2 uv = context.m_attributes.m_uv * scale;
-    const float2 dx = context.m_attributes.m_uvDdx * scale;
-    const float2 dy = context.m_attributes.m_uvDdy * scale;
-    const float3 color = material.BaseColor.SampleGrad(GLinearWrapSampler, uv, dx, dy);
-    const float3 orm = material.AORoughnessMetallic.SampleGrad(GLinearWrapSampler, uv, dx, dy);
-    const float2 map = material.Normal.SampleGrad(GLinearWrapSampler, uv, dx, dy);
-    const float3 emissive = material.Emissive.SampleGrad(GLinearWrapSampler, uv, dx, dy) * 1000.0f;
+    // Matches the UvScale mapping that the material declares for its textures, which texture feedback reconstructs.
+    const float4 transform = context.m_instanceParameters.ReadNonUniform<InstanceParameters>(0).UvScale;
+    const float2 uv = TextureMapping::Transform(context.m_attributes.m_uv, transform);
+    const float2 dx = TextureMapping::TransformGradient(context.m_attributes.m_uvDdx, transform);
+    const float2 dy = TextureMapping::TransformGradient(context.m_attributes.m_uvDdy, transform);
+    const TextureStreaming::Residency residency = context.m_textureResidency;
+    const float3 color = TextureStreaming::SampleGrad(residency, material.BaseColor, GLinearWrapSampler, uv, dx, dy);
+    const float3 orm = TextureStreaming::SampleGrad(residency, material.AORoughnessMetallic, GLinearWrapSampler, uv, dx, dy);
+    const float2 map = TextureStreaming::SampleGrad(residency, material.Normal, GLinearWrapSampler, uv, dx, dy);
+    const float3 emissive = TextureStreaming::SampleGrad(residency, material.Emissive, GLinearWrapSampler, uv, dx, dy) * 1000.0f;
 
     PixelAttributes frame = (PixelAttributes)0;
     frame.m_normal = context.m_attributes.m_normal;

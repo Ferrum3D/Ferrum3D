@@ -1,4 +1,4 @@
-#include <Core/Memory/FiberTempAllocator.h>
+﻿#include <Core/Memory/FiberTempAllocator.h>
 #include <Graphics/Core/Vulkan/CommandBuffer.h>
 #include <Graphics/Core/Vulkan/Device.h>
 #include <Graphics/Core/Vulkan/Fence.h>
@@ -13,7 +13,6 @@ namespace FE::Graphics::Vulkan
         if (m_nativeCommandBuffer)
             vkFreeCommandBuffers(NativeCast(m_device), m_nativeCommandPool, 1, &m_nativeCommandBuffer);
 
-        m_nativeQueue = VK_NULL_HANDLE;
         m_nativeCommandBuffer = VK_NULL_HANDLE;
         m_nativeCommandPool = VK_NULL_HANDLE;
     }
@@ -118,7 +117,7 @@ namespace FE::Graphics::Vulkan
         submitInfo.pCommandBuffers = &m_nativeCommandBuffer;
         submitInfo.commandBufferCount = 1;
 
-        VerifyVk(vkQueueSubmit(m_nativeQueue, 1, &submitInfo, nullptr));
+        m_queue->Submit(submitInfo);
 
         m_waitSemaphores.clear_and_shrink();
         m_waitFences.clear_and_shrink();
@@ -133,7 +132,7 @@ namespace FE::Graphics::Vulkan
 
     CommandBuffer::CommandBuffer(Core::Device* device, const CommandBufferDesc& desc)
         : m_linearAllocator(4096, desc.m_pageAllocator)
-        , m_nativeQueue(desc.m_queue)
+        , m_queue(desc.m_queue)
         , m_nativeCommandPool(desc.m_commandPool)
         , m_signalSemaphores(&m_linearAllocator)
         , m_waitSemaphores(&m_linearAllocator)

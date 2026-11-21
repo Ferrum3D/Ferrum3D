@@ -4,7 +4,6 @@
 namespace FE::Graphics
 {
     struct MeshStreamer;
-    struct TextureStreamer;
 } // namespace FE::Graphics
 
 namespace FE::GameFramework
@@ -12,8 +11,7 @@ namespace FE::GameFramework
     //! @brief Scene integration seam; default implementation uses MeshSceneModule, tests may override it without a GPU.
     struct MeshSceneBridge
     {
-        explicit MeshSceneBridge(Graphics::MeshSceneModule* module = nullptr, Graphics::MeshStreamer* meshes = nullptr,
-                                 Graphics::TextureStreamer* textures = nullptr);
+        explicit MeshSceneBridge(Graphics::MeshSceneModule* module = nullptr, Graphics::MeshStreamer* meshes = nullptr);
         virtual ~MeshSceneBridge() = default;
 
         //! @brief Create membership from ready logical assets; invalid content fails without asserting.
@@ -30,6 +28,5 @@ namespace FE::GameFramework
     private:
         Graphics::MeshSceneModule* m_module;
         Graphics::MeshStreamer* m_meshes;
-        Graphics::TextureStreamer* m_textures;
     };
 } // namespace FE::GameFramework

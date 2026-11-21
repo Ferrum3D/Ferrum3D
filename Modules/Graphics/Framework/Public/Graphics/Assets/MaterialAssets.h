@@ -26,12 +26,41 @@ namespace FE::Graphics
     };
 
 
+    enum class MaterialTextureProjection : uint32_t
+    {
+        kTexcoord,
+
+        //! World-space planar projections along X, Y and Z, see TextureMapping::GetTriplanarCoordinates.
+        kTriplanar,
+    };
+
+
+    //! How the material shaders compute the coordinates of a texture parameter. Texture feedback reconstructs the same
+    //! coordinates to request the tiles the material samples.
+    struct MaterialTextureMapping final
+    {
+        MaterialTextureProjection m_projection = MaterialTextureProjection::kTexcoord;
+
+        //! Mesh texture coordinate set of kTexcoord projections.
+        uint32_t m_uvSet = 0;
+
+        //! Optional Vector parameter that transforms the coordinates as uv * xy + zw, see TextureMapping::Transform.
+        Env::Name m_uvTransform;
+
+        FE_RTTI_Reflect("CD1A5803-413F-4A3B-9AFC-A188E132233B");
+        FE_RTTI_Serialize();
+    };
+
+
     struct MaterialParameterDesc final
     {
         Env::Name m_name;
         MaterialParameterType m_type = MaterialParameterType::kScalar;
         MaterialParameterScope m_scope = MaterialParameterScope::kMaterial;
         Vector4 m_defaultValue = Vector4::kZero;
+
+        //! Only used by texture parameters.
+        MaterialTextureMapping m_mapping;
 
         FE_RTTI_Reflect("1E04CE30-9984-481C-B70B-F641777F69C4");
         FE_RTTI_Serialize();

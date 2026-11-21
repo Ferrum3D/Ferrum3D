@@ -4,6 +4,7 @@
 #include <Core/IO/FileStream.h>
 #include <Core/Memory/Memory.h>
 #include <Graphics/Assets/MaterialAssets.h>
+#include <Shaders/Materials/TextureMapping.h>
 #include <lua.h>
 #include <luacode.h>
 #include <lualib.h>
@@ -298,6 +299,74 @@ namespace FE::AssetBuilder
         }
 
 
+        bool ReadTextureMapping(lua_State* state, const int parameter, Graphics::MaterialTextureMapping& mapping)
+        {
+            lua_getfield(state, parameter, "mapping");
+            if (lua_isnil(state, -1))
+            {
+                lua_pop(state, 1);
+                return true;
+            }
+
+            if (!lua_istable(state, -1))
+                return false;
+
+            const int table = lua_absindex(state, -1);
+            const festd::string projection = GetString(state, table, "projection");
+            if (projection == "Triplanar")
+                mapping.m_projection = Graphics::MaterialTextureProjection::kTriplanar;
+            else if (!projection.empty() && projection != "Texcoord")
+                return false;
+
+            lua_getfield(state, table, "uvSet");
+            if (lua_isnumber(state, -1))
+                mapping.m_uvSet = static_cast<uint32_t>(lua_tointeger(state, -1));
+            lua_pop(state, 1);
+
+            const festd::string uvTransform = GetString(state, table, "uvTransform");
+            if (!uvTransform.empty())
+                mapping.m_uvTransform = Env::Name(uvTransform);
+
+            lua_pop(state, 1);
+            return true;
+        }
+
+
+        //! Texture feedback reconstructs the coordinates from the mapping, so it must name what the shaders can read.
+        bool ValidateTextureMappings(const Graphics::MaterialAsset& material)
+        {
+            for (const Graphics::MaterialParameterDesc& parameter : material.m_parameters)
+            {
+                const Graphics::MaterialTextureMapping& mapping = parameter.m_mapping;
+                if (mapping.m_uvSet >= Graphics::kMeshUvSetCount)
+                {
+                    Logger::LogError("Texture '{}' uses UV set {}, meshes have {}",
+                                     parameter.m_name,
+                                     mapping.m_uvSet,
+                                     Graphics::kMeshUvSetCount);
+                    return false;
+                }
+
+                if (!mapping.m_uvTransform.IsValid())
+                    continue;
+
+                const auto transform =
+                    festd::find_if(material.m_parameters, [&](const Graphics::MaterialParameterDesc& candidate) {
+                        return candidate.m_name == mapping.m_uvTransform;
+                    });
+                if (transform == material.m_parameters.end() || transform->m_type != Graphics::MaterialParameterType::kVector)
+                {
+                    Logger::LogError("UV transform '{}' of texture '{}' must be a Vector parameter",
+                                     mapping.m_uvTransform,
+                                     parameter.m_name);
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+
         bool ReadParameters(lua_State* state, const int material, Graphics::MaterialAsset& output)
         {
             lua_getfield(state, material, "parameters");
@@ -341,13 +410,18 @@ namespace FE::AssetBuilder
                     }
                     parameter.m_defaultValue = Vector4(values[0], values[1], values[2], values[3]);
                 }
-                lua_pop(state, 2);
+                lua_pop(state, 1);
+
+                if (!ReadTextureMapping(state, -1, parameter.m_mapping))
+                    return false;
+
+                lua_pop(state, 1);
             }
             lua_pop(state, 1);
             festd::sort(output.m_parameters, [](const auto& lhs, const auto& rhs) {
                 return lhs.m_name.GetHash() < rhs.m_name.GetHash();
             });
-            return true;
+            return ValidateTextureMappings(output);
         }
 
 

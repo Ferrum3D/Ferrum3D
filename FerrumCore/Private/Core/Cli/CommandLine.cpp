@@ -376,8 +376,11 @@ namespace FE::Cli
                 const uint32_t valueIndex = argIndex + 1;
                 if (valueIndex < args.size())
                 {
+                    // Negative numbers such as "-1" or "-0.8,2" are values, not the next option.
                     const festd::string_view value = args[valueIndex];
-                    if (!value.starts_with("-"))
+                    const char second = value.size() > 1 ? value.data()[1] : '\0';
+                    const bool isNegativeNumber = (second >= '0' && second <= '9') || second == '.';
+                    if (!value.starts_with("-") || isNegativeNumber)
                         return value;
                 }
 

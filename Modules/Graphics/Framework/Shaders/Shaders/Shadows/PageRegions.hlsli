@@ -1,12 +1,12 @@
 #pragma once
-#include <Shaders/Shadows/SunShadow.hlsli>
+#include <Shaders/Shadows/ShadowPages.hlsli>
 
-bool ProjectPageRegion(const SunShadowBlock block, const float3 regionMin, const float3 regionMax,
+bool ProjectPageRegion(const ShadowBlock block, const float3 regionMin, const float3 regionMax,
                        out uint2 pageMin, out uint2 pageCount)
 {
     pageMin = 0;
     pageCount = 0;
-    const float virtualSize = float(block.m_pagesPerAxis * kSunShadowPageSize);
+    const float virtualSize = float(block.m_pagesPerAxis * kShadowPageSize);
     float2 texelMin = 1e30f;
     float2 texelMax = -1e30f;
     bool isBehind = false;
@@ -33,8 +33,8 @@ bool ProjectPageRegion(const SunShadowBlock block, const float3 regionMin, const
         return false;
 
     const float lastPage = float(block.m_pagesPerAxis - 1);
-    pageMin = uint2(clamp(floor(texelMin / kSunShadowPageSize), 0.0f, lastPage));
-    const uint2 pageMax = uint2(clamp(floor(texelMax / kSunShadowPageSize), 0.0f, lastPage));
+    pageMin = uint2(clamp(floor(texelMin / kShadowPageSize), 0.0f, lastPage));
+    const uint2 pageMax = uint2(clamp(floor(texelMax / kShadowPageSize), 0.0f, lastPage));
     pageCount = pageMax - pageMin + 1;
     return true;
 }

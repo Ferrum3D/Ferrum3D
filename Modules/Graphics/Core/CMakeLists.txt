@@ -37,6 +37,9 @@ file(GLOB_RECURSE VULKAN_WINDOWS_SOURCES
     "Private/Graphics/Core/Vulkan/Platform/Windows/*.h"
 )
 list(REMOVE_ITEM VULKAN_SOURCES ${VULKAN_WINDOWS_SOURCES})
+if (WIN32)
+    list(APPEND VULKAN_SOURCES ${VULKAN_WINDOWS_SOURCES})
+endif ()
 
 file(GLOB GENERATED_SOURCES
     CONFIGURE_DEPENDS
@@ -46,7 +49,7 @@ file(GLOB GENERATED_SOURCES
 )
 
 add_library(FeGraphicsCore STATIC
-    ${PUBLIC_HEADERS} ${COMMON_SOURCES} ${VULKAN_SOURCES} ${VULKAN_WINDOWS_SOURCES} ${GENERATED_SOURCES})
+    ${PUBLIC_HEADERS} ${COMMON_SOURCES} ${VULKAN_SOURCES} ${GENERATED_SOURCES})
 
 fe_configure_target(FeGraphicsCore)
 
@@ -67,6 +70,12 @@ target_link_libraries(FeGraphicsCore
     GPUOpen::VulkanMemoryAllocator
     TracyClient
 )
+
+if (WIN32)
+    set_source_files_properties(Private/Graphics/Core/Vulkan/Platform/Windows/VideoMemoryBudget.cpp
+        PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+    target_link_libraries(FeGraphicsCore dxgi)
+endif ()
 
 get_property("TARGET_SOURCE_FILES" TARGET FeGraphicsCore PROPERTY SOURCES)
 source_group(TREE "${CMAKE_CURRENT_LIST_DIR}" FILES ${TARGET_SOURCE_FILES})

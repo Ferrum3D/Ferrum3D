@@ -9,15 +9,18 @@
 
 struct MaterialInstanceTable
 {
-    FE_CONSTEXPR uint32_t kRowsPerPage = DB::kTablePageSize / (sizeof(BufferPointer) + sizeof(uint32_t) + sizeof(uint32_t));
+    FE_CONSTEXPR uint32_t kRowsPerPage = DB::kTablePageSize
+        / (sizeof(BufferPointer) + sizeof(DB::Slice<MaterialTextureTable>) + sizeof(uint32_t) + sizeof(uint32_t));
 
     FE_CONSTEXPR uint32_t kOffset_m_materialParameters = 0;
-    FE_CONSTEXPR uint32_t kOffset_m_evaluationSlot = kOffset_m_materialParameters + sizeof(BufferPointer) * kRowsPerPage;
+    FE_CONSTEXPR uint32_t kOffset_m_textures = kOffset_m_materialParameters + sizeof(BufferPointer) * kRowsPerPage;
+    FE_CONSTEXPR uint32_t kOffset_m_evaluationSlot = kOffset_m_textures + sizeof(DB::Slice<MaterialTextureTable>) * kRowsPerPage;
     FE_CONSTEXPR uint32_t kOffset_m_shadingSlot = kOffset_m_evaluationSlot + sizeof(uint32_t) * kRowsPerPage;
 
     struct Row
     {
         DB::ElementHandle<BufferPointer, kOffset_m_materialParameters> m_materialParameters;
+        DB::ElementHandle<DB::Slice<MaterialTextureTable>, kOffset_m_textures> m_textures;
         DB::ElementHandle<uint32_t, kOffset_m_evaluationSlot> m_evaluationSlot;
         DB::ElementHandle<uint32_t, kOffset_m_shadingSlot> m_shadingSlot;
     };
@@ -27,10 +30,12 @@ struct MaterialInstanceTable
         const uint32_t pageIndex = rowIndex / kRowsPerPage;
         const uint32_t localRowIndex = rowIndex % kRowsPerPage;
 
-        const BufferPointer pageAddress = m_pageTableAddress.Read<BufferPointer>(pageIndex * sizeof(BufferPointer));
+        // Passes that mix scenes within a wave read the tables of different scenes in its lanes.
+        const BufferPointer pageAddress = m_pageTableAddress.ReadNonUniform<BufferPointer>(pageIndex * sizeof(BufferPointer));
 
         Row row;
         row.m_materialParameters.Setup(pageAddress, localRowIndex);
+        row.m_textures.Setup(pageAddress, localRowIndex);
         row.m_evaluationSlot.Setup(pageAddress, localRowIndex);
         row.m_shadingSlot.Setup(pageAddress, localRowIndex);
         return row;

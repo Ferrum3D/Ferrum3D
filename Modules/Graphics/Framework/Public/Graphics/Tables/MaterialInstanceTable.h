@@ -13,11 +13,13 @@ namespace FE::Graphics
     {
         FE_RTTI("DA93720C-B6A5-58C2-9859-E0A2BB3CA5F8");
 
-        static constexpr uint32_t kRowsPerPage =
-            DB::kTablePageSize / (sizeof(BufferPointer) + sizeof(uint32_t) + sizeof(uint32_t));
+        static constexpr uint32_t kRowsPerPage = DB::kTablePageSize
+            / (sizeof(BufferPointer) + sizeof(DB::Slice<MaterialTextureTable>) + sizeof(uint32_t) + sizeof(uint32_t));
 
         static constexpr uint32_t kOffset_m_materialParameters = 0;
-        static constexpr uint32_t kOffset_m_evaluationSlot = kOffset_m_materialParameters + sizeof(BufferPointer) * kRowsPerPage;
+        static constexpr uint32_t kOffset_m_textures = kOffset_m_materialParameters + sizeof(BufferPointer) * kRowsPerPage;
+        static constexpr uint32_t kOffset_m_evaluationSlot =
+            kOffset_m_textures + sizeof(DB::Slice<MaterialTextureTable>) * kRowsPerPage;
         static constexpr uint32_t kOffset_m_shadingSlot = kOffset_m_evaluationSlot + sizeof(uint32_t) * kRowsPerPage;
 
         static_assert(kRowsPerPage > 0);
@@ -25,6 +27,7 @@ namespace FE::Graphics
         struct Row final
         {
             DB::ElementHandle<BufferPointer, kOffset_m_materialParameters> m_materialParameters;
+            DB::ElementHandle<DB::Slice<MaterialTextureTable>, kOffset_m_textures> m_textures;
             DB::ElementHandle<uint32_t, kOffset_m_evaluationSlot> m_evaluationSlot;
             DB::ElementHandle<uint32_t, kOffset_m_shadingSlot> m_shadingSlot;
         };
@@ -32,6 +35,7 @@ namespace FE::Graphics
         struct RWRow final
         {
             DB::RWElementHandle<BufferPointer, kOffset_m_materialParameters> m_materialParameters;
+            DB::RWElementHandle<DB::Slice<MaterialTextureTable>, kOffset_m_textures> m_textures;
             DB::RWElementHandle<uint32_t, kOffset_m_evaluationSlot> m_evaluationSlot;
             DB::RWElementHandle<uint32_t, kOffset_m_shadingSlot> m_shadingSlot;
         };
@@ -59,6 +63,7 @@ namespace FE::Graphics
             const uint32_t rowIndex = AllocateRowUninitialized();
             const RWRow row = WriteRow(rowIndex);
             row.m_materialParameters.Construct();
+            row.m_textures.Construct();
             row.m_evaluationSlot.Construct();
             row.m_shadingSlot.Construct();
             return DB::Ref<MaterialInstanceTable>{ rowIndex };
@@ -72,6 +77,7 @@ namespace FE::Graphics
             {
                 const RWRow row = WriteRow(rowIndex + range.m_offset);
                 row.m_materialParameters.Construct();
+                row.m_textures.Construct();
                 row.m_evaluationSlot.Construct();
                 row.m_shadingSlot.Construct();
             }
@@ -89,6 +95,7 @@ namespace FE::Graphics
             {
                 const RWRow row = WriteRow(rowIndex + range.m_offset);
                 row.m_materialParameters.Construct();
+                row.m_textures.Construct();
                 row.m_evaluationSlot.Construct();
                 row.m_shadingSlot.Construct();
             }
@@ -117,6 +124,7 @@ namespace FE::Graphics
 
             Row row;
             row.m_materialParameters.Setup(storage, localRowIndex);
+            row.m_textures.Setup(storage, localRowIndex);
             row.m_evaluationSlot.Setup(storage, localRowIndex);
             row.m_shadingSlot.Setup(storage, localRowIndex);
             return row;
@@ -137,6 +145,7 @@ namespace FE::Graphics
 
             RWRow row;
             row.m_materialParameters.Setup(storage, localRowIndex);
+            row.m_textures.Setup(storage, localRowIndex);
             row.m_evaluationSlot.Setup(storage, localRowIndex);
             row.m_shadingSlot.Setup(storage, localRowIndex);
             return row;
@@ -157,6 +166,9 @@ namespace FE::Graphics
             m_database->MarkBytesDirty(page,
                                        kOffset_m_materialParameters + localRowIndex * sizeof(BufferPointer),
                                        sizeof(BufferPointer));
+            m_database->MarkBytesDirty(page,
+                                       kOffset_m_textures + localRowIndex * sizeof(DB::Slice<MaterialTextureTable>),
+                                       sizeof(DB::Slice<MaterialTextureTable>));
             m_database->MarkBytesDirty(page, kOffset_m_evaluationSlot + localRowIndex * sizeof(uint32_t), sizeof(uint32_t));
             m_database->MarkBytesDirty(page, kOffset_m_shadingSlot + localRowIndex * sizeof(uint32_t), sizeof(uint32_t));
         }
@@ -184,6 +196,28 @@ namespace FE::Graphics
                                        destination.m_count * sizeof(BufferPointer));
             std::byte* storage = page->GetHostStorage();
             auto* destinationData = reinterpret_cast<BufferPointer*>(storage + kOffset_m_materialParameters) + localRowIndex;
+            festd::copy(source, destinationData);
+        }
+
+        void CopyColumn_m_textures(const DB::Slice<MaterialInstanceTable> destination,
+                                   const festd::span<const DB::Slice<MaterialTextureTable>> source)
+        {
+            FE_Assert(destination.m_count == source.size());
+
+            if (destination.m_count == 0)
+                return;
+
+            const uint32_t pageIndex = destination.m_rowIndex / kRowsPerPage;
+            const uint32_t localRowIndex = destination.m_rowIndex % kRowsPerPage;
+            FE_Assert(destination.m_count <= kRowsPerPage - localRowIndex, "The whole range must fit in a single page");
+
+            DB::StoragePage* page = m_pages[pageIndex];
+            m_database->MarkBytesDirty(page,
+                                       kOffset_m_textures + localRowIndex * sizeof(DB::Slice<MaterialTextureTable>),
+                                       destination.m_count * sizeof(DB::Slice<MaterialTextureTable>));
+            std::byte* storage = page->GetHostStorage();
+            auto* destinationData =
+                reinterpret_cast<DB::Slice<MaterialTextureTable>*>(storage + kOffset_m_textures) + localRowIndex;
             festd::copy(source, destinationData);
         }
 

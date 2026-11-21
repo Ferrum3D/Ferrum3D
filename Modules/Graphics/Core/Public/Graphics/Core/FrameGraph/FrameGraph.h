@@ -13,6 +13,7 @@
 
 namespace FE::Graphics::Core
 {
+    struct GraphicsQueue;
     struct ResourcePool;
 
 
@@ -59,6 +60,12 @@ namespace FE::Graphics::Core
             return m_descriptorManager;
         }
 
+        //! The queue that executes the graph.
+        [[nodiscard]] GraphicsQueue* GetGraphicsQueue() const
+        {
+            return m_graphicsQueue;
+        }
+
         virtual void BeginFrame() = 0;
         virtual void CompileAndExecute() = 0;
 
@@ -96,7 +103,7 @@ namespace FE::Graphics::Core
         //! Like CreateConstants for elements that shaders load one at a time with ConstantsPtr::LoadElement.
         //!
         //! Prefer this to an array field. Loading a struct through a device address and then indexing its array in a loop made
-        //! SunShadowData over a thousand times slower on an NVIDIA GPU than loading only the element it needed.
+        //! ShadowData over a thousand times slower on an NVIDIA GPU than loading only the element it needed.
         template<class T>
         [[nodiscard]] ConstantsPtr<T> CreateConstantsArray(const festd::span<const T> values)
         {
@@ -194,6 +201,7 @@ namespace FE::Graphics::Core
         Device* m_device = nullptr;
         DescriptorManager* m_descriptorManager = nullptr;
         ResourcePool* m_resourcePool = nullptr;
+        GraphicsQueue* m_graphicsQueue = nullptr;
 
         Memory::LinearAllocator m_linearAllocator;
         FrameGraphBlackboard m_blackboard;

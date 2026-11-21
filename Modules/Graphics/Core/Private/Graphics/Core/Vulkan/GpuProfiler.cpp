@@ -1,5 +1,6 @@
 #include <Graphics/Core/Vulkan/Device.h>
 #include <Graphics/Core/Vulkan/GpuProfiler.h>
+#include <mutex>
 
 namespace FE::Graphics::Vulkan
 {
@@ -11,14 +12,14 @@ namespace FE::Graphics::Vulkan
     }
 
 
-    void GpuProfiler::Init([[maybe_unused]] Core::Device* device, [[maybe_unused]] const Core::DeviceQueueType queueType,
-                           [[maybe_unused]] const VkQueue queue, [[maybe_unused]] const char* name)
+    void GpuProfiler::Init([[maybe_unused]] Core::Device* device, [[maybe_unused]] DeviceQueue* queue,
+                           [[maybe_unused]] const char* name)
     {
 #if defined(TRACY_ENABLE)
         FE_Assert(m_context == nullptr);
 
         const auto* vkDevice = ImplCast(device);
-        const uint32_t familyIndex = vkDevice->GetQueueFamilyIndex(queueType);
+        const uint32_t familyIndex = queue->GetFamilyIndex();
         uint32_t familyCount = 0;
         vkGetPhysicalDeviceQueueFamilyProperties(vkDevice->GetNativeAdapter(), &familyCount, nullptr);
         festd::inline_vector<VkQueueFamilyProperties> families(familyCount);
@@ -58,13 +59,16 @@ namespace FE::Graphics::Vulkan
         VkFenceCreateInfo fenceInfo{ .sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
         fenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
         VerifyVk(vkCreateFence(m_device, &fenceInfo, nullptr, &m_collectionFence));
-        m_context = tracy::CreateVkContext(vkDevice->GetNativeAdapter(),
-                                           m_device,
-                                           queue,
-                                           m_collectionCommands,
-                                           nullptr,
-                                           nullptr,
-                                           m_usesHostQueryReset ? vkResetQueryPool : nullptr);
+        // The context calibrates its timestamps with a submission of its own.
+        m_context = m_queue->Synchronize([&](const VkQueue native) {
+            return tracy::CreateVkContext(vkDevice->GetNativeAdapter(),
+                                          m_device,
+                                          native,
+                                          m_collectionCommands,
+                                          nullptr,
+                                          nullptr,
+                                          m_usesHostQueryReset ? vkResetQueryPool : nullptr);
+        });
         m_remainingHostQueries = m_context->GetQueryCount();
         TracyVkContextName(m_context, name, static_cast<uint16_t>(strlen(name)));
 #endif
@@ -78,9 +82,9 @@ namespace FE::Graphics::Vulkan
             return;
 
         FE_Assert(m_zones.empty());
-        VerifyVk(vkQueueWaitIdle(m_queue));
+        m_queue->WaitIdle();
         CollectIdle();
-        VerifyVk(vkQueueWaitIdle(m_queue));
+        m_queue->WaitIdle();
         TracyVkDestroy(m_context);
         m_context = nullptr;
         vkDestroyFence(m_device, m_collectionFence, nullptr);
@@ -172,7 +176,7 @@ namespace FE::Graphics::Vulkan
         const VkSubmitInfo submitInfo{ .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
                                        .commandBufferCount = 1,
                                        .pCommandBuffers = &m_collectionCommands };
-        VerifyVk(vkQueueSubmit(m_queue, 1, &submitInfo, m_collectionFence));
+        m_queue->Submit(submitInfo, m_collectionFence);
         m_hasUncollectedZones = false;
 #endif
     }

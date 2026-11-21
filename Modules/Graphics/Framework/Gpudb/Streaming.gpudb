@@ -1,0 +1,16 @@
+import TextureResidency
+{
+    cpp <Shaders/Streaming/TextureFeedback.h>
+    hlsl <Shaders/Streaming/TextureFeedback.h>
+}
+
+table TextureResidencyTable
+    : TextureResidency
+{
+    TextureResidencyLayout m_layout;
+}
+
+table TextureResidencyMapTable
+{
+    uint32_t m_regions;
+}

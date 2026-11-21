@@ -1,12 +1,15 @@
 #pragma once
 #include <Shaders/Deferred/EvaluateCommon.hlsli>
 #include <Shaders/Passes/Visibility/Reconstruction.hlsli>
+#include <Shaders/Streaming/TextureStreaming.hlsli>
 
 struct MeshEvaluationContext
 {
     ReconstructedAttributes m_attributes;
     BufferPointer m_materialParameters;
     BufferPointer m_instanceParameters;
+    //! Material textures are sampled through TextureStreaming, which keeps partially resident textures resident.
+    TextureStreaming::Residency m_textureResidency;
     uint m_shadingRoute;
 };
 
@@ -70,6 +73,8 @@ bool LoadMeshEvaluation(const MeshViewData view, const uint2 visibility, const u
     const uint slot = SurfaceWaveUniform(material.m_shadingSlot.Get());
     result.m_materialParameters.m_deviceAddress = SurfaceWaveUniform(material.m_materialParameters.Get().m_deviceAddress);
     result.m_instanceParameters = draw.m_instance.m_instanceData.Get();
+    result.m_textureResidency.m_textures = scene.m_textureResidency;
+    result.m_textureResidency.m_maps = scene.m_textureResidencyMaps;
     result.m_shadingRoute = slot < 254 ? slot + 1 : kUnsupportedShadingRoute;
     return true;
 }

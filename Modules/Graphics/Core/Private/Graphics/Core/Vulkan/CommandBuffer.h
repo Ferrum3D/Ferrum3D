@@ -3,6 +3,7 @@
 #include <Core/Memory/LinearAllocator.h>
 #include <Graphics/Core/Fence.h>
 #include <Graphics/Core/Vulkan/Base/BaseTypes.h>
+#include <Graphics/Core/Vulkan/DeviceQueue.h>
 
 namespace FE::Graphics::Vulkan
 {
@@ -10,7 +11,7 @@ namespace FE::Graphics::Vulkan
     {
         VkCommandBufferLevel m_level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
         Env::Name m_name;
-        VkQueue m_queue = VK_NULL_HANDLE;
+        DeviceQueue* m_queue = nullptr;
         VkCommandPool m_commandPool = VK_NULL_HANDLE;
         std::pmr::memory_resource* m_pageAllocator = nullptr;
     };
@@ -80,7 +81,7 @@ namespace FE::Graphics::Vulkan
         Core::Device* m_device = nullptr;
         Memory::LinearAllocator m_linearAllocator;
 
-        VkQueue m_nativeQueue = VK_NULL_HANDLE;
+        Rc<DeviceQueue> m_queue;
         VkCommandBuffer m_nativeCommandBuffer = VK_NULL_HANDLE;
         VkCommandPool m_nativeCommandPool = VK_NULL_HANDLE;
 

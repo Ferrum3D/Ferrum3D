@@ -13,10 +13,32 @@
 #    include <xxhash.h>
 #    pragma comment(lib, "dbghelp.lib")
 
+// Exported by the Tracy library, see cmake/ThirdParty/tracy/DbgHelpLock.cpp.
+extern "C" __declspec(dllimport) void FeDbgHelpLock();
+extern "C" __declspec(dllimport) void FeDbgHelpUnlock();
+
 namespace FE::Trace
 {
     namespace
     {
+        //! DbgHelp is not thread-safe, and the symbol worker of Tracy uses it concurrently.
+        struct DbgHelpLockGuard final
+        {
+            DbgHelpLockGuard()
+            {
+                FeDbgHelpLock();
+            }
+
+            ~DbgHelpLockGuard()
+            {
+                FeDbgHelpUnlock();
+            }
+
+            DbgHelpLockGuard(const DbgHelpLockGuard&) = delete;
+            DbgHelpLockGuard& operator=(const DbgHelpLockGuard&) = delete;
+        };
+
+
         //
         // We cannot use the default allocator here since the primary usage of stack traces is to
         // track down memory leaks. So we might end up with a recursive allocation.
@@ -69,15 +91,20 @@ namespace FE::Trace
     } // namespace
 
 
-    void StackTrace::Internal::Init(std::pmr::memory_resource* allocator)
+    void StackTrace::Internal::InitSymbols()
     {
-        FE_Assert(GStorage == nullptr, "Stack trace already initialized");
-        GStorage = Memory::New<StackTraceStorage>(allocator);
-
+        const DbgHelpLockGuard lock;
         SymSetOptions(SYMOPT_ALLOW_ABSOLUTE_SYMBOLS | SYMOPT_ALLOW_ZERO_ADDRESS | SYMOPT_AUTO_PUBLICS | SYMOPT_DEBUG
                       | SYMOPT_DEFERRED_LOADS | SYMOPT_LOAD_LINES | SYMOPT_NO_PROMPTS);
 
         SymInitialize(GetCurrentProcess(), nullptr, TRUE);
+    }
+
+
+    void StackTrace::Internal::Init(std::pmr::memory_resource* allocator)
+    {
+        FE_Assert(GStorage == nullptr, "Stack trace already initialized");
+        GStorage = Memory::New<StackTraceStorage>(allocator);
 
         // Due to the way we allocate memory for this map, it's better to reserve and reduce the number of reallocations
         // as much as possible.
@@ -93,6 +120,7 @@ namespace FE::Trace
 
         // Tracy's symbol worker shares this process session and outlives stack trace storage.
 #    if !defined(TRACY_ENABLE)
+        const DbgHelpLockGuard lock;
         FE_Verify(SymCleanup(GetCurrentProcess()));
 #    endif
     }
@@ -102,6 +130,9 @@ namespace FE::Trace
     {
         SymbolInfo symbolInfo;
         symbolInfo.m_address = reinterpret_cast<uintptr_t>(ptr);
+
+        // Also guards the strings returned by DbgHelp, which later calls may invalidate.
+        const DbgHelpLockGuard lock;
 
         auto* winSymbolInfo = FE_StackAllocBytes(SYMBOL_INFO, sizeof(SYMBOL_INFO) + sizeof(symbolInfo.m_symbolName));
         winSymbolInfo->MaxNameLen = sizeof(symbolInfo.m_symbolName) - 1;
@@ -173,6 +204,7 @@ namespace FE::Trace
 
 namespace FE::Trace
 {
+    void StackTrace::Internal::InitSymbols() {}
     void StackTrace::Internal::Init(std::pmr::memory_resource*) {}
     void StackTrace::Internal::Shutdown() {}
 

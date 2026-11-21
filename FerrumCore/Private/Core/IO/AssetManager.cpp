@@ -80,6 +80,7 @@ namespace FE::IO
             AssetID m_id;
             AssetSlot* m_slot = nullptr;
             State m_state = State::kMetadata;
+            // Assigned once when metadata completes. Streamers keep references to it for the lifetime of the object.
             ArtifactRecord m_record;
             festd::inline_string m_error;
             festd::vector<Internal::AssetAcquisition*> m_subscribers;

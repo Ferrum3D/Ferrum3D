@@ -12,8 +12,8 @@ namespace FE::Graphics::Vulkan
     FrameGraph::FrameGraph(Core::Device* device, Core::DescriptorManager* descriptorManager, Core::ResourcePool* resourcePool,
                            Core::GraphicsQueue* commandQueue)
         : Common::FrameGraph(device, descriptorManager, resourcePool)
-        , m_commandQueue(commandQueue)
     {
+        m_graphicsQueue = commandQueue;
     }
 
 
@@ -22,7 +22,7 @@ namespace FE::Graphics::Vulkan
 
     void FrameGraph::BeginFrame()
     {
-        m_descriptorManager->BeginFrame(m_commandQueue->GetCurrentFence());
+        m_descriptorManager->BeginFrame(m_graphicsQueue->GetCurrentFence());
         m_constantAllocator.BeginFrame();
     }
 
@@ -30,8 +30,8 @@ namespace FE::Graphics::Vulkan
     void FrameGraph::CompileAndExecute()
     {
         // Transfer acquisitions must establish resource states before graph barriers are compiled.
-        ImplCast(m_commandQueue)->GetCurrentCommandBuffer();
-        m_constantAllocator.EndFrame(m_commandQueue->GetCurrentFence());
+        ImplCast(m_graphicsQueue)->GetCurrentCommandBuffer();
+        m_constantAllocator.EndFrame(m_graphicsQueue->GetCurrentFence());
         Common::FrameGraph::CompileAndExecute();
     }
 
@@ -40,13 +40,12 @@ namespace FE::Graphics::Vulkan
     {
         FE_PROFILER_ZONE();
 
-        auto* commandQueue = Rtti::AssertCast<GraphicsQueue*>(m_commandQueue);
+        auto* commandQueue = Rtti::AssertCast<GraphicsQueue*>(m_graphicsQueue);
         CommandBuffer* commandBuffer = commandQueue->GetCurrentCommandBuffer();
 
         auto* context = Memory::DefaultNew<FrameGraphContext>(m_device, this, m_descriptorManager);
         context->Init(commandBuffer);
         m_currentContext = context;
-
     }
 
 
@@ -62,7 +61,7 @@ namespace FE::Graphics::Vulkan
 
     void FrameGraph::BeginMarkerInternal(const Env::Name name)
     {
-        auto* commandQueue = Rtti::AssertCast<GraphicsQueue*>(m_commandQueue);
+        auto* commandQueue = Rtti::AssertCast<GraphicsQueue*>(m_graphicsQueue);
         const VkCommandBuffer commandBuffer = commandQueue->GetCurrentCommandBuffer()->GetNative();
 
         VkDebugUtilsLabelEXT label{};
@@ -70,14 +69,17 @@ namespace FE::Graphics::Vulkan
         label.pLabelName = name.c_str();
         vkCmdBeginDebugUtilsLabelEXT(commandBuffer, &label);
         commandQueue->GetGpuProfiler().BeginZone(commandBuffer, name.c_str());
+        commandQueue->GetGpuTimings().BeginZone(commandBuffer, name.c_str());
     }
 
 
     void FrameGraph::EndMarkerInternal()
     {
-        auto* commandQueue = Rtti::AssertCast<GraphicsQueue*>(m_commandQueue);
+        auto* commandQueue = Rtti::AssertCast<GraphicsQueue*>(m_graphicsQueue);
+        const VkCommandBuffer commandBuffer = commandQueue->GetCurrentCommandBuffer()->GetNative();
+        commandQueue->GetGpuTimings().EndZone(commandBuffer);
         commandQueue->GetGpuProfiler().EndZone();
-        vkCmdEndDebugUtilsLabelEXT(commandQueue->GetCurrentCommandBuffer()->GetNative());
+        vkCmdEndDebugUtilsLabelEXT(commandBuffer);
     }
 
 
@@ -89,7 +91,7 @@ namespace FE::Graphics::Vulkan
         festd::pmr::vector<VkImageMemoryBarrier2> imageBarriers{ &temp };
         festd::pmr::vector<VkBufferMemoryBarrier2> bufferBarriers{ &temp };
 
-        auto* commandQueue = Rtti::AssertCast<GraphicsQueue*>(m_commandQueue);
+        auto* commandQueue = Rtti::AssertCast<GraphicsQueue*>(m_graphicsQueue);
         CommandBuffer* commandBuffer = commandQueue->GetCurrentCommandBuffer();
         const VkCommandBuffer vkCommandBuffer = commandBuffer->GetNative();
 

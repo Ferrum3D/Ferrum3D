@@ -7,8 +7,8 @@ local material = Material.new("Textured")
 local twoSided = material:specBool("TwoSided", false)
 
 material:parameter("Tint", "Vector", "Material", { 1, 1, 1, 1 })
-material:parameter("Albedo", "Texture2D", "Material")
 material:parameter("UvScale", "Vector", "Instance", { 1, 1, 0, 0 })
+material:texture("Albedo", "Material", { uvTransform = "UvScale" })
 
 local function setCull(t, ctx)
     t.rasterization = Pipeline.RasterizationState.fillBackCull()

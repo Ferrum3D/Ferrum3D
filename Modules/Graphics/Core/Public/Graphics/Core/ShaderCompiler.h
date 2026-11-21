@@ -8,7 +8,8 @@ namespace FE::Graphics::Core
 {
     enum class ShaderCompilerConfig : uint32_t
     {
-        //! kDebug in debug builds of the engine, kOptimized otherwise.
+        //! kDebug in debug builds of the engine, kOptimized otherwise or with --optimized-shaders, which profiles a debug
+        //! build with the shaders that ship.
         kDefault,
 
         //! Unoptimized shaders with debug information.

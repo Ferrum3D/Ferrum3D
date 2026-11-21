@@ -19,12 +19,13 @@
 #include <Graphics/Features/Lighting/GlobalLightingSceneModule.h>
 #include <Graphics/Features/Mesh/MeshSceneModule.h>
 #include <Graphics/Features/PostProcess/Exposure.h>
-#include <Graphics/Features/Shadows/SunShadow.h>
+#include <Graphics/Features/Shadows/Shadows.h>
 #include <Graphics/Materials/MaterialInstance.h>
 #include <Graphics/Passes/DeferredShadingPass.h>
 #include <Graphics/Passes/DrawTags.h>
 #include <Graphics/Passes/Fsr3UpscalerPass.h>
 #include <Graphics/Passes/SurfaceEvaluationPass.h>
+#include <Graphics/Passes/TextureFeedbackPass.h>
 #include <Graphics/Passes/Tonemap.h>
 #include <Graphics/Passes/VisibilityPass.h>
 #include <Graphics/Renderer.h>
@@ -128,6 +129,7 @@ namespace
             IO::AssetManager::Shutdown();
 
             Memory::DefaultDelete(m_materialStreamer);
+            Renderer::Get().SetTextureStreamer(nullptr);
             Memory::DefaultDelete(m_textureStreamer);
             Memory::DefaultDelete(m_meshStreamer);
 
@@ -172,6 +174,7 @@ namespace
                                                                     renderer.GetDescriptorManager());
             IO::AssetManager::RegisterStreamer(Rtti::GetTypeID<MeshAsset>(), m_meshStreamer);
             IO::AssetManager::RegisterStreamer(Rtti::GetTypeID<TextureAsset>(), m_textureStreamer);
+            renderer.SetTextureStreamer(m_textureStreamer);
 
             const RectInt clientRect = m_mainWindow->GetClientRect();
             m_viewport = m_device->CreateViewport(resourcePool, graphicsQueue);
@@ -188,17 +191,18 @@ namespace
             m_scene->GetModules().Add<MeshSceneModule>();
             m_scene->GetModules().Add<GlobalLightingSceneModule>();
             GlobalLightingParameters lighting;
-            lighting.m_directionalLightOrientation = Quaternion(-0.77585731f, 0.44334703f, 0.0f, 0.44887509f);
-            lighting.m_directionalLightIlluminanceLux = 10000.0f;
+            lighting.m_directionalLight.m_orientation = Quaternion(-0.77585731f, 0.44334703f, 0.0f, 0.44887509f);
+            lighting.m_directionalLight.m_illuminanceLux = 10000.0f;
             FE_Verify(m_scene->GetModules().Find<GlobalLightingSceneModule>().SetParameters(lighting));
             m_view = m_scene->CreateView();
             m_view->GetModules().Add<Culling::ViewModule>();
             m_view->GetModules().Find<Culling::ViewModule>().m_settings.m_instanceOcclusionCulling = GOcclusionCulling;
             m_view->GetModules().Find<Culling::ViewModule>().m_settings.m_meshletOcclusionCulling = GOcclusionCulling;
             m_view->GetModules().Add<Visibility::ViewModule>();
+            m_view->GetModules().Add<TextureFeedback::ViewModule>();
             m_view->GetModules().Add<SurfaceEvaluation::ViewModule>();
             m_view->GetModules().Add<DeferredShading::ViewModule>();
-            m_view->GetModules().Add<SunShadow::ViewModule>();
+            m_view->GetModules().Add<Shadows::ViewModule>();
             m_view->GetModules().Add<PostProcessViewModule>();
             m_view->GetModules().Find<PostProcessViewModule>().GetGlobalVolume().Add<Exposure::Settings>();
             m_view->GetModules().Add<Tonemap::ViewModule>();
@@ -350,7 +354,7 @@ namespace
                 m_secondView->GetModules().Add<Visibility::ViewModule>();
                 m_secondView->GetModules().Add<SurfaceEvaluation::ViewModule>();
                 m_secondView->GetModules().Add<DeferredShading::ViewModule>();
-                m_secondView->GetModules().Add<SunShadow::ViewModule>();
+                m_secondView->GetModules().Add<Shadows::ViewModule>();
                 m_secondView->GetModules().Add<PostProcessViewModule>();
                 m_secondView->GetModules().Find<PostProcessViewModule>().GetGlobalVolume().Add<Exposure::Settings>();
                 m_secondView->GetModules().Add<Tonemap::ViewModule>();

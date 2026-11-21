@@ -13,9 +13,10 @@ namespace DB
             m_ptr.SetDeviceAddress(page.GetDeviceAddress() + TOffset + localRowIndex * sizeof(T));
         }
 
+        //! The row usually differs between the lanes of a wave.
         T Get() FE_CONST
         {
-            return m_ptr.Read<T>(0);
+            return m_ptr.ReadNonUniform<T>(0);
         }
     };
 } // namespace DB

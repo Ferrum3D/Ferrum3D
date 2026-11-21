@@ -7,8 +7,11 @@
 
 struct LocalLightTable;
 struct MeshLodInfoTable;
+struct MaterialTextureTable;
 struct MaterialInstanceTable;
 struct MeshGroupTable;
 struct MeshMemberTable;
 struct MeshBatchTable;
 struct MeshInstanceTable;
+struct TextureResidencyTable;
+struct TextureResidencyMapTable;

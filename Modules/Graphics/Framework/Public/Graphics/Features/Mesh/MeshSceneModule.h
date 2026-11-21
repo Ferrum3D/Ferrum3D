@@ -6,6 +6,7 @@
 #include <Graphics/Assets/MaterialAssets.h>
 #include <Graphics/Base/DrawTag.h>
 #include <Graphics/Core/Fence.h>
+#include <Graphics/Core/Readback.h>
 #include <Graphics/Database/Base.h>
 #include <Graphics/Materials/MaterialInstance.h>
 #include <Graphics/Scene/ComputePassRegistry.h>
@@ -82,6 +83,10 @@ namespace FE::Graphics
         uint32_t m_materialGeneration = kInvalidIndex;
         //! The most detailed resident LOD in asset order, where LOD zero is the least detailed one.
         uint32_t m_residentLod = kInvalidIndex;
+        //! Combined refinement counts of the material textures, see TextureAsset::m_refinementCount.
+        uint32_t m_textureRefinement = 0;
+        //! Shadow casters sample the material textures, so cached shadows are drawn again when the textures are refined.
+        bool m_shadowsSampleMaterial = false;
         //! The largest meshlet count of the resident LODs.
         uint32_t m_maxMeshletCount = 0;
         //! Words of meshlet visibility bits each instance needs to cover any of its LODs.
@@ -225,15 +230,10 @@ namespace FE::Graphics
 
         static constexpr uint32_t kCullingStatsReadbackCount = 4;
 
+        using CullingStatValues = festd::array<uint32_t, MeshPass::CullStat::kCount>;
+
         //! Statistics only feed diagnostics, so each view samples them once per this many frames.
         static constexpr uint32_t kCullingStatsInterval = 8;
-
-        struct CullingStatsReadback final
-        {
-            Rc<Core::Buffer> m_buffer;
-            Core::FenceSyncPoint m_fence;
-            bool m_isPending = false;
-        };
 
         //! Culling state that persists across the frames of one view.
         struct ViewCullingState final
@@ -247,7 +247,7 @@ namespace FE::Graphics
             uint32_t m_meshletVisibilityCapacity = 0;
             Core::StructuredBuffer<uint32_t> m_stats;
             uint64_t m_nextStatsFrameIndex = 0;
-            festd::array<CullingStatsReadback, kCullingStatsReadbackCount> m_readbacks;
+            Core::Readback<CullingStatValues, kCullingStatsReadbackCount> m_statsReadback;
         };
 
         struct InstanceRecord final
@@ -271,6 +271,7 @@ namespace FE::Graphics
         void EnsureCapacity();
         void DestroyGroup(MeshGroup* group);
         void UpdateGroup(MeshGroup* group);
+        void UpdateMaterialTextures(DB::Ref<MaterialInstanceTable> materialRef, const MaterialInstanceAsset& material);
         void ReleaseGroupPipelines(MeshGroup* group);
         MeshPipelineRegistry& UpdatePipelineRegistry(Core::FrameGraph& graph, Core::RingUploader& uploader, Env::Name role);
         [[nodiscard]] Aabb CalculateBatchBounds(const MeshBatch* batch) const;
@@ -330,6 +331,7 @@ namespace FE::Graphics
         Rc<MeshGroupTable> m_meshGroupTable;
         Rc<MeshInstanceTable> m_meshInstanceTable;
         Rc<MaterialInstanceTable> m_materialInstanceTable;
+        Rc<MaterialTextureTable> m_materialTextureTable;
         Rc<MeshBatchTable> m_batchTable;
         Rc<MeshMemberTable> m_memberTable;
         festd::vector<MeshPipelineRegistry> m_registries;

@@ -25,7 +25,7 @@ namespace FE::Graphics
         void Prepare();
 
         const MeshAsset& m_asset;
-        IO::ArtifactRecord m_artifact;
+        const IO::ArtifactRecord& m_artifact;
         Core::Device* m_device = nullptr;
         Core::ResourcePool* m_resourcePool = nullptr;
         Memory::PoolAllocator m_commandAllocator;

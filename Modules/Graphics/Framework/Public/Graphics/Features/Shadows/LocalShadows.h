@@ -2,7 +2,7 @@
 #include <Core/Math/Frustum.h>
 #include <Core/Math/Transform.h>
 #include <Graphics/Features/Lighting/LocalLightingSceneModule.h>
-#include <Shaders/Shadows/SunShadow.h>
+#include <Shaders/Shadows/Shadows.h>
 #include <festd/base.h>
 
 namespace FE::Graphics::LocalShadows
@@ -28,6 +28,8 @@ namespace FE::Graphics::LocalShadows
         Matrix4x4 m_viewProjection = Matrix4x4::kIdentity;
         //! World size of a texel of mip 0 per unit of distance along the view direction.
         float m_texelScale = 0.0f;
+        //! Radius of the light sphere. It only changes the shadow rays, so unlike m_lightData it keeps the cached pages.
+        float m_lightRadius = 0.0f;
         bool m_isUsed = false;
 
         [[nodiscard]] bool IsFirstFace() const

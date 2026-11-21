@@ -4,6 +4,7 @@
 #include <Graphics/Core/Vulkan/Device.h>
 #include <Graphics/Core/Vulkan/Format.h>
 #include <festd/vector.h>
+#include <mutex>
 
 #include <Graphics/Core/Vulkan/AsyncCopyQueue.h>
 #include <Graphics/Core/Vulkan/DescriptorManager.h>
@@ -13,6 +14,7 @@
 #include <Graphics/Core/Vulkan/GraphicsQueue.h>
 #include <Graphics/Core/Vulkan/PipelineFactory.h>
 #include <Graphics/Core/Vulkan/ResourcePool.h>
+#include <Graphics/Core/Vulkan/SparseTileMapper.h>
 #include <Graphics/Core/Vulkan/Viewport.h>
 
 namespace FE::Graphics::Vulkan
@@ -41,13 +43,26 @@ namespace FE::Graphics::Vulkan
 
         festd::inline_vector<VkQueueFamilyProperties> families(familyCount, VkQueueFamilyProperties{});
         vkGetPhysicalDeviceQueueFamilyProperties(m_nativeAdapter, &familyCount, families.data());
+
+        const auto isDedicatedQueue = [&families](const uint32_t familyIndex) {
+            return (families[familyIndex].queueFlags & (VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT)) == 0;
+        };
+
         for (uint32_t i = 0; i < families.size(); ++i)
         {
             const uint32_t kGraphics = VK_QUEUE_TRANSFER_BIT | VK_QUEUE_COMPUTE_BIT | VK_QUEUE_GRAPHICS_BIT;
             const uint32_t kCompute = VK_QUEUE_TRANSFER_BIT | VK_QUEUE_COMPUTE_BIT;
             const uint32_t kCopy = VK_QUEUE_TRANSFER_BIT;
 
-            const uint32_t idx = static_cast<uint32_t>(i);
+            // A sparse queue without graphics and compute work binds tiles without delaying frames.
+            if ((families[i].queueFlags & VK_QUEUE_SPARSE_BINDING_BIT) != 0)
+            {
+                const bool hasSparseQueue = m_sparseQueueFamily != kInvalidIndex;
+                if (!hasSparseQueue || (isDedicatedQueue(i) && !isDedicatedQueue(m_sparseQueueFamily)))
+                    m_sparseQueueFamily = i;
+            }
+
+            const uint32_t idx = i;
             if ((families[i].queueFlags & kGraphics) == kGraphics && !hasQueueFamily(Core::DeviceQueueType::kGraphics))
             {
                 m_queueFamilyIndices.push_back(QueueFamilyData(idx, families[i].queueCount, Core::DeviceQueueType::kGraphics));
@@ -129,6 +144,10 @@ namespace FE::Graphics::Vulkan
         Logger::LogInfo("Creating Vulkan Device on GPU: {}...", m_adapterProperties.deviceName);
 
         FindQueueFamilies();
+        const VkPhysicalDeviceFeatures& features = supportedFeatures.features;
+        const bool hasSparseFeatures = features.sparseBinding && features.sparseResidencyImage2D;
+        m_supportsSparseTextures = hasSparseFeatures && m_sparseQueueFamily != kInvalidIndex;
+        InitializeVideoMemoryBudget();
 
         uint32_t availableExtCount;
         vkEnumerateDeviceExtensionProperties(m_nativeAdapter, nullptr, &availableExtCount, nullptr);
@@ -151,6 +170,17 @@ namespace FE::Graphics::Vulkan
             queueCI.queueFamilyIndex = queue.m_familyIndex;
             queueCI.queueCount = 1;
             queueCI.pQueuePriorities = &queuePriority;
+        }
+
+        if (m_supportsSparseTextures
+            && std::none_of(queuesCI.begin(), queuesCI.end(), [this](const VkDeviceQueueCreateInfo& queue) {
+                   return queue.queueFamilyIndex == m_sparseQueueFamily;
+               }))
+        {
+            queuesCI.push_back({ .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
+                                 .queueFamilyIndex = m_sparseQueueFamily,
+                                 .queueCount = 1,
+                                 .pQueuePriorities = &queuePriority });
         }
 
         VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR computeShaderDerivativesFeatures{};
@@ -221,8 +251,10 @@ namespace FE::Graphics::Vulkan
         deviceFeatures.independentBlend = true;
         deviceFeatures.shaderImageGatherExtended = true;
         deviceFeatures.shaderInt64 = true;
-        // Sun shadow rasterization writes depth into the shadow atlas with atomics from pixel shaders.
         deviceFeatures.fragmentStoresAndAtomics = true;
+        deviceFeatures.sparseBinding = m_supportsSparseTextures;
+        deviceFeatures.sparseResidencyImage2D = m_supportsSparseTextures;
+        deviceFeatures.shaderResourceMinLod = true;
         deviceFeatures.shaderStorageImageExtendedFormats = supportedFeatures.features.shaderStorageImageExtendedFormats;
         deviceFeatures.shaderStorageImageReadWithoutFormat = supportedFeatures.features.shaderStorageImageReadWithoutFormat;
         deviceFeatures.shaderStorageImageWriteWithoutFormat = supportedFeatures.features.shaderStorageImageWriteWithoutFormat;
@@ -237,6 +269,9 @@ namespace FE::Graphics::Vulkan
 
         VerifyVk(vkCreateDevice(m_nativeAdapter, &deviceCI, VK_NULL_HANDLE, &m_nativeDevice));
         volkLoadDevice(m_nativeDevice);
+
+        for (const VkDeviceQueueCreateInfo& queueCI : queuesCI)
+            CreateQueue(queueCI.queueFamilyIndex);
 
         for (auto& queueFamilyData : m_queueFamilyIndices)
         {
@@ -448,11 +483,70 @@ namespace FE::Graphics::Vulkan
     }
 
 
+    Rc<Core::SparseTileMapper> Device::CreateSparseTileMapper()
+    {
+        if (!m_supportsSparseTextures)
+            return {};
+
+        return Memory::DefaultNew<SparseTileMapper>(this);
+    }
+
+
+#if !FE_PLATFORM_WINDOWS
+    void Device::InitializeVideoMemoryBudget() {}
+
+
+    void Device::ShutdownVideoMemoryBudget() {}
+
+
+    Core::VideoMemoryBudget Device::QueryVideoMemoryBudget() const
+    {
+        return {};
+    }
+
+
+    bool Device::ConsumeVideoMemoryBudgetChange()
+    {
+        return false;
+    }
+#endif
+
+
+    void Device::CreateQueue(const uint32_t familyIndex)
+    {
+        if (GetQueue(familyIndex))
+            return;
+
+        VkQueue queue = VK_NULL_HANDLE;
+        vkGetDeviceQueue(m_nativeDevice, familyIndex, 0, &queue);
+        m_queues.push_back(Rc<DeviceQueue>(Memory::DefaultNew<DeviceQueue>(queue, familyIndex)));
+    }
+
+
+    Rc<DeviceQueue> Device::GetQueue(const uint32_t familyIndex) const
+    {
+        for (const Rc<DeviceQueue>& queue : m_queues)
+        {
+            if (queue->GetFamilyIndex() == familyIndex)
+                return queue;
+        }
+
+        return nullptr;
+    }
+
+
     void Device::WaitIdle()
     {
         FE_PROFILER_ZONE();
 
-        vkDeviceWaitIdle(m_nativeDevice);
+        // vkDeviceWaitIdle synchronizes every queue of the device; locks are always taken in the same order.
+        for (const Rc<DeviceQueue>& queue : m_queues)
+            queue->m_mutex.lock();
+
+        VerifyVk(vkDeviceWaitIdle(m_nativeDevice));
+        for (uint32_t index = m_queues.size(); index > 0; --index)
+            m_queues[index - 1]->m_mutex.unlock();
+
         CollectRetired(true);
     }
 
@@ -464,12 +558,14 @@ namespace FE::Graphics::Vulkan
         vkDeviceWaitIdle(m_nativeDevice);
         CollectRetired(true);
 
+        ShutdownVideoMemoryBudget();
         m_samplerCache.Shutdown();
 
         for (const auto& family : m_queueFamilyIndices)
             vkDestroyCommandPool(m_nativeDevice, family.m_commandPool, VK_NULL_HANDLE);
 
         m_queueFamilyIndices.clear();
+        m_queues.clear();
 
         vmaDestroyAllocator(m_vmaInstance);
         vkDestroyDevice(m_nativeDevice, VK_NULL_HANDLE);

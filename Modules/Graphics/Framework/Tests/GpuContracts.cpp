@@ -6,23 +6,26 @@
 #include "RasterProbe.h"
 #include "ScreenShadowProbe.h"
 #include "ScreenTraceProbe.h"
-#include "SunShadowProbe.h"
+#include "DirectionalShadowProbe.h"
 #include "SurfaceProbe.h"
 #include <Core/Base/PlatformInclude.h>
 #include <Core/Jobs/Jobs.h>
 #include <Core/Math/Packing.h>
 #include <Core/Threading/Thread.h>
+#include <Graphics/Assets/TextureStreamingOperation.h>
 #include <Graphics/Core/AsyncCopyQueue.h>
 #include <Graphics/Core/DescriptorManager.h>
 #include <Graphics/Core/DeviceFactory.h>
 #include <Graphics/Core/GraphicsQueue.h>
 #include <Graphics/Core/PipelineFactory.h>
 #include <Graphics/Core/ResourcePool.h>
+#include <Graphics/Core/SparseTileMapper.h>
 #include <Graphics/Core/Viewport.h>
 #include <Graphics/Core/Vulkan/Device.h>
 #include <Graphics/Core/Vulkan/DeviceFactory.h>
 #include <Graphics/Core/Vulkan/GraphicsQueue.h>
 #include <Graphics/Core/Vulkan/Platform/VulkanSurface.h>
+#include <Graphics/Core/Vulkan/ResourceInstance.h>
 #include <Graphics/Features/Lighting/LocalLightingSceneModule.h>
 #include <Graphics/Features/Shadows/LocalShadows.h>
 #include <Graphics/Materials/MaterialInstance.h>
@@ -34,6 +37,7 @@
 #include <Graphics/Tables/MeshGroupTable.h>
 #include <Graphics/Tables/MeshInstanceTable.h>
 #include <Shaders/Lighting/LocalLighting.h>
+#include <Shaders/Materials/TextureMapping.h>
 #include <Shaders/Scene/ViewData.h>
 #include <cmath>
 #include <gtest/gtest.h>
@@ -50,6 +54,398 @@ namespace
     static_assert(!std::is_assignable_v<ConstantsPtr<ViewData>&, ConstantsPtr<GlobalLightingData>>);
     static_assert(!std::is_assignable_v<DB::TableAddress<MeshInstanceTable>&, DB::TableAddress<MeshGroupTable>>);
     static_assert(!std::is_convertible_v<Core::StructuredBufferPtr<uint32_t>, Core::StructuredBufferPtr<float>>);
+
+
+    void CheckReservedTextureMapping(Core::Device* device, Core::ResourcePool* pool)
+    {
+        const Rc<Core::SparseTileMapper> mapper = device->CreateSparseTileMapper();
+        if (!mapper)
+            return;
+
+        Core::TextureDesc desc{};
+        desc.SetSize(Vector2UInt{ 1024, 1024 });
+        desc.m_imageFormat = Core::Format::kR8G8B8A8_UNORM;
+        desc.m_mipSliceCount = 11;
+        desc.m_arraySize = 1;
+        desc.m_sampleCount = 1;
+        desc.m_dimension = Core::TextureDimension::k2D;
+
+        const Core::TextureTileShape shape = mapper->GetTileShape(desc.m_imageFormat);
+        if (!shape.IsValid())
+            return;
+
+        Rc<Core::Texture> texture = Core::Texture::Create(device, "ReservedTextureProbe", desc);
+        if (!mapper->InitializeReservedTexture(texture.Get(), pool))
+            return;
+
+        const uint32_t finestTiles = mapper->GetMipTileCount(texture.Get(), 0);
+        const uint32_t coarseTiles = mapper->GetMipTileCount(texture.Get(), 1);
+        EXPECT_EQ(finestTiles, Math::CeilDivide(1024u, shape.m_width) * Math::CeilDivide(1024u, shape.m_height));
+        ASSERT_GT(coarseTiles, 0u);
+        EXPECT_LT(mapper->GetMipTailFirstMip(texture.Get()), desc.m_mipSliceCount);
+
+        const auto execute = [&](const festd::span<const Core::TextureTileRange> ranges, const bool map) {
+            Core::TextureMappingResult result = Core::TextureMappingResult::kFailed;
+            const Rc<WaitGroup> completion = WaitGroup::Create();
+            mapper->Execute(texture.Get(), ranges, map, result, completion.Get());
+            completion->Wait();
+            return result;
+        };
+
+        const uint64_t tileBytes = mapper->GetTileByteSize();
+        const uint64_t tailBytes = mapper->GetMipTailByteSize(texture.Get());
+        const Core::TextureTileRange first[] = { { 0, 0, finestTiles } };
+        const Core::TextureTileRange both[] = { first[0], { 1, 0, coarseTiles } };
+
+        // The first mapping request also maps the mip tail; tiles of one resolution share heaps.
+        ASSERT_EQ(execute(both, true), Core::TextureMappingResult::kSucceeded);
+        const uint64_t mappedBytes = mapper->GetMappedBytes();
+        EXPECT_EQ(mappedBytes, tailBytes + (finestTiles + coarseTiles) * tileBytes);
+        EXPECT_GE(mapper->GetAllocatedBytes(), mappedBytes);
+
+        EXPECT_EQ(execute(first, true), Core::TextureMappingResult::kSucceeded);
+        EXPECT_EQ(mapper->GetMappedBytes(), mappedBytes);
+
+        EXPECT_EQ(execute(first, false), Core::TextureMappingResult::kSucceeded);
+        EXPECT_EQ(mapper->GetMappedBytes(), mappedBytes - finestTiles * tileBytes);
+
+        // A heap that lost its last tile is destroyed, so the finest resolution no longer holds memory.
+        const uint64_t coarseAllocatedBytes = mapper->GetAllocatedBytes();
+        EXPECT_EQ(execute(first, true), Core::TextureMappingResult::kSucceeded);
+        EXPECT_GT(mapper->GetAllocatedBytes(), coarseAllocatedBytes);
+        EXPECT_EQ(execute(first, false), Core::TextureMappingResult::kSucceeded);
+        EXPECT_EQ(mapper->GetAllocatedBytes(), coarseAllocatedBytes);
+
+        const Core::TextureTileRange duplicate[] = { first[0], first[0] };
+        EXPECT_EQ(execute(duplicate, true), Core::TextureMappingResult::kFailed);
+        EXPECT_EQ(mapper->GetMappedBytes(), mappedBytes - finestTiles * tileBytes);
+
+        const Core::TextureTileRange inTail[] = { { mapper->GetMipTailFirstMip(texture.Get()), 0, 1 } };
+        EXPECT_EQ(execute(inTail, true), Core::TextureMappingResult::kFailed);
+
+        mapper->Drain();
+        texture.Reset();
+        pool->EndFrame();
+        EXPECT_EQ(mapper->GetMappedBytes(), 0u);
+        EXPECT_EQ(mapper->GetAllocatedBytes(), 0u);
+    }
+
+
+    Rc<Core::Texture> FinishTextureOperation(TextureStreamingOperation* operation, const TextureAsset& asset,
+                                             Core::GraphicsQueue* queue)
+    {
+        AssetStreamingOperationStatus status = AssetStreamingOperationStatus::kPending;
+        for (uint32_t attempt = 0; attempt < 5000; ++attempt)
+        {
+            status = operation->Tick();
+            if (status != AssetStreamingOperationStatus::kPending)
+                break;
+
+            Threading::Sleep(1);
+        }
+
+        EXPECT_EQ(status, AssetStreamingOperationStatus::kSucceeded);
+        Rc<Core::Texture> result;
+        if (status == AssetStreamingOperationStatus::kSucceeded)
+        {
+            result = operation->TakeTexture();
+            if (!result)
+                result = asset.m_texture;
+
+            const auto uploaded = operation->GetUploadedSubresource();
+            if (uploaded != Core::TextureSubresource::kInvalid)
+                queue->PublishShaderRead({ result.Get(), uploaded });
+
+            for (uint32_t mips = operation->GetUploadedMips(); mips != 0; mips &= mips - 1)
+            {
+                const auto mip = Core::TextureSubresource::Create(result->GetDesc(), std::countr_zero(mips), 0);
+                queue->PublishShaderRead({ result.Get(), mip });
+            }
+        }
+
+        operation->Destroy();
+        return result;
+    }
+
+
+    VkExtent3D GetReadbackExtent(const Core::Texture* texture, const uint32_t mip, const bool readsWholeMips)
+    {
+        if (!readsWholeMips)
+            return { 1, 1, 1 };
+
+        const Core::TextureDesc& desc = texture->GetDesc();
+        return { Math::Max(1u, desc.m_width >> mip), Math::Max(1u, desc.m_height >> mip), 1 };
+    }
+
+
+    //! Copies the first word, or every word, of every mip of 32-bit textures into a host buffer, in texture and mip order.
+    festd::vector<uint32_t> ReadMipTexels(Core::Device* device, Core::ResourcePool* pool, Core::GraphicsQueue* queue,
+                                          const festd::span<const Core::Texture* const> textures,
+                                          const bool readsWholeMips = false)
+    {
+        uint32_t wordCount = 0;
+        for (const Core::Texture* texture : textures)
+        {
+            for (uint32_t mip = 0; mip < texture->GetDesc().m_mipSliceCount; ++mip)
+            {
+                const VkExtent3D extent = GetReadbackExtent(texture, mip, readsWholeMips);
+                wordCount += extent.width * extent.height;
+            }
+        }
+
+        constexpr Core::ResourceCommitParams params{ .m_bindFlags = Core::BarrierAccessFlags::kCopyDest,
+                                                     .m_memory = Core::ResourceMemory::kHostRandomAccess };
+        const Rc<Core::Buffer> readback = Core::Buffer::CreateByteAddress(device, "StreamedMipReadback", wordCount * 4);
+        pool->CommitBufferMemory(readback.Get(), params);
+        queue->BeginFrame();
+        const VkCommandBuffer commands = Vulkan::ImplCast(queue)->GetCurrentCommandBuffer()->GetNative();
+
+        uint32_t firstWord = 0;
+        for (const Core::Texture* texture : textures)
+        {
+            const bool isGeneral = Vulkan::GetInstance(texture)->StaysInGeneralLayout();
+            const VkImageLayout layout = isGeneral ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+            const VkImage image = Vulkan::NativeCast(texture);
+            const uint32_t mipCount = texture->GetDesc().m_mipSliceCount;
+            VkImageMemoryBarrier2 barrier{ .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
+                                           .srcStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                                           .srcAccessMask = VK_ACCESS_2_MEMORY_WRITE_BIT,
+                                           .dstStageMask = VK_PIPELINE_STAGE_2_COPY_BIT,
+                                           .dstAccessMask = VK_ACCESS_2_TRANSFER_READ_BIT,
+                                           .oldLayout = layout,
+                                           .newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                                           .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                                           .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                                           .image = image,
+                                           .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, mipCount, 0, 1 } };
+            const VkDependencyInfo dependency{ .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+                                               .imageMemoryBarrierCount = 1,
+                                               .pImageMemoryBarriers = &barrier };
+            vkCmdPipelineBarrier2(commands, &dependency);
+            for (uint32_t mip = 0; mip < mipCount; ++mip)
+            {
+                const VkExtent3D extent = GetReadbackExtent(texture, mip, readsWholeMips);
+                const VkBufferImageCopy copy{ .bufferOffset = sizeof(uint32_t) * firstWord,
+                                              .imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, mip, 0, 1 },
+                                              .imageExtent = extent };
+                vkCmdCopyImageToBuffer(commands,
+                                       image,
+                                       VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                                       Vulkan::NativeCast(readback.Get()),
+                                       1,
+                                       &copy);
+                firstWord += extent.width * extent.height;
+            }
+
+            festd::swap(barrier.oldLayout, barrier.newLayout);
+            barrier.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
+            barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_READ_BIT;
+            barrier.dstStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+            barrier.dstAccessMask = VK_ACCESS_2_SHADER_READ_BIT;
+            vkCmdPipelineBarrier2(commands, &dependency);
+        }
+
+        const VkMemoryBarrier2 hostBarrier{ .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
+                                            .srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT,
+                                            .srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                                            .dstStageMask = VK_PIPELINE_STAGE_2_HOST_BIT,
+                                            .dstAccessMask = VK_ACCESS_2_HOST_READ_BIT };
+        const VkDependencyInfo hostDependency{ .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+                                               .memoryBarrierCount = 1,
+                                               .pMemoryBarriers = &hostBarrier };
+        vkCmdPipelineBarrier2(commands, &hostDependency);
+        const Core::FenceSyncPoint frame = queue->GetCurrentFence();
+        queue->SubmitFrame();
+        frame.Wait();
+
+        festd::vector<uint32_t> words(wordCount);
+        const auto* mapped = static_cast<const uint32_t*>(readback->Map());
+        readback->InvalidateMappedRange(0, wordCount * 4);
+        memcpy(words.data(), mapped, wordCount * 4);
+        readback->Unmap();
+        return words;
+    }
+
+
+    TextureAsset CreateMipProbeAsset()
+    {
+        TextureAsset asset;
+        asset.m_desc.SetSize(Vector2UInt{ 8, 8 });
+        asset.m_desc.m_imageFormat = Core::Format::kR32_UINT;
+        asset.m_desc.m_dimension = Core::TextureDimension::k2D;
+        asset.m_desc.m_sampleCount = 1;
+        asset.m_desc.m_arraySize = 1;
+        asset.m_desc.m_mipSliceCount = 3;
+        asset.m_mipTailOffsets = { 0, 16, 80 };
+        asset.m_mipTailData.resize(336);
+        memset(asset.m_mipTailData.data(), 0x12, 16);
+        memset(asset.m_mipTailData.data() + 16, 0x34, 64);
+        memset(asset.m_mipTailData.data() + 80, 0x56, 256);
+        return asset;
+    }
+
+
+    //! Committed textures that gain or lose mips are recreated. The mips both textures hold are copied from the previous
+    //! texture, so the data of those mips is cleared before streaming to tell copies from uploads.
+    void CheckCommittedMipStreaming(Core::Device* device, Core::ResourcePool* pool, Core::AsyncCopyQueue* copyQueue,
+                                    Core::GraphicsQueue* queue)
+    {
+        constexpr auto kCreate = AssetStreamingOperationType::kCreateResource;
+        constexpr auto kStreamIn = AssetStreamingOperationType::kStreamIn;
+        constexpr auto kStreamOut = AssetStreamingOperationType::kStreamOut;
+
+        TextureAsset asset = CreateMipProbeAsset();
+        const IO::ArtifactRecord artifact;
+        auto* create = CreateTextureStreamingOperation_Committed(kCreate, asset, artifact, 1, device, pool, copyQueue);
+        asset.m_texture = FinishTextureOperation(create, asset, queue);
+        ASSERT_TRUE(asset.m_texture);
+        asset.m_residentMip = 1;
+        memset(asset.m_mipTailData.data(), 0, 80);
+
+        auto* streamIn = CreateTextureStreamingOperation_Committed(kStreamIn, asset, artifact, 2, device, pool, copyQueue);
+        const Rc<Core::Texture> enlarged = FinishTextureOperation(streamIn, asset, queue);
+        ASSERT_TRUE(enlarged);
+        asset.m_texture = enlarged;
+        asset.m_residentMip = 2;
+        memset(asset.m_mipTailData.data(), 0, asset.m_mipTailData.size());
+
+        auto* streamOut = CreateTextureStreamingOperation_Committed(kStreamOut, asset, artifact, 0, device, pool, copyQueue);
+        const Rc<Core::Texture> reduced = FinishTextureOperation(streamOut, asset, queue);
+        ASSERT_TRUE(reduced);
+
+        const Core::Texture* textures[] = { enlarged.Get(), reduced.Get() };
+        const festd::vector<uint32_t> words = ReadMipTexels(device, pool, queue, textures);
+        EXPECT_EQ(words[0], 0x56565656u);
+        EXPECT_EQ(words[1], 0x34343434u);
+        EXPECT_EQ(words[2], 0x12121212u);
+        EXPECT_EQ(words[3], 0x12121212u);
+    }
+
+
+    //! Texture mappings resolve their transform against the reflected layouts of the probe material: a float4 Tint
+    //! material parameter and a float2 UvScale instance parameter, both at offset 0.
+    void CheckTextureMappingPacking(const MaterialInstanceRuntime& runtime)
+    {
+        MaterialTextureMapping mapping;
+        EXPECT_EQ(runtime.PackTextureMapping(mapping), kTextureMappingTexcoord);
+
+        mapping.m_uvTransform = Env::Name("UvScale");
+        EXPECT_EQ(runtime.PackTextureMapping(mapping),
+                  kTextureMappingTexcoord | kTextureMappingTransformFlag | kTextureMappingInstanceTransformFlag);
+
+        mapping.m_projection = MaterialTextureProjection::kTriplanar;
+        mapping.m_uvTransform = Env::Name("Tint");
+        EXPECT_EQ(runtime.PackTextureMapping(mapping),
+                  kTextureMappingTriplanar | kTextureMappingTransformFlag | kTextureMappingTransformOffsetFlag);
+
+        mapping.m_uvTransform = Env::Name("Missing");
+        EXPECT_EQ(runtime.PackTextureMapping(mapping), kTextureMappingUnsupported);
+
+        mapping = {};
+        mapping.m_uvSet = kMeshUvSetCount;
+        EXPECT_EQ(runtime.PackTextureMapping(mapping), kTextureMappingUnsupported);
+
+        // Only texture parameters have mappings.
+        EXPECT_EQ(runtime.GetTextureMapping(Env::Name("Tint")), kTextureMappingUnsupported);
+    }
+
+
+    //! A mip larger than a copy queue upload band is uploaded in bands of rows, all of which land at their own rows.
+    void CheckLargeTextureMipUpload(Core::Device* device, Core::ResourcePool* pool, Core::AsyncCopyQueue* copyQueue,
+                                    Core::GraphicsQueue* queue)
+    {
+        constexpr uint32_t kSize = 2048;
+        constexpr uint32_t kTexelCount = kSize * kSize;
+
+        TextureAsset asset;
+        asset.m_desc.SetSize(Vector2UInt{ kSize, kSize });
+        asset.m_desc.m_imageFormat = Core::Format::kR32_UINT;
+        asset.m_desc.m_dimension = Core::TextureDimension::k2D;
+        asset.m_desc.m_sampleCount = 1;
+        asset.m_desc.m_arraySize = 1;
+        asset.m_desc.m_mipSliceCount = 1;
+        asset.m_mipTailOffsets = { 0 };
+        asset.m_mipTailData.resize(kTexelCount * sizeof(uint32_t));
+
+        auto* texels = reinterpret_cast<uint32_t*>(asset.m_mipTailData.data());
+        for (uint32_t texel = 0; texel < kTexelCount; ++texel)
+            texels[texel] = texel;
+
+        const IO::ArtifactRecord artifact;
+        auto* create = CreateTextureStreamingOperation_Committed(AssetStreamingOperationType::kCreateResource,
+                                                                 asset,
+                                                                 artifact,
+                                                                 0,
+                                                                 device,
+                                                                 pool,
+                                                                 copyQueue);
+        const Rc<Core::Texture> texture = FinishTextureOperation(create, asset, queue);
+        ASSERT_TRUE(texture);
+
+        const Core::Texture* textures[] = { texture.Get() };
+        const festd::vector<uint32_t> words = ReadMipTexels(device, pool, queue, textures, true);
+        ASSERT_EQ(words.size(), kTexelCount);
+
+        uint32_t mismatchCount = 0;
+        uint32_t firstMismatch = kTexelCount;
+        for (uint32_t texel = 0; texel < kTexelCount; ++texel)
+        {
+            if (words[texel] == texel)
+                continue;
+
+            firstMismatch = Math::Min(firstMismatch, texel);
+            ++mismatchCount;
+        }
+
+        EXPECT_EQ(mismatchCount, 0u) << "first mismatch at texel " << firstMismatch;
+    }
+
+
+    //! A new reserved image gets its mip tail mapped and uploaded from the mips stored in the asset.
+    void CheckReservedTextureUpload(Core::Device* device, Core::ResourcePool* pool, Core::AsyncCopyQueue* copyQueue,
+                                    Core::GraphicsQueue* queue)
+    {
+        const Rc<Core::SparseTileMapper> mapper = device->CreateSparseTileMapper();
+        if (!mapper || !mapper->GetTileShape(Core::Format::kR32_UINT).IsValid())
+            return;
+
+        const TextureAsset asset = CreateMipProbeAsset();
+        const IO::ArtifactRecord artifact;
+        auto* create =
+            CreateTextureStreamingOperation_CreateResource_Reserved(asset, artifact, {}, device, pool, copyQueue, mapper.Get());
+        const Rc<Core::Texture> texture = FinishTextureOperation(create, asset, queue);
+        ASSERT_TRUE(texture);
+        EXPECT_EQ(mapper->GetMappedBytes(), mapper->GetMipTailByteSize(texture.Get()));
+
+        const Core::Texture* textures[] = { texture.Get() };
+        const festd::vector<uint32_t> words = ReadMipTexels(device, pool, queue, textures);
+        EXPECT_EQ(words[0], 0x56565656u);
+        EXPECT_EQ(words[1], 0x34343434u);
+        EXPECT_EQ(words[2], 0x12121212u);
+
+        // Once only the mip tail is left, the reserved texture is replaced by a committed copy of the tail. The asset
+        // data is cleared, so the texels can only come from the copy.
+        TextureAsset tailAsset = CreateMipProbeAsset();
+        tailAsset.m_texture = texture;
+        tailAsset.m_residentMip = tailAsset.m_desc.m_mipSliceCount - mapper->GetMipTailFirstMip(texture.Get()) - 1;
+        memset(tailAsset.m_mipTailData.data(), 0, tailAsset.m_mipTailData.size());
+        auto* commit = CreateTextureStreamingOperation_Committed(AssetStreamingOperationType::kStreamOut,
+                                                                 tailAsset,
+                                                                 artifact,
+                                                                 tailAsset.m_residentMip,
+                                                                 device,
+                                                                 pool,
+                                                                 copyQueue);
+        const Rc<Core::Texture> committed = FinishTextureOperation(commit, tailAsset, queue);
+        ASSERT_TRUE(committed);
+        EXPECT_FALSE(Vulkan::GetInstance(committed.Get())->m_isSparse);
+
+        const Core::Texture* committedTextures[] = { committed.Get() };
+        const festd::vector<uint32_t> committedWords = ReadMipTexels(device, pool, queue, committedTextures);
+        ASSERT_EQ(committedWords.size(), words.size());
+        for (uint32_t mip = 0; mip < words.size(); ++mip)
+            EXPECT_EQ(committedWords[mip], words[mip]) << "mip " << mip;
+    }
 
 
     //! Nested and type-erased constants declare the accesses of their descriptors, across the chunks of several frames.
@@ -869,6 +1265,7 @@ TEST(VisibilityGpu, ComputeWrittenIndirectArgumentsAndRegistryDeduplication)
             EXPECT_EQ(runtime.GetComputePipeline(Env::Name("SurfaceEvaluate")), pipeline);
             EXPECT_EQ(runtime.GetComputePipeline(Env::Name("DeferredShade")), shadingPipeline);
             EXPECT_EQ(runtime.GetComputePipeline(Env::Name("MissingRole")), nullptr);
+            CheckTextureMappingPacking(runtime);
 
             Rc<Core::Buffer> arguments = Core::Buffer::CreateByteAddress(device.Get(), "IndirectProbeArguments", 32);
             auto output = Core::Buffer::CreateStructured<uint32_t>(device.Get(), "IndirectProbeOutput", 3);
@@ -968,6 +1365,11 @@ TEST(VisibilityGpu, ComputeWrittenIndirectArgumentsAndRegistryDeduplication)
             EXPECT_NEAR(std::bit_cast<float>(results[2]), 0.175f / 0.525f, 1e-6f);
             EXPECT_NEAR(std::bit_cast<float>(results[3]), 0.1f / 0.525f, 1e-6f);
             reconstructionReadback->Unmap();
+            CheckReservedTextureMapping(device.Get(), pool.Get());
+            CheckCommittedMipStreaming(device.Get(), pool.Get(), copyQueue.Get(), queue.Get());
+            CheckLargeTextureMipUpload(device.Get(), pool.Get(), copyQueue.Get(), queue.Get());
+            CheckReservedTextureUpload(device.Get(), pool.Get(), copyQueue.Get(), queue.Get());
+
             CheckConstants(device.Get(), pool.Get(), queue.Get(), descriptors.Get(), pipelines.Get());
             CheckMultiViewConstants(device.Get(), pool.Get(), queue.Get(), descriptors.Get(), pipelines.Get());
             CheckLightClusterMasks(device.Get(), pool.Get(), queue.Get(), descriptors.Get(), pipelines.Get());
@@ -980,7 +1382,7 @@ TEST(VisibilityGpu, ComputeWrittenIndirectArgumentsAndRegistryDeduplication)
             DepthPyramidProbe::Check(device.Get(), pool.Get(), queue.Get(), descriptors.Get(), pipelines.Get());
             ScreenShadowProbe::Check(device.Get(), pool.Get(), queue.Get(), descriptors.Get(), pipelines.Get());
             ScreenTraceProbe::Check(device.Get(), pool.Get(), queue.Get(), descriptors.Get(), pipelines.Get());
-            SunShadowProbe::Check(device.Get(), pool.Get(), queue.Get(), descriptors.Get(), pipelines.Get());
+            DirectionalShadowProbe::Check(device.Get(), pool.Get(), queue.Get(), descriptors.Get(), pipelines.Get());
 #if FE_PLATFORM_WINDOWS
             CheckWorkerSurfaceExtent(device.Get());
             CheckViewportSuspension(device.Get(), pool.Get(), queue.Get(), descriptors.Get());

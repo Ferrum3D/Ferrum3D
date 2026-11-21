@@ -1,9 +1,11 @@
 ﻿#pragma once
 #include <Core/Logging/Trace.h>
+#include <Core/Threading/Mutex.h>
 #include <Graphics/Core/Common/Device.h>
 #include <Graphics/Core/DeviceFactory.h>
 #include <Graphics/Core/Fence.h>
 #include <Graphics/Core/Vulkan/Base/Config.h>
+#include <Graphics/Core/Vulkan/DeviceQueue.h>
 #include <Graphics/Core/Vulkan/Sampler.h>
 #include <festd/unordered_map.h>
 #include <festd/vector.h>
@@ -158,6 +160,23 @@ namespace FE::Graphics::Vulkan
 
 
         Rc<Core::AsyncCopyQueue> CreateAsyncCopyQueue() override;
+        Rc<Core::SparseTileMapper> CreateSparseTileMapper() override;
+        Core::VideoMemoryBudget QueryVideoMemoryBudget() const override;
+        bool ConsumeVideoMemoryBudgetChange() override;
+
+        [[nodiscard]] uint32_t GetSparseQueueFamily() const
+        {
+            return m_sparseQueueFamily;
+        }
+
+        [[nodiscard]] bool SupportsSparseTextures() const
+        {
+            return m_supportsSparseTextures;
+        }
+
+        //! The first queue of a family. Queue objects that use the same family share it, along with its lock.
+        [[nodiscard]] Rc<DeviceQueue> GetQueue(uint32_t familyIndex) const;
+
         Rc<Core::GraphicsQueue> CreateGraphicsQueue() override;
         Rc<Core::Fence> CreateFence(uint64_t initialValue) override;
         Rc<Core::DescriptorManager> CreateDescriptorManager() override;
@@ -211,6 +230,17 @@ namespace FE::Graphics::Vulkan
         void RetireNative(VkObjectType type, uint64_t handle);
         void CollectRetired(bool force);
         void DestroyRetired(const RetiredObject& object) const;
+
+        void InitializeVideoMemoryBudget();
+        void ShutdownVideoMemoryBudget();
+        void CreateQueue(uint32_t familyIndex);
+
+        void* m_videoMemoryAdapter = nullptr;
+        void* m_videoMemoryBudgetEvent = nullptr;
+        uint32_t m_videoMemoryBudgetCookie = 0;
+        uint32_t m_sparseQueueFamily = kInvalidIndex;
+        bool m_supportsSparseTextures = false;
+        festd::fixed_vector<Rc<DeviceQueue>, 4> m_queues;
 
         VkDevice m_nativeDevice = VK_NULL_HANDLE;
         VkPhysicalDevice m_nativeAdapter = VK_NULL_HANDLE;

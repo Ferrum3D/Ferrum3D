@@ -1,6 +1,7 @@
 #include <Graphics/Core/PipelineFactory.h>
 #include <Graphics/Core/ShaderReflection.h>
 #include <Graphics/Materials/MaterialInstance.h>
+#include <Shaders/Materials/TextureMapping.h>
 
 namespace FE::Graphics
 {
@@ -23,15 +24,15 @@ namespace FE::Graphics
         }
 
 
-        bool HasMember(const Core::ShaderStructLayout& layout, const Env::Name name)
+        const Core::ShaderStructMember* FindMember(const Core::ShaderStructLayout& layout, const Env::Name name)
         {
             for (const Core::ShaderStructMember& member : layout.m_members)
             {
                 if (member.m_name == name)
-                    return true;
+                    return &member;
             }
 
-            return false;
+            return nullptr;
         }
     } // namespace
 
@@ -158,7 +159,7 @@ namespace FE::Graphics
             if (parameter.m_scope != scope)
                 continue;
 
-            if (!HasMember(layout, parameter.m_name))
+            if (FindMember(layout, parameter.m_name) == nullptr)
             {
                 Logger::LogError("Material '{}': reloaded shaders lack parameter '{}'", m_material->m_name, parameter.m_name);
                 return false;
@@ -176,6 +177,18 @@ namespace FE::Graphics
             m_allocator->Free(allocation);
         if (m_materialAllocation.IsValid())
             m_allocator->Free(m_materialAllocation);
+    }
+
+
+    const MaterialParameterDesc* MaterialInstanceRuntime::FindParameter(const Env::Name name) const
+    {
+        for (const MaterialParameterDesc& parameter : m_material->m_parameters)
+        {
+            if (parameter.m_name == name)
+                return &parameter;
+        }
+
+        return nullptr;
     }
 
 
@@ -207,16 +220,7 @@ namespace FE::Graphics
             if (parameter.m_scope != scope)
                 continue;
 
-            const Core::ShaderStructMember* member = nullptr;
-            for (const Core::ShaderStructMember& candidate : layout.m_members)
-            {
-                if (candidate.m_name == parameter.m_name)
-                {
-                    member = &candidate;
-                    break;
-                }
-            }
-
+            const Core::ShaderStructMember* member = FindMember(layout, parameter.m_name);
             FE_Assert(member != nullptr, "Material parameter missing in shader reflection");
 
             const uint32_t offset = member->m_offset;
@@ -252,6 +256,49 @@ namespace FE::Graphics
     BufferPointer MaterialInstanceRuntime::GetMaterialParameters() const
     {
         return m_materialAllocation.m_devicePointer;
+    }
+
+
+    uint32_t MaterialInstanceRuntime::GetTextureMapping(const Env::Name parameter) const
+    {
+        const MaterialParameterDesc* desc = FindParameter(parameter);
+        if (desc == nullptr || desc->m_type != MaterialParameterType::kTexture2D)
+            return kTextureMappingUnsupported;
+
+        return PackTextureMapping(desc->m_mapping);
+    }
+
+
+    uint32_t MaterialInstanceRuntime::PackTextureMapping(const MaterialTextureMapping& mapping) const
+    {
+        if (mapping.m_uvSet >= kMeshUvSetCount)
+            return kTextureMappingUnsupported;
+
+        const bool isTriplanar = mapping.m_projection == MaterialTextureProjection::kTriplanar;
+        uint32_t packed = isTriplanar ? kTextureMappingTriplanar : kTextureMappingTexcoord;
+        packed |= mapping.m_uvSet << kTextureMappingUvSetShift;
+        if (!mapping.m_uvTransform.IsValid())
+            return packed;
+
+        const MaterialParameterDesc* transform = FindParameter(mapping.m_uvTransform);
+        if (transform == nullptr || transform->m_type != MaterialParameterType::kVector)
+            return kTextureMappingUnsupported;
+
+        const Core::ShaderStructMember* member = FindMember(GetLayout(transform->m_scope), mapping.m_uvTransform);
+        if (member == nullptr || member->m_byteSize < sizeof(float) * 2)
+            return kTextureMappingUnsupported;
+
+        if (member->m_offset > kTextureMappingMaxTransformByteOffset)
+            return kTextureMappingUnsupported;
+
+        packed |= kTextureMappingTransformFlag | member->m_offset << kTextureMappingTransformByteOffsetShift;
+        if (transform->m_scope == MaterialParameterScope::kInstance)
+            packed |= kTextureMappingInstanceTransformFlag;
+
+        if (member->m_byteSize >= sizeof(float) * 4)
+            packed |= kTextureMappingTransformOffsetFlag;
+
+        return packed;
     }
 
 
@@ -302,6 +349,27 @@ namespace FE::Graphics
     bool MaterialInstanceRuntime::HasTechnique(const Env::Name role) const
     {
         return FindTechnique(role) != nullptr;
+    }
+
+
+    bool MaterialInstanceRuntime::ReadsMaterialInPixelShader(const Env::Name role) const
+    {
+        const MaterialTechniqueDesc* technique = FindTechnique(role);
+        if (technique == nullptr || !technique->m_pixelShader.IsValid())
+            return false;
+
+        const Env::Name defines = technique->m_shaderDefines.empty() ? Env::Name::kEmpty : Env::Name(technique->m_shaderDefines);
+        const Rc reflection = m_pipelineFactory->GetShaderLibrary()->GetCompiledReflection(technique->m_pixelShader, defines);
+        if (!reflection)
+            return false;
+
+        for (const Core::ShaderStructLayout& layout : reflection->GetStructLayouts())
+        {
+            if (layout.m_name == Env::Name("MaterialParameters"))
+                return true;
+        }
+
+        return false;
     }
 
 

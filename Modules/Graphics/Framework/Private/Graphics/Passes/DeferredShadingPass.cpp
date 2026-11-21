@@ -92,7 +92,7 @@ namespace FE::Graphics::DeferredShading
         constants.m_g3 = graph.GetSRV(gBufferTargets[3].Get());
         constants.m_depth = graph.GetSRV(view.m_mainDepthTarget);
         if (const auto* screenShadow = blackboard.TryGet<ScreenSpaceShadow::Output>())
-            constants.m_sunScreenShadow = graph.GetSRV(screenShadow->m_sunVisibility.Get());
+            constants.m_directionalLightScreenShadow = graph.GetSRV(screenShadow->m_directionalLightVisibility.Get());
 
         constants.m_work.m_pixels = graph.GetSRV(work.m_pixels.Get());
         constants.m_work.m_waves = graph.GetSRV(work.m_waves.Get());

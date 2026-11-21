@@ -22,39 +22,41 @@ namespace Shading
     }
 
 
-    //! sunVisibility scales the directional light, e.g. by its shadow; shadows holds the shadow maps of local lights, and
-    //! trace the camera depth that their lookups trace through when the surface is in it.
+    //! directionalLightVisibility scales the directional light, e.g. by its shadow; shadows holds the shadow maps of local
+    //! lights, and trace the camera depth that their lookups trace through when the surface is in it.
     float4 ComputeShading(const MaterialEvaluation material, const float3 worldPosition, const float3 cameraPosition,
                           const GlobalLightingData lighting, const LocalLightingBinding localLighting,
-                          const SunShadowBinding shadows, const ScreenTrace::Context trace, const float2 pixel,
-                          const float sunVisibility = 1.0f)
+                          const ShadowBinding shadows, const ScreenTrace::Context trace, const float2 pixel,
+                          const float directionalLightVisibility = 1.0f)
     {
+        // The directional light comes first, so that only its luminance stays in registers while local lights are evaluated.
         const Surface surface = material.m_surface;
-        const float3 viewDirection = normalize(cameraPosition - worldPosition);
-        const float3 localLuminance =
-            ComputeLocalLighting(localLighting, shadows, trace, surface, worldPosition, cameraPosition, pixel);
-        if (lighting.m_directionIlluminance.w <= 0)
-            return float4(localLuminance + material.m_emissive, 1);
+        float3 luminance = material.m_emissive;
+        if (lighting.m_directionIlluminance.w > 0)
+        {
+            const float3 viewDirection = normalize(cameraPosition - worldPosition);
+            const float3 lightDirection = lighting.m_directionIlluminance.xyz;
+            const float3 preExposedIlluminance =
+                Atmosphere::DirectionalIlluminance(lighting, worldPosition) * directionalLightVisibility;
+            const float3 brdf = EvaluateBRDF(surface.m_diffuseAlbedo,
+                                             surface.m_f0,
+                                             surface.m_perceptualRoughness,
+                                             surface.m_worldSpaceNormal,
+                                             viewDirection,
+                                             lightDirection);
+            luminance += brdf * preExposedIlluminance;
+        }
 
-        const float3 lightDirection = lighting.m_directionIlluminance.xyz;
-        const float3 preExposedIlluminance =
-            Atmosphere::DirectionalIlluminance(lighting, worldPosition) * sunVisibility;
-        const float3 brdf = EvaluateBRDF(surface.m_diffuseAlbedo,
-                                         surface.m_f0,
-                                         surface.m_perceptualRoughness,
-                                         surface.m_worldSpaceNormal,
-                                         viewDirection,
-                                         lightDirection);
-        const float3 reflectedLuminance = brdf * preExposedIlluminance;
         // AO belongs to indirect illumination, which is currently absent.
-        return float4(reflectedLuminance + localLuminance + material.m_emissive, 1.0f);
+        luminance += ComputeLocalLighting(localLighting, shadows, trace, surface, worldPosition, cameraPosition, pixel);
+        return float4(luminance, 1.0f);
     }
 
 
     //! ComputeShading for surfaces that are absent from the camera depth.
     float4 ComputeShading(const MaterialEvaluation material, const float3 worldPosition, const float3 cameraPosition,
                           const GlobalLightingData lighting, const LocalLightingBinding localLighting,
-                          const SunShadowBinding shadows, const float2 pixel, const float sunVisibility = 1.0f)
+                          const ShadowBinding shadows, const float2 pixel, const float directionalLightVisibility = 1.0f)
     {
         return ComputeShading(material,
                               worldPosition,
@@ -64,6 +66,6 @@ namespace Shading
                               shadows,
                               ScreenTrace::None(),
                               pixel,
-                              sunVisibility);
+                              directionalLightVisibility);
     }
 } // namespace Shading

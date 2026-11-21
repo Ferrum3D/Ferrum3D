@@ -2,7 +2,7 @@
 #include <Shaders/Deferred/Deferred.h>
 #include <Shaders/Deferred/GBuffer.hlsli>
 #include <Shaders/Deferred/PixelWork.hlsli>
-#include <Shaders/Shadows/SunShadow.hlsli>
+#include <Shaders/Shadows/DirectionalShadows.hlsli>
 
 [[vk::push_constant]] DeferredConstants GConstants;
 
@@ -31,17 +31,18 @@ GBuffer::Unpacked LoadGBuffer(const uint2 pixel)
 }
 
 
-//! Fraction of the sun visible from the surface at the pixel. Views with a screen space shadow read it; others trace a
-//! ray through the camera depth.
-float SampleSunVisibility(const uint2 pixel, const ViewData view, const SunShadowBinding shadows, const float3 worldPosition,
-                          const float3 normal, const float3 directionToLight)
+//! Fraction of the directional light visible from the surface at the pixel. Views with a screen space shadow read it; others
+//! trace a ray through the camera depth.
+float SampleDirectionalLightVisibility(const uint2 pixel, const ViewData view, const ShadowBinding shadows,
+                                       const float3 worldPosition, const float3 normal, const float3 directionToLight)
 {
-    if (!GConstants.m_sunScreenShadow.IsValid())
+    if (!GConstants.m_directionalLightScreenShadow.IsValid())
     {
-        const ScreenTrace::Context trace = ScreenTrace::CreateContext(GConstants.m_depth, view);
-        return SunShadow::SampleVisibility(shadows, trace, worldPosition, normal, directionToLight);
+        const ScreenTrace::Context trace = ScreenTrace::CreateContext(GConstants.m_depth, GConstants.m_view);
+        return Shadows::Directional::SampleVisibility(shadows, trace, worldPosition, normal, directionToLight, float2(pixel));
     }
 
-    const float screenVisibility = GConstants.m_sunScreenShadow.Load(uint3(pixel, 0));
-    return SunShadow::SampleVisibility(shadows, screenVisibility, worldPosition, normal, directionToLight);
+    const float screenVisibility = GConstants.m_directionalLightScreenShadow.Load(uint3(pixel, 0));
+    return Shadows::Directional::SampleVisibility(
+        shadows, screenVisibility, worldPosition, normal, directionToLight, float2(pixel));
 }

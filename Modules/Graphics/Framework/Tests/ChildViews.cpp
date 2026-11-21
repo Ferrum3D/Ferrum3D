@@ -5,7 +5,7 @@
 #include <Graphics/Core/PipelineVariantSet.h>
 #include <Graphics/Features/Lighting/GlobalLightingSceneModule.h>
 #include <Graphics/Features/Mesh/MeshSceneModule.h>
-#include <Graphics/Features/Shadows/SunShadow.h>
+#include <Graphics/Features/Shadows/Shadows.h>
 #include <Graphics/Passes/RendererPassCommon.h>
 #include <Graphics/Passes/VisibilityPass.h>
 #include <Graphics/Renderer.h>
@@ -158,14 +158,14 @@ TEST(ChildViews, ShadowViewsNeedNoChildViews)
     scene->GetModules().Add<MeshSceneModule>();
     scene->GetModules().Add<GlobalLightingSceneModule>();
     GlobalLightingParameters lighting;
-    lighting.m_directionalLightIlluminanceLux = 100000.0f;
+    lighting.m_directionalLight.m_illuminanceLux = 100000.0f;
     ASSERT_TRUE(scene->GetModules().Find<GlobalLightingSceneModule>().SetParameters(lighting));
 
     View* view = scene->CreateView();
     view->GetModules().Add<Culling::ViewModule>();
     view->GetModules().Add<Visibility::ViewModule>();
-    view->GetModules().Add<SunShadow::ViewModule>();
-    auto& shadows = view->GetModules().Find<SunShadow::ViewModule>();
+    view->GetModules().Add<Shadows::ViewModule>();
+    auto& shadows = view->GetModules().Find<Shadows::ViewModule>();
     shadows.m_settings.m_levelCount = 2;
     view->SetProjection(Constants::kPI / 3.0f, 1.0f, 0.1f, 100.0f);
 

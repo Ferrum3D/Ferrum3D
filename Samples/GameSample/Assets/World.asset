@@ -57,26 +57,28 @@
                                 "m_configuration": {
                                     "m_typeId": "4916EC59-742A-498C-99DD-DC0764001791",
                                     "m_value": {
-                                        "m_directionalLightOrientation": {
-                                            "x": "969e46bf",
-                                            "y": "62fee23e",
-                                            "z": "00000000",
-                                            "w": "f5d2e53e"
+                                        "m_directionalLight": {
+                                            "m_orientation": {
+                                                "x": "969e46bf",
+                                                "y": "62fee23e",
+                                                "z": "00000000",
+                                                "w": "f5d2e53e"
+                                            },
+                                            "m_color": {
+                                                "x": "0000803f",
+                                                "y": "0000803f",
+                                                "z": "0000803f"
+                                            },
+                                            "m_illuminanceLux": "00401c46",
+                                            "m_angularRadius": "be30993b"
                                         },
-                                        "m_directionalLightColor": {
-                                            "x": "0000803f",
-                                            "y": "0000803f",
-                                            "z": "0000803f"
-                                        },
-                                        "m_directionalLightIlluminanceLux": "00401c46",
                                         "m_atmosphere": {
                                             "m_turbidity": "00000040",
                                             "m_groundAlbedo": {
                                                 "x": "cdcccc3d",
                                                 "y": "cdcccc3d",
                                                 "z": "cdcccc3d"
-                                            },
-                                            "m_sunAngularRadius": "be30993b"
+                                            }
                                         }
                                     }
                                 }
@@ -1622,7 +1624,7 @@
                                                     "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
                                                     "m_value": {
                                                         "m_model": "4B01B878-5EEF-4D6A-AD04-FC9AF1F78416",
-                                                        "m_material": "EFA88960-2315-407E-BAAC-F88DFDF6FFBC"
+                                                        "m_material": "CC955284-60C1-4221-B726-04D09A5D1A58"
                                                     }
                                                 },
                                                 {
@@ -1702,7 +1704,7 @@
                                                     "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
                                                     "m_value": {
                                                         "m_model": "4B01B878-5EEF-4D6A-AD04-FC9AF1F78416",
-                                                        "m_material": "EFA88960-2315-407E-BAAC-F88DFDF6FFBC"
+                                                        "m_material": "CC955284-60C1-4221-B726-04D09A5D1A58"
                                                     }
                                                 },
                                                 {
@@ -2422,7 +2424,7 @@
                                                     "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
                                                     "m_value": {
                                                         "m_model": "4B01B878-5EEF-4D6A-AD04-FC9AF1F78416",
-                                                        "m_material": "EFA88960-2315-407E-BAAC-F88DFDF6FFBC"
+                                                        "m_material": "CC955284-60C1-4221-B726-04D09A5D1A58"
                                                     }
                                                 },
                                                 {
@@ -2502,7 +2504,7 @@
                                                     "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
                                                     "m_value": {
                                                         "m_model": "4B01B878-5EEF-4D6A-AD04-FC9AF1F78416",
-                                                        "m_material": "EFA88960-2315-407E-BAAC-F88DFDF6FFBC"
+                                                        "m_material": "CC955284-60C1-4221-B726-04D09A5D1A58"
                                                     }
                                                 },
                                                 {
@@ -3222,7 +3224,7 @@
                                                     "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
                                                     "m_value": {
                                                         "m_model": "4B01B878-5EEF-4D6A-AD04-FC9AF1F78416",
-                                                        "m_material": "EFA88960-2315-407E-BAAC-F88DFDF6FFBC"
+                                                        "m_material": "CC955284-60C1-4221-B726-04D09A5D1A58"
                                                     }
                                                 },
                                                 {
@@ -3302,7 +3304,7 @@
                                                     "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
                                                     "m_value": {
                                                         "m_model": "4B01B878-5EEF-4D6A-AD04-FC9AF1F78416",
-                                                        "m_material": "EFA88960-2315-407E-BAAC-F88DFDF6FFBC"
+                                                        "m_material": "CC955284-60C1-4221-B726-04D09A5D1A58"
                                                     }
                                                 },
                                                 {
@@ -4022,7 +4024,7 @@
                                                     "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
                                                     "m_value": {
                                                         "m_model": "4B01B878-5EEF-4D6A-AD04-FC9AF1F78416",
-                                                        "m_material": "EFA88960-2315-407E-BAAC-F88DFDF6FFBC"
+                                                        "m_material": "CC955284-60C1-4221-B726-04D09A5D1A58"
                                                     }
                                                 },
                                                 {
@@ -4102,7 +4104,7 @@
                                                     "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
                                                     "m_value": {
                                                         "m_model": "734E272B-F64D-4421-8767-DC4ECBD9EA3B",
-                                                        "m_material": "EFA88960-2315-407E-BAAC-F88DFDF6FFBC"
+                                                        "m_material": "385D4410-19EF-44E8-8B76-38478F6D871D"
                                                     }
                                                 },
                                                 {
@@ -4112,7 +4114,7 @@
                                                             "m_translationScale": {
                                                                 "x": "00000000",
                                                                 "y": "000000bf",
-                                                                "z": "00000040",
+                                                                "z": "000020c0",
                                                                 "w": "0000803f"
                                                             },
                                                             "m_rotation": {
@@ -4130,7 +4132,7 @@
                                                         "m_scale": {
                                                             "x": "00002041",
                                                             "y": "0000003f",
-                                                            "z": "00000041"
+                                                            "z": "00004841"
                                                         }
                                                     }
                                                 },
@@ -4483,15 +4485,15 @@
                                                         "m_local": {
                                                             "m_translationScale": {
                                                                 "x": "00000000",
-                                                                "y": "00001041",
+                                                                "y": "0000f040",
                                                                 "z": "0000b0c1",
                                                                 "w": "0000803f"
                                                             },
                                                             "m_rotation": {
-                                                                "x": "a878543d",
+                                                                "x": "a296f93d",
                                                                 "y": "00000000",
                                                                 "z": "00000000",
-                                                                "w": "c5a77f3f"
+                                                                "w": "81177e3f"
                                                             }
                                                         }
                                                     }
@@ -4566,9 +4568,9 @@
                                                     "m_value": {
                                                         "m_local": {
                                                             "m_translationScale": {
-                                                                "x": "0000a0c0",
-                                                                "y": "0000a040",
-                                                                "z": "000080bf",
+                                                                "x": "cdccbc40",
+                                                                "y": "6666663f",
+                                                                "z": "cdcc9cc0",
                                                                 "w": "0000803f"
                                                             },
                                                             "m_rotation": {
@@ -4586,15 +4588,16 @@
                                                         "$base:FE::Graphics::LocalLightParameters": {
                                                             "m_unit": 0,
                                                             "m_colorMode": 0,
-                                                            "m_intensity": "0080bb45",
-                                                            "m_range": "00009041",
+                                                            "m_intensity": "0080bb44",
+                                                            "m_range": "0000e040",
                                                             "m_color": {
                                                                 "x": "0000803f",
                                                                 "y": "9a99193e",
                                                                 "z": "cdcc4c3d"
                                                             },
                                                             "m_temperature": "00007a45",
-                                                            "m_castsShadows": true
+                                                            "m_castsShadows": true,
+                                                            "m_size": "0ad7a33c"
                                                         }
                                                     }
                                                 }
@@ -4610,9 +4613,9 @@
                                                     "m_value": {
                                                         "m_local": {
                                                             "m_translationScale": {
-                                                                "x": "00008040",
-                                                                "y": "0000c040",
-                                                                "z": "00000040",
+                                                                "x": "66666640",
+                                                                "y": "9a99d93f",
+                                                                "z": "cdccecc0",
                                                                 "w": "0000803f"
                                                             },
                                                             "m_rotation": {
@@ -4630,15 +4633,16 @@
                                                         "$base:FE::Graphics::LocalLightParameters": {
                                                             "m_unit": 0,
                                                             "m_colorMode": 0,
-                                                            "m_intensity": "0080bb45",
-                                                            "m_range": "00009041",
+                                                            "m_intensity": "00401c45",
+                                                            "m_range": "00000041",
                                                             "m_color": {
                                                                 "x": "cdcccc3d",
                                                                 "y": "3333b33e",
                                                                 "z": "0000803f"
                                                             },
                                                             "m_temperature": "00007a45",
-                                                            "m_castsShadows": true
+                                                            "m_castsShadows": true,
+                                                            "m_size": "9a99193e"
                                                         }
                                                     }
                                                 }
@@ -4654,16 +4658,16 @@
                                                     "m_value": {
                                                         "m_local": {
                                                             "m_translationScale": {
-                                                                "x": "00000000",
-                                                                "y": "00002041",
-                                                                "z": "00000000",
+                                                                "x": "0000803f",
+                                                                "y": "9a993940",
+                                                                "z": "333313c1",
                                                                 "w": "0000803f"
                                                             },
                                                             "m_rotation": {
-                                                                "x": "f304353f",
-                                                                "y": "00000000",
+                                                                "x": "4fc8983e",
+                                                                "y": "36fa883e",
                                                                 "z": "00000000",
-                                                                "w": "f304353f"
+                                                                "w": "9b8a6a3f"
                                                             }
                                                         }
                                                     }
@@ -4672,19 +4676,20 @@
                                                     "m_typeId": "8FE31BCE-BAAD-4AE8-8437-BA465D5B1773",
                                                     "m_value": {
                                                         "m_innerAngle": "3333b33e",
-                                                        "m_outerAngle": "6666263f",
+                                                        "m_outerAngle": "3333333f",
                                                         "$base:FE::Graphics::LocalLightParameters": {
                                                             "m_unit": 1,
                                                             "m_colorMode": 1,
                                                             "m_intensity": "00606a46",
-                                                            "m_range": "00009041",
+                                                            "m_range": "00002041",
                                                             "m_color": {
                                                                 "x": "0000803f",
                                                                 "y": "cdcc4c3f",
                                                                 "z": "cdcccc3e"
                                                             },
                                                             "m_temperature": "00007a45",
-                                                            "m_castsShadows": true
+                                                            "m_castsShadows": true,
+                                                            "m_size": "9a99993e"
                                                         }
                                                     }
                                                 }
@@ -4809,6 +4814,816 @@
                                                                     }
                                                                 }
                                                             ]
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
+                                        },
+                                        {
+                                            "m_uuid": "5F1492FF-8CC1-46D0-82C2-EF5D835B68A4",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Shadow test pole 1",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
+                                                    "m_value": {
+                                                        "m_model": "734E272B-F64D-4421-8767-DC4ECBD9EA3B",
+                                                        "m_material": "7EC50D9D-B033-485A-9F5C-67C2E184ED1C"
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "9a99d9c0",
+                                                                "y": "0000c03f",
+                                                                "z": "000038c1",
+                                                                "w": "0000803f"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "00000000",
+                                                                "z": "00000000",
+                                                                "w": "0000803f"
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "EDB03ECB-1E64-46E3-BD40-9AA748775984",
+                                                    "m_value": {
+                                                        "m_scale": {
+                                                            "x": "0ad7233d",
+                                                            "y": "0000c03f",
+                                                            "z": "0ad7233d"
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
+                                        },
+                                        {
+                                            "m_uuid": "8D993B38-3426-432F-A757-70E90E8288F5",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Shadow test pole 2",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
+                                                    "m_value": {
+                                                        "m_model": "734E272B-F64D-4421-8767-DC4ECBD9EA3B",
+                                                        "m_material": "7EC50D9D-B033-485A-9F5C-67C2E184ED1C"
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "9999b9c0",
+                                                                "y": "0000803f",
+                                                                "z": "000038c1",
+                                                                "w": "0000803f"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "00000000",
+                                                                "z": "00000000",
+                                                                "w": "0000803f"
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "EDB03ECB-1E64-46E3-BD40-9AA748775984",
+                                                    "m_value": {
+                                                        "m_scale": {
+                                                            "x": "0ad7233d",
+                                                            "y": "0000803f",
+                                                            "z": "0ad7233d"
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
+                                        },
+                                        {
+                                            "m_uuid": "AF0BE7A8-4482-46CE-A618-73E206C25643",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Shadow test pole 3",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
+                                                    "m_value": {
+                                                        "m_model": "734E272B-F64D-4421-8767-DC4ECBD9EA3B",
+                                                        "m_material": "7EC50D9D-B033-485A-9F5C-67C2E184ED1C"
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "999999c0",
+                                                                "y": "0000003f",
+                                                                "z": "000038c1",
+                                                                "w": "0000803f"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "00000000",
+                                                                "z": "00000000",
+                                                                "w": "0000803f"
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "EDB03ECB-1E64-46E3-BD40-9AA748775984",
+                                                    "m_value": {
+                                                        "m_scale": {
+                                                            "x": "0ad7233d",
+                                                            "y": "0000003f",
+                                                            "z": "0ad7233d"
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
+                                        },
+                                        {
+                                            "m_uuid": "3C7E2082-BBD2-4EAA-A646-381630475773",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Shadow test table top",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
+                                                    "m_value": {
+                                                        "m_model": "734E272B-F64D-4421-8767-DC4ECBD9EA3B",
+                                                        "m_material": "7EC50D9D-B033-485A-9F5C-67C2E184ED1C"
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "cdcc0cc0",
+                                                                "y": "3333b33f",
+                                                                "z": "000030c1",
+                                                                "w": "0000803f"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "00000000",
+                                                                "z": "00000000",
+                                                                "w": "0000803f"
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "EDB03ECB-1E64-46E3-BD40-9AA748775984",
+                                                    "m_value": {
+                                                        "m_scale": {
+                                                            "x": "9a99993f",
+                                                            "y": "0ad7233d",
+                                                            "z": "cdcc4c3f"
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
+                                        },
+                                        {
+                                            "m_uuid": "9121F516-F40A-4CEC-B582-325AEF0A6C59",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Shadow test table leg 1",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
+                                                    "m_value": {
+                                                        "m_model": "734E272B-F64D-4421-8767-DC4ECBD9EA3B",
+                                                        "m_material": "7EC50D9D-B033-485A-9F5C-67C2E184ED1C"
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "343353c0",
+                                                                "y": "7b142e3f",
+                                                                "z": "33333bc1",
+                                                                "w": "0000803f"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "00000000",
+                                                                "z": "00000000",
+                                                                "w": "0000803f"
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "EDB03ECB-1E64-46E3-BD40-9AA748775984",
+                                                    "m_value": {
+                                                        "m_scale": {
+                                                            "x": "0ad7233d",
+                                                            "y": "7b142e3f",
+                                                            "z": "0ad7233d"
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
+                                        },
+                                        {
+                                            "m_uuid": "596C0652-04AF-4DEF-AA6A-D52531C9414D",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Shadow test table leg 2",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
+                                                    "m_value": {
+                                                        "m_model": "734E272B-F64D-4421-8767-DC4ECBD9EA3B",
+                                                        "m_material": "7EC50D9D-B033-485A-9F5C-67C2E184ED1C"
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "cccc8cbf",
+                                                                "y": "7b142e3f",
+                                                                "z": "33333bc1",
+                                                                "w": "0000803f"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "00000000",
+                                                                "z": "00000000",
+                                                                "w": "0000803f"
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "EDB03ECB-1E64-46E3-BD40-9AA748775984",
+                                                    "m_value": {
+                                                        "m_scale": {
+                                                            "x": "0ad7233d",
+                                                            "y": "7b142e3f",
+                                                            "z": "0ad7233d"
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
+                                        },
+                                        {
+                                            "m_uuid": "F37F585C-6AD7-4121-A541-734B109D923F",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Shadow test table leg 3",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
+                                                    "m_value": {
+                                                        "m_model": "734E272B-F64D-4421-8767-DC4ECBD9EA3B",
+                                                        "m_material": "7EC50D9D-B033-485A-9F5C-67C2E184ED1C"
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "343353c0",
+                                                                "y": "7b142e3f",
+                                                                "z": "cdcc24c1",
+                                                                "w": "0000803f"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "00000000",
+                                                                "z": "00000000",
+                                                                "w": "0000803f"
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "EDB03ECB-1E64-46E3-BD40-9AA748775984",
+                                                    "m_value": {
+                                                        "m_scale": {
+                                                            "x": "0ad7233d",
+                                                            "y": "7b142e3f",
+                                                            "z": "0ad7233d"
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
+                                        },
+                                        {
+                                            "m_uuid": "C4E1AA62-AF45-4357-91EE-1D60EBC65AF9",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Shadow test table leg 4",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
+                                                    "m_value": {
+                                                        "m_model": "734E272B-F64D-4421-8767-DC4ECBD9EA3B",
+                                                        "m_material": "7EC50D9D-B033-485A-9F5C-67C2E184ED1C"
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "cccc8cbf",
+                                                                "y": "7b142e3f",
+                                                                "z": "cdcc24c1",
+                                                                "w": "0000803f"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "00000000",
+                                                                "z": "00000000",
+                                                                "w": "0000803f"
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "EDB03ECB-1E64-46E3-BD40-9AA748775984",
+                                                    "m_value": {
+                                                        "m_scale": {
+                                                            "x": "0ad7233d",
+                                                            "y": "7b142e3f",
+                                                            "z": "0ad7233d"
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
+                                        },
+                                        {
+                                            "m_uuid": "F31DA1F5-9F11-44AD-8602-6D3D9BF00C6A",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Shadow test leaning plank",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
+                                                    "m_value": {
+                                                        "m_model": "734E272B-F64D-4421-8767-DC4ECBD9EA3B",
+                                                        "m_material": "CC955284-60C1-4221-B726-04D09A5D1A58"
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "2710153f",
+                                                                "y": "29c3a73f",
+                                                                "z": "000038c1",
+                                                                "w": "0000803f"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "00000000",
+                                                                "z": "1cf6993e",
+                                                                "w": "cb26743f"
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "EDB03ECB-1E64-46E3-BD40-9AA748775984",
+                                                    "m_value": {
+                                                        "m_scale": {
+                                                            "x": "cdcc4c3d",
+                                                            "y": "cdcccc3f",
+                                                            "z": "9a99193f"
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
+                                        },
+                                        {
+                                            "m_uuid": "1DE7C570-1B0E-4006-B384-DBAAF119BD70",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Shadow test cube",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
+                                                    "m_value": {
+                                                        "m_model": "734E272B-F64D-4421-8767-DC4ECBD9EA3B",
+                                                        "m_material": "CC955284-60C1-4221-B726-04D09A5D1A58"
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "666666bf",
+                                                                "y": "6666e63e",
+                                                                "z": "cdccecc0",
+                                                                "w": "0000803f"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "00000000",
+                                                                "z": "00000000",
+                                                                "w": "0000803f"
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "EDB03ECB-1E64-46E3-BD40-9AA748775984",
+                                                    "m_value": {
+                                                        "m_scale": {
+                                                            "x": "6666e63e",
+                                                            "y": "6666e63e",
+                                                            "z": "6666e63e"
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
+                                        },
+                                        {
+                                            "m_uuid": "9827393E-7A33-417F-9881-25031A54C801",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Shadow test canopy",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
+                                                    "m_value": {
+                                                        "m_model": "734E272B-F64D-4421-8767-DC4ECBD9EA3B",
+                                                        "m_material": "7EC50D9D-B033-485A-9F5C-67C2E184ED1C"
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "0000b040",
+                                                                "y": "cdcc4c40",
+                                                                "z": "000018c1",
+                                                                "w": "0000803f"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "00000000",
+                                                                "z": "00000000",
+                                                                "w": "0000803f"
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "EDB03ECB-1E64-46E3-BD40-9AA748775984",
+                                                    "m_value": {
+                                                        "m_scale": {
+                                                            "x": "00004040",
+                                                            "y": "8fc2753d",
+                                                            "z": "00002040"
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
+                                        },
+                                        {
+                                            "m_uuid": "B210000C-17AB-4D31-9B95-C8C250FA69C6",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Shadow test fence slat 1",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
+                                                    "m_value": {
+                                                        "m_model": "734E272B-F64D-4421-8767-DC4ECBD9EA3B",
+                                                        "m_material": "7EC50D9D-B033-485A-9F5C-67C2E184ED1C"
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "9a991940",
+                                                                "y": "3333333f",
+                                                                "z": "cdccacc0",
+                                                                "w": "0000803f"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "00000000",
+                                                                "z": "00000000",
+                                                                "w": "0000803f"
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "EDB03ECB-1E64-46E3-BD40-9AA748775984",
+                                                    "m_value": {
+                                                        "m_scale": {
+                                                            "x": "295c0f3d",
+                                                            "y": "3333333f",
+                                                            "z": "ec51383e"
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
+                                        },
+                                        {
+                                            "m_uuid": "89994924-2BA4-443D-AD63-90C29F558DD5",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Shadow test fence slat 2",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
+                                                    "m_value": {
+                                                        "m_model": "734E272B-F64D-4421-8767-DC4ECBD9EA3B",
+                                                        "m_material": "7EC50D9D-B033-485A-9F5C-67C2E184ED1C"
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "33333340",
+                                                                "y": "3333333f",
+                                                                "z": "cdccacc0",
+                                                                "w": "0000803f"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "00000000",
+                                                                "z": "00000000",
+                                                                "w": "0000803f"
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "EDB03ECB-1E64-46E3-BD40-9AA748775984",
+                                                    "m_value": {
+                                                        "m_scale": {
+                                                            "x": "295c0f3d",
+                                                            "y": "3333333f",
+                                                            "z": "ec51383e"
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
+                                        },
+                                        {
+                                            "m_uuid": "A6695E60-5D0E-424E-AFB7-566DE0734BB3",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Shadow test fence slat 3",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
+                                                    "m_value": {
+                                                        "m_model": "734E272B-F64D-4421-8767-DC4ECBD9EA3B",
+                                                        "m_material": "7EC50D9D-B033-485A-9F5C-67C2E184ED1C"
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "cdcc4c40",
+                                                                "y": "3333333f",
+                                                                "z": "cdccacc0",
+                                                                "w": "0000803f"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "00000000",
+                                                                "z": "00000000",
+                                                                "w": "0000803f"
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "EDB03ECB-1E64-46E3-BD40-9AA748775984",
+                                                    "m_value": {
+                                                        "m_scale": {
+                                                            "x": "295c0f3d",
+                                                            "y": "3333333f",
+                                                            "z": "ec51383e"
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
+                                        },
+                                        {
+                                            "m_uuid": "220B109C-A0AF-467E-AF0F-D73A550092EF",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Shadow test fence slat 4",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
+                                                    "m_value": {
+                                                        "m_model": "734E272B-F64D-4421-8767-DC4ECBD9EA3B",
+                                                        "m_material": "7EC50D9D-B033-485A-9F5C-67C2E184ED1C"
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "66666640",
+                                                                "y": "3333333f",
+                                                                "z": "cdccacc0",
+                                                                "w": "0000803f"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "00000000",
+                                                                "z": "00000000",
+                                                                "w": "0000803f"
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "EDB03ECB-1E64-46E3-BD40-9AA748775984",
+                                                    "m_value": {
+                                                        "m_scale": {
+                                                            "x": "295c0f3d",
+                                                            "y": "3333333f",
+                                                            "z": "ec51383e"
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
+                                        },
+                                        {
+                                            "m_uuid": "2D7D3FDB-96F3-4A41-AB81-EAC6732693F9",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Shadow test fence slat 5",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
+                                                    "m_value": {
+                                                        "m_model": "734E272B-F64D-4421-8767-DC4ECBD9EA3B",
+                                                        "m_material": "7EC50D9D-B033-485A-9F5C-67C2E184ED1C"
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "00008040",
+                                                                "y": "3333333f",
+                                                                "z": "cdccacc0",
+                                                                "w": "0000803f"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "00000000",
+                                                                "z": "00000000",
+                                                                "w": "0000803f"
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "EDB03ECB-1E64-46E3-BD40-9AA748775984",
+                                                    "m_value": {
+                                                        "m_scale": {
+                                                            "x": "295c0f3d",
+                                                            "y": "3333333f",
+                                                            "z": "ec51383e"
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
+                                        },
+                                        {
+                                            "m_uuid": "D8101C9D-3479-48C6-9547-DD52D52E0753",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Shadow test short pole",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
+                                                    "m_value": {
+                                                        "m_model": "734E272B-F64D-4421-8767-DC4ECBD9EA3B",
+                                                        "m_material": "7EC50D9D-B033-485A-9F5C-67C2E184ED1C"
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "cdccac40",
+                                                                "y": "0000803f",
+                                                                "z": "0000c0c0",
+                                                                "w": "0000803f"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "00000000",
+                                                                "z": "00000000",
+                                                                "w": "0000803f"
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "EDB03ECB-1E64-46E3-BD40-9AA748775984",
+                                                    "m_value": {
+                                                        "m_scale": {
+                                                            "x": "0ad7233d",
+                                                            "y": "0000803f",
+                                                            "z": "0ad7233d"
+                                                        }
+                                                    }
+                                                }
+                                            ],
+                                            "m_active": true,
+                                            "m_residency": 0
+                                        },
+                                        {
+                                            "m_uuid": "5DB20DB6-EB77-4F51-A4A2-EEC334145FD1",
+                                            "m_parentUuid": "00000000-0000-0000-0000-000000000000",
+                                            "m_name": "Shadow test bay cube",
+                                            "m_components": [
+                                                {
+                                                    "m_typeId": "73077BD1-7103-43F9-B94A-FFCC1DCE71F5",
+                                                    "m_value": {
+                                                        "m_model": "734E272B-F64D-4421-8767-DC4ECBD9EA3B",
+                                                        "m_material": "CC955284-60C1-4221-B726-04D09A5D1A58"
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "BA1B0286-D3BC-4AB2-8005-97F124771735",
+                                                    "m_value": {
+                                                        "m_local": {
+                                                            "m_translationScale": {
+                                                                "x": "cdcc0c40",
+                                                                "y": "3333b33e",
+                                                                "z": "000000c1",
+                                                                "w": "0000803f"
+                                                            },
+                                                            "m_rotation": {
+                                                                "x": "00000000",
+                                                                "y": "00000000",
+                                                                "z": "00000000",
+                                                                "w": "0000803f"
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                                {
+                                                    "m_typeId": "EDB03ECB-1E64-46E3-BD40-9AA748775984",
+                                                    "m_value": {
+                                                        "m_scale": {
+                                                            "x": "3333b33e",
+                                                            "y": "3333b33e",
+                                                            "z": "3333b33e"
                                                         }
                                                     }
                                                 }

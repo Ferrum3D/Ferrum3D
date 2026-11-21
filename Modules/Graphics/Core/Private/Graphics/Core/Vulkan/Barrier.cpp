@@ -125,7 +125,7 @@ namespace FE::Graphics::Vulkan
         vkBarrier.image = NativeCast(barrier.m_texture);
         vkBarrier.subresourceRange = TranslateSubresourceRange(barrier.m_subresource);
 
-        if (barrier.m_queueBefore != barrier.m_queueAfter)
+        if (barrier.m_queueBefore != barrier.m_queueAfter && !GetInstance(barrier.m_texture)->m_concurrentSharing)
         {
             const uint32_t queueFamilyIndexBefore = device->GetQueueFamilyIndex(barrier.m_queueBefore);
             const uint32_t queueFamilyIndexAfter = device->GetQueueFamilyIndex(barrier.m_queueAfter);

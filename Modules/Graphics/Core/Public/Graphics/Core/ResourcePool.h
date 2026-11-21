@@ -11,6 +11,11 @@ namespace FE::Graphics::Core
         ResourceMemory m_memory = ResourceMemory::kNotCommitted;
         DeviceQueueType m_queue = DeviceQueueType::kGraphics;
         bool m_isTransient = false;
+
+        //! Queues that access the texture at the same time, e.g. to copy its mips into a replacement while the graphics
+        //! queue samples it. Such a texture stays in the general layout and only these queues may use it. kNone makes
+        //! the texture exclusive to one queue at a time, with ownership transfers in between.
+        DeviceQueueFlags m_sharedQueues = DeviceQueueFlags::kNone;
     };
 
 

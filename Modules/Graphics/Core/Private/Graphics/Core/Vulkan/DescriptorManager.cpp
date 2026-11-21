@@ -254,9 +254,12 @@ namespace FE::Graphics::Vulkan
         }
 
         const auto* texture = Rtti::AssertCast<const Core::Texture*>(descriptor.m_resource.Get());
+        TextureInstance* instance = GetInstance(texture);
+
+        const bool isGeneral = isUAV || instance->StaysInGeneralLayout();
         auto* imageInfo = Memory::New<VkDescriptorImageInfo>(&m_linearAllocator);
-        imageInfo->imageLayout = isUAV ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-        imageInfo->imageView = GetInstance(texture)->GetSubresourceView(m_device, descriptor.m_textureSubresource);
+        imageInfo->imageLayout = isGeneral ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        imageInfo->imageView = instance->GetSubresourceView(m_device, descriptor.m_textureSubresource);
         imageInfo->sampler = VK_NULL_HANDLE;
         const VkDescriptorType type = isUAV ? VK_DESCRIPTOR_TYPE_STORAGE_IMAGE : VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
         m_writes.push_back(CreateWrite(0, set, type, index, 1, imageInfo));

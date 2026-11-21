@@ -2,6 +2,7 @@
 #include <Core/Jobs/Jobs.h>
 #include <Core/Math/Colors.h>
 #include <Graphics/Assets/ShaderAssets.h>
+#include <Graphics/Assets/TextureStreamer.h>
 #include <Graphics/Core/AsyncCopyQueue.h>
 #include <Graphics/Core/Device.h>
 #include <Graphics/Core/FrameGraph/FrameGraph.h>
@@ -11,7 +12,7 @@
 #include <Graphics/Database/Database.h>
 #include <Graphics/Features/PostProcess/PostProcess.h>
 #include <Graphics/Features/Shadows/ScreenSpaceShadow.h>
-#include <Graphics/Features/Shadows/SunShadow.h>
+#include <Graphics/Features/Shadows/Shadows.h>
 #include <Graphics/Passes/DeferredShadingPass.h>
 #include <Graphics/Passes/DepthPyramidPass.h>
 #include <Graphics/Passes/ForwardTransparencyPass.h>
@@ -20,6 +21,7 @@
 #include <Graphics/Passes/ImGuiPass.h>
 #include <Graphics/Passes/RendererPassCommon.h>
 #include <Graphics/Passes/SurfaceEvaluationPass.h>
+#include <Graphics/Passes/TextureFeedbackPass.h>
 #include <Graphics/Passes/Tonemap.h>
 #include <Graphics/Passes/VisibilityDebug.h>
 #include <Graphics/Passes/VisibilityPass.h>
@@ -62,8 +64,8 @@ namespace FE::Graphics
                 lighting.m_global = *global;
             if (const auto* local = blackboard.TryGet<LocalLightingBinding>())
                 lighting.m_local = *local;
-            if (const auto* sunShadow = blackboard.TryGet<SunShadowBinding>())
-                lighting.m_sunShadow = *sunShadow;
+            if (const auto* shadow = blackboard.TryGet<ShadowBinding>())
+                lighting.m_shadow = *shadow;
 
             return graph.CreateConstants(lighting);
         }
@@ -306,6 +308,8 @@ namespace FE::Graphics
 
         m_graphicsQueue->BeginFrame();
         m_frameGraph->BeginFrame();
+        if (m_textureStreamer)
+            m_textureStreamer->BeginFeedback(*m_frameGraph);
 
         for (Scene* scene : scenes)
         {
@@ -337,6 +341,9 @@ namespace FE::Graphics
                 : Vector2UInt(view.m_viewport->GetDesc().m_width, view.m_viewport->GetDesc().m_height);
             SetupView(*view.m_view, *view.m_blackboard, resolution, view.m_texture);
         }
+
+        if (m_textureStreamer)
+            m_textureStreamer->EndFeedback(*m_frameGraph);
     }
 
 
@@ -363,6 +370,21 @@ namespace FE::Graphics
     Core::GraphicsQueue* RendererImpl::GetGraphicsQueue() const
     {
         return m_graphicsQueue.Get();
+    }
+
+
+    void RendererImpl::SetTextureStreamer(TextureStreamer* streamer)
+    {
+        WaitForRender();
+        m_textureStreamer = streamer;
+        if (streamer)
+            streamer->SetDatabase(m_database.get());
+    }
+
+
+    TextureStreamer* RendererImpl::GetTextureStreamer() const
+    {
+        return m_textureStreamer;
     }
 
 
@@ -454,15 +476,16 @@ namespace FE::Graphics
         });
 
         Visibility::AddPasses(graph, blackboard);
+        TextureFeedback::AddPasses(graph, blackboard);
         DepthPyramidPass::AddPasses(graph, blackboard);
-        SunShadow::AddPasses(graph, blackboard);
+        Shadows::AddPasses(graph, blackboard);
         viewData.m_lighting = CreateViewLighting(graph, blackboard);
         Visibility::AddDebugPasses(graph, blackboard);
         SurfaceEvaluation::AddPasses(graph, blackboard);
         // After surface evaluation, which may later displace the depth that the shadow marches.
         ScreenSpaceShadow::AddPasses(graph, blackboard);
         GBufferDebug::AddPasses(graph, blackboard);
-        SunShadow::AddDebugPasses(graph, blackboard);
+        Shadows::AddDebugPasses(graph, blackboard);
         DeferredShading::AddPasses(graph, blackboard);
         ForwardTransparency::AddPasses(graph, blackboard);
         PostProcess::AddPreUpscalePasses(graph, blackboard);

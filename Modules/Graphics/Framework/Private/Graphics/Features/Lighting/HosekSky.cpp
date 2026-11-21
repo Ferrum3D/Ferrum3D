@@ -153,7 +153,7 @@ namespace FE::Graphics
 
         ArHosekSkyModelState* solar = arhosekskymodelstate_alloc_init(elevation, parameters.m_turbidity, 0);
         const Vector3 sunIlluminance = ComputeSunIlluminance(solar, sunDirection);
-        data.m_sunIlluminance = PackedVector4F(Vector4(sunIlluminance, 0));
+        data.m_directionalIlluminance = PackedVector4F(Vector4(sunIlluminance, 0));
         data.m_groundRadiance = PackedVector4F(
             Vector4(ComputeGroundRadiance(states, sunDirection, sunIlluminance, Vector3(parameters.m_groundAlbedo)), 0));
         arhosekskymodelstate_free(solar);

@@ -27,6 +27,9 @@ namespace FE::Graphics
         Core::FrameGraphBlackboard& AddViewPasses(Core::FrameGraph& graph, const ChildViewDesc& desc) override;
 
         Core::GraphicsQueue* GetGraphicsQueue() const override;
+        void SetTextureStreamer(TextureStreamer* streamer) override;
+        TextureStreamer* GetTextureStreamer() const override;
+
         Core::AsyncCopyQueue* GetAsyncCopyQueue() const override;
         Core::ResourcePool* GetResourcePool() const override;
         Core::DescriptorManager* GetDescriptorManager() const override;
@@ -80,6 +83,7 @@ namespace FE::Graphics
         //! Retained by the queued frame and released by the caller joining it.
         RenderRequest m_request;
         Core::RingUploader m_renderQueueUploader;
+        TextureStreamer* m_textureStreamer = nullptr;
         //! Views whose passes are being added; child views nest inside the setup of their parent.
         festd::inline_vector<View*, 4> m_viewSetupStack;
     };

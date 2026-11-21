@@ -82,7 +82,7 @@ void main(uint3 texel : SV_DispatchThreadID)
     const float bias = distance * 0.002f;
     const uint stepCount = 4 + Hash(texel.xy, 5) % 5;
 
-    const ScreenTrace::Context trace = ScreenTrace::CreateContext(GConstants.m_depth, view);
+    const ScreenTrace::Context trace = ScreenTrace::CreateContext(GConstants.m_depth, GConstants.m_view);
     uint result = 0;
     if (ScreenTrace::IsOccluded(trace, origin, direction, rayLength, bias, stepCount))
         result |= kTraceOccluded;

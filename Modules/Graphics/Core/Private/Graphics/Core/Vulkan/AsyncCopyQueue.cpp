@@ -36,6 +36,14 @@ namespace FE::Graphics::Vulkan
         }
 
 
+        //! Shared textures stay in the general layout, so the graphics queue can sample them during copies.
+        Core::BarrierLayout GetUploadLayout(const Common::Texture* texture)
+        {
+            const bool isGeneral = GetInstance(texture)->StaysInGeneralLayout();
+            return isGeneral ? Core::BarrierLayout::kShaderReadWrite : Core::BarrierLayout::kCopyDest;
+        }
+
+
         void FlushBufferBarrier(const Device* device, const VkCommandBuffer commandBuffer, const Core::BufferBarrierDesc& barrier)
         {
             const VkBufferMemoryBarrier2 bufferBarrier = TranslateBarrier(barrier, device);
@@ -44,26 +52,6 @@ namespace FE::Graphics::Vulkan
             dependencyInfo.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
             dependencyInfo.bufferMemoryBarrierCount = 1;
             dependencyInfo.pBufferMemoryBarriers = &bufferBarrier;
-            vkCmdPipelineBarrier2(commandBuffer, &dependencyInfo);
-        }
-
-
-        void FlushTextureBarriers(std::pmr::memory_resource* allocator, const Device* device, const VkCommandBuffer commandBuffer,
-                                  const festd::pmr::vector<Core::TextureBarrierDesc>& barriers)
-        {
-            if (barriers.empty())
-                return;
-
-            festd::pmr::vector<VkImageMemoryBarrier2> imageBarriers{ allocator };
-            imageBarriers.reserve(barriers.size());
-
-            for (const Core::TextureBarrierDesc& barrier : barriers)
-                imageBarriers.push_back(TranslateBarrier(barrier, device));
-
-            VkDependencyInfo dependencyInfo = {};
-            dependencyInfo.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
-            dependencyInfo.imageMemoryBarrierCount = imageBarriers.size();
-            dependencyInfo.pImageMemoryBarriers = imageBarriers.data();
             vkCmdPipelineBarrier2(commandBuffer, &dependencyInfo);
         }
 
@@ -117,6 +105,51 @@ namespace FE::Graphics::Vulkan
                     m_buffer->Unmap();
             }
         };
+
+
+        struct TextureUploadBand final
+        {
+            uint32_t m_sourceOffset = 0;
+            uint32_t m_byteSize = 0;
+            VkOffset3D m_offset = {};
+            VkExtent3D m_extent = {};
+        };
+
+
+        //! Splits a tightly packed mip into bands of whole block rows that fit into maxByteSize.
+        void SplitMipIntoBands(const Core::FormatInfo& formatInfo, const VkExtent3D mipExtent, const uint32_t maxByteSize,
+                               festd::pmr::vector<TextureUploadBand>& bands)
+        {
+            const uint32_t blockSize = formatInfo.m_isBlockCompressed ? 4 : 1;
+            const uint32_t rowBytes = Math::CeilDivide(mipExtent.width, blockSize) * formatInfo.m_texelByteSize;
+            const uint32_t rowCount = Math::CeilDivide(mipExtent.height, blockSize);
+            const uint32_t sliceBytes = rowBytes * rowCount;
+            const uint32_t mipBytes = sliceBytes * mipExtent.depth;
+
+            if (mipBytes <= maxByteSize)
+            {
+                bands.push_back({ .m_byteSize = mipBytes, .m_extent = mipExtent });
+                return;
+            }
+
+            FE_Assert(rowBytes <= maxByteSize, "A single block row does not fit into the upload ring");
+
+            const uint32_t bandRows = maxByteSize / rowBytes;
+            for (uint32_t slice = 0; slice < mipExtent.depth; ++slice)
+            {
+                for (uint32_t row = 0; row < rowCount; row += bandRows)
+                {
+                    const uint32_t bandRowCount = Math::Min(bandRows, rowCount - row);
+                    const uint32_t firstTexelRow = row * blockSize;
+
+                    TextureUploadBand& band = bands.emplace_back();
+                    band.m_sourceOffset = slice * sliceBytes + row * rowBytes;
+                    band.m_byteSize = bandRowCount * rowBytes;
+                    band.m_offset = { 0, static_cast<int32_t>(firstTexelRow), static_cast<int32_t>(slice) };
+                    band.m_extent = { mipExtent.width, Math::Min(bandRowCount * blockSize, mipExtent.height - firstTexelRow), 1 };
+                }
+            }
+        }
     } // namespace
 
 
@@ -254,6 +287,10 @@ namespace FE::Graphics::Vulkan
         mapper.m_buffer = m_uploadBuffer.Get();
 
         festd::pmr::vector<Common::Buffer*> uploadedBuffers{ &m_threadTempAllocator };
+        festd::pmr::vector<UploadedTexture> uploadedTextures{ &m_threadTempAllocator };
+
+        // Streaming records a command per mip or tile, so the barriers of the whole list are batched up front.
+        PrepareTextures(commandBuffer, item, uploadedTextures);
 
         Memory::SegmentedBufferReader reader{ item->m_queueItem.m_buffer };
         for (;;)
@@ -382,6 +419,7 @@ namespace FE::Graphics::Vulkan
 
                     AsyncUploadTextureCommand cmd;
                     FE_Verify(reader.Read(cmd));
+                    Memory::AssertPointerIsValid(cmd.m_data);
 
                     auto* texture = const_cast<Common::Texture*>(Common::ImplCast(cmd.m_texture));
                     const Core::TextureDesc imageDesc = texture->GetDesc();
@@ -391,106 +429,109 @@ namespace FE::Graphics::Vulkan
                     FE_Assert(subresource.m_firstArraySlice + subresource.m_arraySize <= imageDesc.m_arraySize);
                     FE_Assert(subresource.m_mostDetailedMipSlice + subresource.m_mipSliceCount <= imageDesc.m_mipSliceCount);
 
-                    festd::pmr::vector<VkBufferImageCopy> bufferImageCopies{ &m_threadTempAllocator };
-                    bufferImageCopies.reserve(subresource.m_arraySize * subresource.m_mipSliceCount);
+                    const VkImageLayout layout = TranslateImageLayout(GetUploadLayout(texture));
 
-                    Common::ResourceBarrierBatcher beforeBarrierBatcher{ &m_threadTempAllocator };
-                    festd::pmr::vector<Core::TextureBarrierDesc> releaseBarriers{ &m_threadTempAllocator };
-
-                    const Core::TextureSubresourceIterator subresourceIterator{ subresource };
-
+                    festd::pmr::vector<TextureUploadBand> bands{ &m_threadTempAllocator };
                     uint32_t uploadedBytes = 0;
-                    for (const auto [mipIndex, arrayIndex] : subresourceIterator)
+                    for (const auto [mipIndex, arrayIndex] : Core::TextureSubresourceIterator{ subresource })
                     {
-                        const uint32_t allocationSize = formatInfo.CalculateMipByteSize(imageDesc.GetSize(), mipIndex);
+                        const VkExtent3D mipExtent{ Math::Max(1u, imageDesc.m_width >> mipIndex),
+                                                    Math::Max(1u, imageDesc.m_height >> mipIndex),
+                                                    Math::Max(1u, imageDesc.m_depth >> mipIndex) };
+                        const uint32_t mipByteSize = formatInfo.CalculateMipByteSize(imageDesc.GetSize(), mipIndex);
+                        const auto* mipSource = static_cast<const std::byte*>(cmd.m_data) + cmd.m_sourceOffset + uploadedBytes;
 
-                        FE_Assert(allocationSize <= kUploadBufferSize,
-                                  "Currently, each mip level must entirely fit into staging buffer");
+                        bands.clear();
+                        SplitMipIntoBands(formatInfo, mipExtent, kMaxTextureUploadBandSize, bands);
 
-                        const VkDeviceSize allocationOffset =
-                            AllocateStagingMemory(item, allocationSize, kStagingAllocationAlignment);
+                        for (const TextureUploadBand& band : bands)
+                        {
+                            // Allocation may submit the command buffer and restart it, so profiler zones stay around the copy.
+                            const VkDeviceSize allocationOffset =
+                                AllocateStagingMemory(item, band.m_byteSize, kStagingAllocationAlignment);
+                            memcpy(mapper.Map() + allocationOffset, mipSource + band.m_sourceOffset, band.m_byteSize);
+                            m_uploadBuffer->FlushMappedRange(static_cast<uint32_t>(allocationOffset), band.m_byteSize);
 
-                        auto* data = mapper.Map();
-                        auto* copyDestination = data + allocationOffset;
-                        const auto* copySource = static_cast<const std::byte*>(cmd.m_data) + cmd.m_sourceOffset + uploadedBytes;
+                            VkBufferImageCopy copy = {};
+                            copy.imageSubresource.aspectMask = TranslateImageAspectFlags(imageDesc.m_imageFormat);
+                            copy.imageSubresource.mipLevel = mipIndex;
+                            copy.imageSubresource.baseArrayLayer = arrayIndex;
+                            copy.imageSubresource.layerCount = 1;
+                            copy.imageOffset = band.m_offset;
+                            copy.imageExtent = band.m_extent;
+                            copy.bufferOffset = allocationOffset;
 
-                        Memory::AssertPointerIsValid(cmd.m_data);
+                            m_gpuProfiler.BeginZone(commandBuffer, "UploadTexture");
+                            vkCmdCopyBufferToImage(commandBuffer,
+                                                   NativeCast(m_uploadBuffer.Get()),
+                                                   GetInstance(texture)->m_image,
+                                                   layout,
+                                                   1,
+                                                   &copy);
+                            m_gpuProfiler.EndZone();
+                        }
 
-                        memcpy(copyDestination, copySource, allocationSize);
-                        m_uploadBuffer->FlushMappedRange(static_cast<uint32_t>(allocationOffset), allocationSize);
-
-                        const auto currentSubresource = Core::TextureSubresource::Create(imageDesc, mipIndex, arrayIndex);
-                        Common::SubresourceState subresourceState = texture->GetState(currentSubresource);
-
-                        // Transition the image to transfer destination
-                        Core::TextureBarrierDesc barrierDesc;
-                        barrierDesc.m_texture = texture;
-                        barrierDesc.m_syncBefore = subresourceState.m_sync;
-                        barrierDesc.m_syncAfter = Core::BarrierSyncFlags::kCopy;
-                        barrierDesc.m_accessBefore = subresourceState.m_access;
-                        barrierDesc.m_accessAfter = Core::BarrierAccessFlags::kCopyDest;
-                        barrierDesc.m_layoutBefore = subresourceState.m_layout;
-                        barrierDesc.m_layoutAfter = Core::BarrierLayout::kCopyDest;
-                        barrierDesc.m_subresource = currentSubresource;
-                        barrierDesc.m_queueBefore = Core::DeviceQueueType::kTransfer;
-                        barrierDesc.m_queueAfter = Core::DeviceQueueType::kTransfer;
-                        beforeBarrierBatcher.AddBarrier(barrierDesc);
-
-                        subresourceState.m_sync = Core::BarrierSyncFlags::kCopy;
-                        subresourceState.m_access = Core::BarrierAccessFlags::kCopyDest;
-                        subresourceState.m_layout = Core::BarrierLayout::kCopyDest;
-                        subresourceState.m_queueType = Core::DeviceQueueType::kTransfer;
-                        texture->SetState(currentSubresource, subresourceState);
-
-                        // Release the image from the transfer queue
-                        barrierDesc.m_syncBefore = Core::BarrierSyncFlags::kCopy;
-                        barrierDesc.m_syncAfter = Core::BarrierSyncFlags::kNone;
-                        barrierDesc.m_accessBefore = Core::BarrierAccessFlags::kCopyDest;
-                        barrierDesc.m_accessAfter = Core::BarrierAccessFlags::kNone;
-                        barrierDesc.m_layoutBefore = Core::BarrierLayout::kCopyDest;
-                        barrierDesc.m_layoutAfter = Core::BarrierLayout::kShaderRead;
-                        barrierDesc.m_queueBefore = Core::DeviceQueueType::kTransfer;
-                        barrierDesc.m_queueAfter = Core::DeviceQueueType::kGraphics;
-                        releaseBarriers.push_back(barrierDesc);
-                        texture->AddQueueReleaseBarrier(barrierDesc, { m_fence, item->m_fenceValue });
-
-                        VkBufferImageCopy copy = {};
-                        copy.imageSubresource.aspectMask = TranslateImageAspectFlags(imageDesc.m_imageFormat);
-                        copy.imageSubresource.mipLevel = mipIndex;
-                        copy.imageSubresource.baseArrayLayer = arrayIndex;
-                        copy.imageSubresource.layerCount = 1;
-                        copy.imageExtent.width = Math::Max(1u, imageDesc.m_width >> mipIndex);
-                        copy.imageExtent.height = Math::Max(1u, imageDesc.m_height >> mipIndex);
-                        copy.imageExtent.depth = Math::Max(1u, imageDesc.m_depth >> mipIndex);
-                        copy.imageOffset.x = 0;
-                        copy.imageOffset.y = 0;
-                        copy.imageOffset.z = 0;
-                        copy.bufferOffset = allocationOffset;
-                        bufferImageCopies.push_back(copy);
-
-                        uploadedBytes += allocationSize;
+                        uploadedBytes += mipByteSize;
                     }
 
-                    FlushResourceBarriers(&m_threadTempAllocator, ImplCast(m_device), commandBuffer, beforeBarrierBatcher);
+                    break;
+                }
 
-                    m_gpuProfiler.BeginZone(commandBuffer, "UploadTexture");
+            case AsyncCopyCommandType::kUploadTextureRegion:
+                {
+                    FE_PROFILER_ZONE_NAMED("AsyncCopyQueue::UploadTextureRegion");
+
+                    batcher.Flush();
+
+                    AsyncUploadTextureRegionCommand cmd;
+                    FE_Verify(reader.Read(cmd));
+                    Memory::AssertPointerIsValid(cmd.m_data);
+
+                    auto* texture = const_cast<Common::Texture*>(Common::ImplCast(cmd.m_texture));
+                    const Core::TextureDesc imageDesc = texture->GetDesc();
+                    const Core::FormatInfo formatInfo{ imageDesc.m_imageFormat };
+                    const uint32_t blockSize = formatInfo.m_isBlockCompressed ? 4 : 1;
+                    const uint32_t rowCount = Math::CeilDivide(cmd.m_extent.y, blockSize);
+                    const uint32_t rowBytes = Math::CeilDivide(cmd.m_extent.x, blockSize) * formatInfo.m_texelByteSize;
+                    const uint32_t allocationSize = rowCount * rowBytes;
+                    FE_Assert(allocationSize <= kUploadBufferSize);
+
+                    const VkImageLayout layout = TranslateImageLayout(GetUploadLayout(texture));
+                    const VkDeviceSize allocationOffset =
+                        AllocateStagingMemory(item, allocationSize, kStagingAllocationAlignment);
+                    const auto* source = static_cast<const std::byte*>(cmd.m_data) + cmd.m_sourceOffset;
+                    std::byte* destination = mapper.Map() + allocationOffset;
+                    for (uint32_t row = 0; row < rowCount; ++row)
+                        memcpy(destination + row * rowBytes, source + row * cmd.m_sourceRowPitch, rowBytes);
+
+                    m_uploadBuffer->FlushMappedRange(static_cast<uint32_t>(allocationOffset), allocationSize);
+
+                    VkBufferImageCopy copy = {};
+                    copy.imageSubresource.aspectMask = TranslateImageAspectFlags(imageDesc.m_imageFormat);
+                    copy.imageSubresource.mipLevel = cmd.m_subresource.m_mostDetailedMipSlice;
+                    copy.imageSubresource.baseArrayLayer = cmd.m_subresource.m_firstArraySlice;
+                    copy.imageSubresource.layerCount = 1;
+                    copy.imageOffset = { static_cast<int32_t>(cmd.m_offset.x), static_cast<int32_t>(cmd.m_offset.y), 0 };
+                    copy.imageExtent = { cmd.m_extent.x, cmd.m_extent.y, 1 };
+                    copy.bufferOffset = allocationOffset;
                     vkCmdCopyBufferToImage(commandBuffer,
                                            NativeCast(m_uploadBuffer.Get()),
-                                           NativeCast(texture),
-                                           VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                                           bufferImageCopies.size(),
-                                           bufferImageCopies.data());
-                    m_gpuProfiler.EndZone();
+                                           GetInstance(texture)->m_image,
+                                           layout,
+                                           1,
+                                           &copy);
+                    break;
+                }
 
-                    FlushTextureBarriers(&m_threadTempAllocator, ImplCast(m_device), commandBuffer, releaseBarriers);
+            case AsyncCopyCommandType::kCopyTexture:
+                {
+                    FE_PROFILER_ZONE_NAMED("AsyncCopyQueue::CopyTexture");
 
-                    for (const Core::TextureBarrierDesc& releaseBarrier : releaseBarriers)
-                    {
-                        Common::SubresourceState state = texture->GetState(releaseBarrier.m_subresource);
-                        state.m_layout = Core::BarrierLayout::kShaderRead;
-                        texture->SetState(releaseBarrier.m_subresource, state);
-                    }
+                    batcher.Flush();
 
+                    AsyncCopyTextureCommand cmd;
+                    FE_Verify(reader.Read(cmd));
+                    CopyTexture(commandBuffer, cmd);
                     break;
                 }
 
@@ -513,6 +554,8 @@ namespace FE::Graphics::Vulkan
             FlushBufferBarrier(ImplCast(m_device), commandBuffer, barrier);
             buffer->AddQueueReleaseBarrier(barrier, { m_fence, item->m_fenceValue });
         }
+
+        ReleaseUploadedTextures(commandBuffer, item, uploadedTextures);
 
         m_gpuProfiler.EndZone();
         item->m_commandBuffer->EnqueueFenceToSignal({ m_fence, item->m_fenceValue });
@@ -547,7 +590,7 @@ namespace FE::Graphics::Vulkan
                 // We can try to submit the current command buffer and wait for it to finish.
                 //
 
-                if (item->m_stagingAllocations.empty())
+                if (item->m_stagingAllocations.size() == 1)
                 {
                     // We did not allocate any staging memory for the current submit, there is nothing we can do.
                     FE_DebugBreak();
@@ -560,6 +603,7 @@ namespace FE::Graphics::Vulkan
                 m_fence->Wait(item->m_fenceValue);
                 m_gpuProfiler.CollectIdle();
 
+                item->m_stagingAllocations.pop_back();
                 for (const VmaVirtualAllocation stagingAllocation : item->m_stagingAllocations)
                     vmaVirtualFree(m_uploadRingBuffer, stagingAllocation);
 
@@ -578,6 +622,237 @@ namespace FE::Graphics::Vulkan
     }
 
 
+    void AsyncCopyQueue::PrepareTextures(const VkCommandBuffer commandBuffer, const ProcessingItem* item,
+                                         festd::pmr::vector<UploadedTexture>& uploadedTextures)
+    {
+        FE_PROFILER_ZONE();
+
+        using namespace Core::InternalAsyncCopyCommands;
+
+        Common::ResourceBarrierBatcher batcher{ &m_threadTempAllocator };
+        Memory::SegmentedBufferReader reader{ item->m_queueItem.m_buffer };
+
+        AsyncCopyCommandType commandType;
+        while (reader.ReadNoConsume(commandType))
+        {
+            switch (commandType)
+            {
+            case AsyncCopyCommandType::kInvokeFunctor:
+                {
+                    AsyncInvokeFunctorCommand cmd;
+                    FE_Verify(reader.Read(cmd));
+                    FE_Verify(reader.SkipBytes(cmd.m_functorSize));
+                    break;
+                }
+
+            case AsyncCopyCommandType::kCopyBuffer:
+                FE_Verify(reader.SkipBytes(sizeof(AsyncCopyBufferCommand)));
+                break;
+
+            case AsyncCopyCommandType::kCopyBufferContinuation:
+                FE_Verify(reader.SkipBytes(sizeof(AsyncCopyBufferContinuationCommand)));
+                break;
+
+            case AsyncCopyCommandType::kUploadBuffer:
+                FE_Verify(reader.SkipBytes(sizeof(AsyncUploadBufferCommand)));
+                break;
+
+            case AsyncCopyCommandType::kUploadTexture:
+                {
+                    AsyncUploadTextureCommand cmd;
+                    FE_Verify(reader.Read(cmd));
+                    PrepareTexture(cmd.m_texture, cmd.m_subresource, batcher, uploadedTextures);
+                    break;
+                }
+
+            case AsyncCopyCommandType::kUploadTextureRegion:
+                {
+                    AsyncUploadTextureRegionCommand cmd;
+                    FE_Verify(reader.Read(cmd));
+                    PrepareTexture(cmd.m_texture, cmd.m_subresource, batcher, uploadedTextures);
+                    break;
+                }
+
+            case AsyncCopyCommandType::kCopyTexture:
+                {
+                    AsyncCopyTextureCommand cmd;
+                    FE_Verify(reader.Read(cmd));
+                    PrepareTexture(cmd.m_destination, cmd.m_destinationSubresource, batcher, uploadedTextures);
+                    break;
+                }
+
+            case AsyncCopyCommandType::kInvalid:
+            default:
+                FE_DebugBreak();
+                return;
+            }
+        }
+
+        if (!batcher.m_textureBarriers.empty())
+            FlushResourceBarriers(&m_threadTempAllocator, ImplCast(m_device), commandBuffer, batcher);
+    }
+
+
+    void AsyncCopyQueue::PrepareTexture(const Core::Texture* destination, const Core::TextureSubresource subresource,
+                                        Common::ResourceBarrierBatcher& batcher,
+                                        festd::pmr::vector<UploadedTexture>& uploadedTextures) const
+    {
+        auto* texture = const_cast<Common::Texture*>(Common::ImplCast(destination));
+        const Core::BarrierLayout uploadLayout = GetUploadLayout(texture);
+        const Core::TextureDesc desc = texture->GetDesc();
+        for (const auto [mipIndex, arrayIndex] : Core::TextureSubresourceIterator{ subresource })
+        {
+            const auto single = Core::TextureSubresource::Create(desc, mipIndex, arrayIndex);
+            const auto pending = festd::find_if(uploadedTextures, [&](const UploadedTexture& uploaded) {
+                return uploaded.m_texture == texture && uploaded.m_subresource == single;
+            });
+            if (pending != uploadedTextures.end())
+                continue;
+
+            // Uploads only write texels that no other queue uses, so work of other queues needs no barrier here.
+            Common::SubresourceState state = texture->GetState(single);
+            if (state.m_queueType != Core::DeviceQueueType::kTransfer)
+            {
+                state.m_sync = Core::BarrierSyncFlags::kNone;
+                state.m_access = Core::BarrierAccessFlags::kNone;
+            }
+
+            // New tiles of a mip that the graphics queue already samples have nothing to wait for.
+            if (state.m_layout != uploadLayout || state.m_sync != Core::BarrierSyncFlags::kNone)
+            {
+                Core::TextureBarrierDesc barrier;
+                barrier.m_texture = texture;
+                barrier.m_subresource = single;
+                barrier.m_syncBefore = state.m_sync;
+                barrier.m_accessBefore = state.m_access;
+                barrier.m_layoutBefore = state.m_layout;
+                barrier.m_syncAfter = Core::BarrierSyncFlags::kCopy;
+                barrier.m_accessAfter = Core::BarrierAccessFlags::kCopyDest;
+                barrier.m_layoutAfter = uploadLayout;
+                barrier.m_queueBefore = Core::DeviceQueueType::kTransfer;
+                barrier.m_queueAfter = Core::DeviceQueueType::kTransfer;
+                batcher.AddBarrier(barrier);
+            }
+
+            state.m_sync = Core::BarrierSyncFlags::kCopy;
+            state.m_access = Core::BarrierAccessFlags::kCopyDest;
+            state.m_layout = uploadLayout;
+            state.m_queueType = Core::DeviceQueueType::kTransfer;
+            texture->SetState(single, state);
+            uploadedTextures.push_back({ texture, single });
+        }
+    }
+
+
+    void AsyncCopyQueue::ReleaseUploadedTextures(const VkCommandBuffer commandBuffer, const ProcessingItem* item,
+                                                 const festd::span<const UploadedTexture> uploadedTextures)
+    {
+        if (uploadedTextures.empty())
+            return;
+
+        festd::pmr::vector<Core::TextureBarrierDesc> releases{ &m_threadTempAllocator };
+        festd::pmr::vector<VkImageMemoryBarrier2> barriers{ &m_threadTempAllocator };
+        for (const UploadedTexture& uploaded : uploadedTextures)
+        {
+            const Core::BarrierLayout uploadLayout = GetUploadLayout(uploaded.m_texture);
+            const bool isGeneral = uploadLayout == Core::BarrierLayout::kShaderReadWrite;
+            Core::TextureBarrierDesc& barrier = releases.emplace_back();
+            barrier.m_texture = uploaded.m_texture;
+            barrier.m_subresource = uploaded.m_subresource;
+            barrier.m_syncBefore = Core::BarrierSyncFlags::kCopy;
+            barrier.m_accessBefore = Core::BarrierAccessFlags::kCopyDest;
+            barrier.m_layoutBefore = uploadLayout;
+            barrier.m_syncAfter = Core::BarrierSyncFlags::kNone;
+            barrier.m_accessAfter = Core::BarrierAccessFlags::kNone;
+            barrier.m_layoutAfter = isGeneral ? uploadLayout : Core::BarrierLayout::kShaderRead;
+            barrier.m_queueBefore = Core::DeviceQueueType::kTransfer;
+            barrier.m_queueAfter = Core::DeviceQueueType::kGraphics;
+
+            // Concurrently shared images need neither a release nor an acquire: their layout never changes and the
+            // signal of the fence makes the uploads available to the queue that waits for it.
+            if (!GetInstance(uploaded.m_texture)->m_concurrentSharing)
+                barriers.push_back(TranslateBarrier(barrier, ImplCast(m_device)));
+        }
+
+        if (!barriers.empty())
+        {
+            VkDependencyInfo dependencyInfo = { .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO };
+            dependencyInfo.imageMemoryBarrierCount = barriers.size();
+            dependencyInfo.pImageMemoryBarriers = barriers.data();
+            vkCmdPipelineBarrier2(commandBuffer, &dependencyInfo);
+        }
+
+        for (const Core::TextureBarrierDesc& barrier : releases)
+        {
+            auto* texture = const_cast<Common::Texture*>(Common::ImplCast(barrier.m_texture));
+
+            // The copy queue timeline is monotonic, so a newer release supersedes one the graphics queue has not acquired.
+            [[maybe_unused]] const auto superseded =
+                texture->RetrieveQueueReleaseBarrier(barrier.m_queueAfter, barrier.m_subresource);
+            texture->AddQueueReleaseBarrier(barrier, { m_fence, item->m_fenceValue });
+
+            Common::SubresourceState state = texture->GetState(barrier.m_subresource);
+            state.m_layout = barrier.m_layoutAfter;
+            texture->SetState(barrier.m_subresource, state);
+        }
+    }
+
+
+    void AsyncCopyQueue::CopyTexture(const VkCommandBuffer commandBuffer,
+                                     const Core::InternalAsyncCopyCommands::AsyncCopyTextureCommand& command)
+    {
+        auto* source = const_cast<Common::Texture*>(Common::ImplCast(command.m_source));
+        auto* destination = const_cast<Common::Texture*>(Common::ImplCast(command.m_destination));
+        const Core::TextureDesc sourceDesc = source->GetDesc();
+        const Core::TextureDesc destinationDesc = destination->GetDesc();
+        FE_Assert(Bit::AllSet(GetInstance(source)->m_sharedQueues, Core::DeviceQueueFlags::kTransfer),
+                  "Other queues may sample the source during the copy");
+        FE_Assert(sourceDesc.m_imageFormat == destinationDesc.m_imageFormat);
+
+        // Only earlier submissions of this queue wrote the source and the graphics queue only reads it, so making those
+        // writes visible is enough. The state of the source belongs to the graphics queue and stays unchanged.
+        const VkMemoryBarrier2 sourceBarrier{ .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
+                                              .srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT,
+                                              .srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                                              .dstStageMask = VK_PIPELINE_STAGE_2_COPY_BIT,
+                                              .dstAccessMask = VK_ACCESS_2_TRANSFER_READ_BIT };
+        const VkDependencyInfo dependency{ .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+                                           .memoryBarrierCount = 1,
+                                           .pMemoryBarriers = &sourceBarrier };
+        vkCmdPipelineBarrier2(commandBuffer, &dependency);
+
+        const Core::TextureSubresource src = command.m_sourceSubresource;
+        const Core::TextureSubresource dst = command.m_destinationSubresource;
+        const VkImageLayout destinationLayout = TranslateImageLayout(GetUploadLayout(destination));
+
+        const VkImageAspectFlags aspect = TranslateImageAspectFlags(sourceDesc.m_imageFormat);
+        festd::pmr::vector<VkImageCopy> regions{ &m_threadTempAllocator };
+        for (uint32_t mip = 0; mip < src.m_mipSliceCount; ++mip)
+        {
+            const uint32_t sourceMip = src.m_mostDetailedMipSlice + mip;
+            const uint32_t destinationMip = dst.m_mostDetailedMipSlice + mip;
+            VkImageCopy& region = regions.emplace_back();
+            region.srcSubresource = { aspect, sourceMip, uint32_t{ src.m_firstArraySlice }, uint32_t{ src.m_arraySize } };
+            region.dstSubresource = { aspect, destinationMip, uint32_t{ dst.m_firstArraySlice }, uint32_t{ dst.m_arraySize } };
+            region.extent = { Math::Max(sourceDesc.m_width >> sourceMip, 1u),
+                              Math::Max(sourceDesc.m_height >> sourceMip, 1u),
+                              Math::Max(sourceDesc.m_depth >> sourceMip, 1u) };
+            FE_Assert(region.extent.width == Math::Max(destinationDesc.m_width >> destinationMip, 1u));
+            FE_Assert(region.extent.height == Math::Max(destinationDesc.m_height >> destinationMip, 1u));
+        }
+
+        m_gpuProfiler.BeginZone(commandBuffer, "CopyTexture");
+        vkCmdCopyImage(commandBuffer,
+                       GetInstance(source)->m_image,
+                       VK_IMAGE_LAYOUT_GENERAL,
+                       GetInstance(destination)->m_image,
+                       destinationLayout,
+                       regions.size(),
+                       regions.data());
+        m_gpuProfiler.EndZone();
+    }
+
+
     Rc<CommandBuffer> AsyncCopyQueue::AcquireCommandBuffer()
     {
         if (!m_freeCommandBuffers.empty())
@@ -592,7 +867,7 @@ namespace FE::Graphics::Vulkan
         desc.m_commandPool = ImplCast(m_device)->GetCommandPool(Core::DeviceQueueType::kTransfer);
         desc.m_name = Fmt::FormatName("AsyncCopyCommandBuffer_{}", m_commandBufferCounter++);
         desc.m_pageAllocator = std::pmr::get_default_resource();
-        desc.m_queue = m_queue;
+        desc.m_queue = m_queue.Get();
 
         return CommandBuffer::Create(m_device, desc);
     }
@@ -627,9 +902,9 @@ namespace FE::Graphics::Vulkan
 
         const Device* vkDevice = ImplCast(m_device);
         const uint32_t transferQueueFamilyIndex = vkDevice->GetQueueFamilyIndex(Core::DeviceQueueType::kTransfer);
-        vkGetDeviceQueue(vkDevice->GetNative(), transferQueueFamilyIndex, 0, &m_queue);
+        m_queue = vkDevice->GetQueue(transferQueueFamilyIndex);
 
-        m_gpuProfiler.Init(device, Core::DeviceQueueType::kTransfer, m_queue, "Vulkan Async Copy");
+        m_gpuProfiler.Init(device, m_queue.Get(), "Vulkan Async Copy");
 
         // The worker must not observe partially initialized events or queue resources.
         m_thread = Threading::CreateThread(
@@ -695,6 +970,6 @@ namespace FE::Graphics::Vulkan
         m_suspendEvent.Wait();
         FE_Assert(m_requestQueue.Empty());
         FE_Assert(m_requestCache.empty());
-        VerifyVk(vkQueueWaitIdle(m_queue));
+        m_queue->WaitIdle();
     }
 } // namespace FE::Graphics::Vulkan

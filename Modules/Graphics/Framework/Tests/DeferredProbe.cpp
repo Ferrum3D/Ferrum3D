@@ -190,11 +190,11 @@ namespace FE::Graphics::DeferredProbe
             queue->BeginFrame();
             graph->BeginFrame();
             GlobalLightingParameters lighting;
-            lighting.m_directionalLightOrientation = Quaternion(-0.77585731f, 0.44334703f, 0, 0.44887509f);
-            lighting.m_directionalLightIlluminanceLux = testCase == 1 ? 27000.0f : 10000.0f;
-            lighting.m_directionalLightColor = testCase == 1 ? PackedVector3F(0.3f, 0.7f, 1) : PackedVector3F(1, 1, 1);
+            lighting.m_directionalLight.m_orientation = Quaternion(-0.77585731f, 0.44334703f, 0, 0.44887509f);
+            lighting.m_directionalLight.m_illuminanceLux = testCase == 1 ? 27000.0f : 10000.0f;
+            lighting.m_directionalLight.m_color = testCase == 1 ? PackedVector3F(0.3f, 0.7f, 1) : PackedVector3F(1, 1, 1);
             if (testCase == 1)
-                lighting.m_directionalLightOrientation = Quaternion::RotationY(2.4f);
+                lighting.m_directionalLight.m_orientation = Quaternion::RotationY(2.4f);
 
             const GlobalLightingData lightingData = testCase == 4 ? GlobalLightingData{} : lighting.BuildRenderData();
             const ConstantsPtr<GlobalLightingData> lightingConstants = graph->CreateConstants(lightingData);

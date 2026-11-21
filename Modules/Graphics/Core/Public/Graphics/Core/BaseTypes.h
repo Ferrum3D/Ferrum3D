@@ -252,6 +252,17 @@ namespace FE::Graphics::Core
     };
 
 
+    enum class DeviceQueueFlags : uint32_t
+    {
+        kNone = 0,
+        kGraphics = 1 << festd::to_underlying(DeviceQueueType::kGraphics),
+        kCompute = 1 << festd::to_underlying(DeviceQueueType::kCompute),
+        kTransfer = 1 << festd::to_underlying(DeviceQueueType::kTransfer),
+    };
+
+    FE_ENUM_OPERATORS(DeviceQueueFlags);
+
+
     enum class ShaderSemanticName : uint32_t
     {
         kPosition,

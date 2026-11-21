@@ -44,6 +44,28 @@ bool ComputePerspectiveWeights(const float4 clip0, const float4 clip1, const flo
 }
 
 
+bool LoadVisibilityTriangle(const MeshDrawData draw, const uint encodedPrimitive, out uint3 indices)
+{
+    indices = 0;
+    const uint meshletIndex = DecodeMeshlet(encodedPrimitive);
+    const uint primitiveIndex = DecodePrimitive(encodedPrimitive);
+    if (meshletIndex >= draw.m_lodInfo.m_meshletCount)
+        return false;
+
+    const MeshletLayout layout = GetMeshletLayout(draw.m_lodInfo);
+    const Core::MeshletHeader header =
+        draw.m_geometry.ReadNonUniform<Core::MeshletHeader>(layout.m_headerOffset + meshletIndex * sizeof(Core::MeshletHeader));
+    if (primitiveIndex >= header.m_primitiveCount)
+        return false;
+
+    const uint3 local = LoadPrimitive(draw, header.m_primitiveOffset + primitiveIndex, layout.m_triangleOffset);
+    indices.x = draw.m_geometry.ReadNonUniform<uint>(layout.m_remapOffset + (header.m_vertexOffset + local.x) * sizeof(uint));
+    indices.y = draw.m_geometry.ReadNonUniform<uint>(layout.m_remapOffset + (header.m_vertexOffset + local.y) * sizeof(uint));
+    indices.z = draw.m_geometry.ReadNonUniform<uint>(layout.m_remapOffset + (header.m_vertexOffset + local.z) * sizeof(uint));
+    return true;
+}
+
+
 struct ReconstructedAttributes
 {
     float3 m_worldPosition;
@@ -63,28 +85,16 @@ bool ReconstructAttributes(const MeshViewData view, const uint2 visibility, cons
                            const bool needTangent = true)
 {
     result = (ReconstructedAttributes)0;
-    const uint instanceIndex = (visibility.x & kObjectIndexMask) - 1;
-    const uint meshletIndex = DecodeMeshlet(visibility.y);
-    const uint primitiveIndex = DecodePrimitive(visibility.y);
-    if (meshletIndex >= draw.m_lodInfo.m_meshletCount)
+    uint3 indices;
+    if (!LoadVisibilityTriangle(draw, visibility.y, indices))
         return false;
 
-    const MeshletLayout layout = GetMeshletLayout(draw.m_lodInfo);
-    const Core::MeshletHeader header =
-        draw.m_geometry.Read<Core::MeshletHeader>(layout.m_headerOffset + meshletIndex * sizeof(Core::MeshletHeader));
-    if (primitiveIndex >= header.m_primitiveCount)
-        return false;
-
-    const uint3 local = LoadPrimitive(draw, header.m_primitiveOffset + primitiveIndex, layout.m_triangleOffset);
-    const uint i0 = draw.m_geometry.Read<uint>(layout.m_remapOffset + (header.m_vertexOffset + local.x) * sizeof(uint));
-    const uint i1 = draw.m_geometry.Read<uint>(layout.m_remapOffset + (header.m_vertexOffset + local.y) * sizeof(uint));
-    const uint i2 = draw.m_geometry.Read<uint>(layout.m_remapOffset + (header.m_vertexOffset + local.z) * sizeof(uint));
     float3 p0;
     float3 p1;
     float3 p2;
-    const PixelAttributes v0 = TransformVertex(draw, i0, view.m_view.m_viewProjection, needUV, needTangent, p0);
-    const PixelAttributes v1 = TransformVertex(draw, i1, view.m_view.m_viewProjection, needUV, needTangent, p1);
-    const PixelAttributes v2 = TransformVertex(draw, i2, view.m_view.m_viewProjection, needUV, needTangent, p2);
+    const PixelAttributes v0 = TransformVertex(draw, indices.x, view.m_view.m_viewProjection, needUV, needTangent, p0);
+    const PixelAttributes v1 = TransformVertex(draw, indices.y, view.m_view.m_viewProjection, needUV, needTangent, p1);
+    const PixelAttributes v2 = TransformVertex(draw, indices.z, view.m_view.m_viewProjection, needUV, needTangent, p2);
     const float2 ndcPerPixel = float2(2.0f, -2.0f) / resolution;
     const float2 ndc = pixelCenter * ndcPerPixel + float2(-1.0f, 1.0f);
 

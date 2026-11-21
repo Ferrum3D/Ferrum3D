@@ -10,6 +10,8 @@
 
 namespace FE::Graphics::Vulkan
 {
+    struct SparseTileMapper;
+
     struct ResourcePool final : public Core::ResourcePool
     {
         FE_RTTI("32B0D24A-62EB-47D5-869D-897424FD3439");
@@ -19,6 +21,9 @@ namespace FE::Graphics::Vulkan
 
         void CommitBufferMemory(Core::Buffer* buffer, const Core::ResourceCommitParams& params) override;
         void CommitTextureMemory(Core::Texture* texture, const Core::ResourceCommitParams& params) override;
+
+        //! Commits a partially resident texture, whose memory is bound by the tile mapper.
+        bool CommitSparseTexture(Core::Texture* texture, SparseTileMapper* mapper);
 
         void DecommitBufferMemory(Core::Buffer* buffer) override;
         void DecommitTextureMemory(Core::Texture* texture) override;

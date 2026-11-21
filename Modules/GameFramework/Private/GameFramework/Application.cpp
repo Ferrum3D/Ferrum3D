@@ -93,6 +93,7 @@ namespace FE::GameFramework
                                                                 renderer.GetDescriptorManager());
         IO::AssetManager::RegisterStreamer(Rtti::GetTypeID<MeshAsset>(), m_meshStreamer);
         IO::AssetManager::RegisterStreamer(Rtti::GetTypeID<TextureAsset>(), m_textureStreamer);
+        renderer.SetTextureStreamer(m_textureStreamer);
         LoadShaderAssets();
 
         m_viewport = m_device->CreateViewport(pool, graphicsQueue);
@@ -277,6 +278,7 @@ namespace FE::GameFramework
         m_shaderAssetRequests.clear();
         IO::AssetManager::Shutdown();
         Memory::DefaultDelete(m_materialStreamer);
+        Renderer::Get().SetTextureStreamer(nullptr);
         Memory::DefaultDelete(m_textureStreamer);
         Memory::DefaultDelete(m_meshStreamer);
         Memory::DefaultDelete(m_shaderPackageStreamer);

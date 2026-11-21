@@ -4,6 +4,7 @@
 #include <Graphics/Core/Vulkan/DeviceFactory.h>
 #include <Graphics/Core/Vulkan/ResourceInstance.h>
 #include <Graphics/Core/Vulkan/ResourcePool.h>
+#include <Graphics/Core/Vulkan/SparseTileMapper.h>
 
 namespace FE::Graphics::Vulkan
 {
@@ -14,24 +15,33 @@ namespace FE::Graphics::Vulkan
 
 
         uint64_t MakeFreeBucketKey(const uint64_t descHash, const Core::ResourceType type, const Core::ResourceMemory memory,
-                                   const Core::DeviceQueueType queue)
+                                   const Core::DeviceQueueType queue, const Core::DeviceQueueFlags sharedQueues)
         {
             const uint64_t typeBits = static_cast<uint64_t>(festd::to_underlying(type));
             const uint64_t memoryBits = static_cast<uint64_t>(festd::to_underlying(memory)) << 8;
             const uint64_t queueBits = static_cast<uint64_t>(festd::to_underlying(queue)) << 16;
-            return HashCombine(descHash, typeBits | memoryBits | queueBits);
+            const uint64_t sharingBits = static_cast<uint64_t>(festd::to_underlying(sharedQueues)) << 24;
+            return HashCombine(descHash, typeBits | memoryBits | queueBits | sharingBits);
         }
 
 
         uint64_t MakeFreeBucketKey(const Core::BufferDesc& desc, const Core::ResourceCommitParams& params)
         {
-            return MakeFreeBucketKey(desc.GetHash(), Core::ResourceType::kBuffer, params.m_memory, params.m_queue);
+            return MakeFreeBucketKey(desc.GetHash(),
+                                     Core::ResourceType::kBuffer,
+                                     params.m_memory,
+                                     params.m_queue,
+                                     Core::DeviceQueueFlags::kNone);
         }
 
 
         uint64_t MakeFreeBucketKey(const Core::TextureDesc& desc, const Core::ResourceCommitParams& params)
         {
-            return MakeFreeBucketKey(desc.GetHash(), Core::ResourceType::kTexture, params.m_memory, params.m_queue);
+            return MakeFreeBucketKey(desc.GetHash(),
+                                     Core::ResourceType::kTexture,
+                                     params.m_memory,
+                                     params.m_queue,
+                                     params.m_sharedQueues);
         }
 
 
@@ -39,7 +49,16 @@ namespace FE::Graphics::Vulkan
         {
             const bool isBuffer = instance->m_type == Core::ResourceType::kBuffer;
             const uint64_t descHash = isBuffer ? instance->m_bufferDesc.GetHash() : instance->m_textureDesc.GetHash();
-            return MakeFreeBucketKey(descHash, instance->m_type, instance->m_memoryStatus, ownerQueue);
+            return MakeFreeBucketKey(descHash, instance->m_type, instance->m_memoryStatus, ownerQueue, instance->m_sharedQueues);
+        }
+
+
+        bool IsSparseTexture(const Common::ResourceInstance* instance)
+        {
+            if (instance->m_type != Core::ResourceType::kTexture)
+                return false;
+
+            return Rtti::AssertCast<const TextureInstance*>(instance)->m_isSparse;
         }
     } // namespace
 
@@ -175,6 +194,45 @@ namespace FE::Graphics::Vulkan
     }
 
 
+    bool ResourcePool::CommitSparseTexture(Core::Texture* texture, SparseTileMapper* mapper)
+    {
+        const Core::TextureDesc desc = texture->GetDesc();
+        if (desc.m_dimension != Core::TextureDimension::k2D)
+            return false;
+
+        if (desc.m_sampleCount != 1 || desc.m_arraySize != 1)
+            return false;
+
+        std::unique_lock lk{ m_lock };
+
+        // Sparse instances are never reused, so they are not taken from or returned to the free resource lists. Tiles
+        // of a mip are uploaded on the copy queue while the graphics queue samples other tiles of the same mip.
+        constexpr Core::ResourceCommitParams params{
+            .m_bindFlags = Core::BarrierAccessFlags::kShaderRead | Core::BarrierAccessFlags::kCopySourceAndDest,
+            .m_memory = Core::ResourceMemory::kDeviceLocal,
+            .m_queue = Core::DeviceQueueType::kTransfer,
+            .m_sharedQueues = Core::DeviceQueueFlags::kGraphics | Core::DeviceQueueFlags::kTransfer
+        };
+        auto* instance = TextureInstance::Create(desc, params, this);
+        if (!instance->AllocateSparse(m_device))
+        {
+            TextureInstance::Delete(instance);
+            return false;
+        }
+
+        if (!mapper->AttachImage(instance))
+        {
+            instance->Invalidate(m_device);
+            TextureInstance::Delete(instance);
+            return false;
+        }
+
+        instance->m_subresourceStates.front().m_queueType = params.m_queue;
+        Common::ImplCast(texture)->AssignInstance(instance);
+        return true;
+    }
+
+
     void ResourcePool::DecommitBufferMemory(Core::Buffer* buffer)
     {
         std::unique_lock lk{ m_lock };
@@ -271,7 +329,7 @@ namespace FE::Graphics::Vulkan
         ResourceSlot& resourceSlot = m_resourceSlots[slot];
         resourceSlot.m_ownerQueue = detached.m_ownerQueue;
         resourceSlot.m_expirationFrame = m_frameIndex + (resourceInstance->m_isTransient ? 1 : 0);
-        resourceSlot.m_isReusable = detached.m_isReusable;
+        resourceSlot.m_isReusable = detached.m_isReusable && !IsSparseTexture(resourceInstance);
         m_pendingResources.set(slot);
     }
 

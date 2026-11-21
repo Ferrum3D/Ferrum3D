@@ -1,4 +1,5 @@
 #include <Shaders/Materials/EvaluateMesh.hlsli>
+#include <Shaders/Materials/TextureMapping.hlsli>
 
 struct MaterialParameters
 {
@@ -31,14 +32,16 @@ void main(uint lane : SV_GroupThreadID, uint3 dispatch : SV_GroupID)
         return;
     }
 
-    MaterialParameters material = context.m_materialParameters.Read<MaterialParameters>(0);
+    MaterialParameters material = context.m_materialParameters.ReadNonUniform<MaterialParameters>(0);
     material.Albedo.m_index = SurfaceWaveUniform(material.Albedo.m_index);
     material.Tint = SurfaceWaveUniform(material.Tint);
-    const float2 scale = context.m_instanceParameters.Read<InstanceParameters>(0).UvScale.xy;
-    const float2 uv = context.m_attributes.m_uv * scale;
-    const float2 uvDdx = context.m_attributes.m_uvDdx * scale;
-    const float2 uvDdy = context.m_attributes.m_uvDdy * scale;
-    const float3 texel = material.Albedo.SampleGrad(GLinearWrapSampler, uv, uvDdx, uvDdy).rgb;
+    // Matches the UvScale mapping that the material declares for its textures, which texture feedback reconstructs.
+    const float4 transform = context.m_instanceParameters.ReadNonUniform<InstanceParameters>(0).UvScale;
+    const float2 uv = TextureMapping::Transform(context.m_attributes.m_uv, transform);
+    const float2 uvDdx = TextureMapping::TransformGradient(context.m_attributes.m_uvDdx, transform);
+    const float2 uvDdy = TextureMapping::TransformGradient(context.m_attributes.m_uvDdy, transform);
+    const float3 texel =
+        TextureStreaming::SampleGrad(context.m_textureResidency, material.Albedo, GLinearWrapSampler, uv, uvDdx, uvDdy).rgb;
     const float3 color = texel * material.Tint.rgb;
 
     GBuffer::Unpacked surface = (GBuffer::Unpacked)0;

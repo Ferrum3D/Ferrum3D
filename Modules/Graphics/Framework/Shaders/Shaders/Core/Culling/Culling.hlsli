@@ -135,7 +135,7 @@ bool IsOccluded(DepthPyramid pyramid, ScreenBounds bounds)
     const uint2 first = min(uint2(uvMin * float2(mipSize)), mipSize - 1);
     const uint2 last = min(uint2(uvMax * float2(mipSize)), mipSize - 1);
 
-    Texture2D<float> texture = pyramid.m_texture.Get();
+    Texture2D<float> texture = pyramid.m_texture.GetNonUniform();
     const float depth0 = texture.Load(uint3(first.x, first.y, mip));
     const float depth1 = texture.Load(uint3(last.x, first.y, mip));
     const float depth2 = texture.Load(uint3(first.x, last.y, mip));

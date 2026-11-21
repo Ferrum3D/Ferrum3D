@@ -108,9 +108,9 @@ PixelAttributes TransformVertex(const MeshDrawData drawData, const uint32_t vert
                                 const bool needUV, const bool needTangent, out float3 localPosition)
 {
     const uint offset = vertexIndex * sizeof(VertexInput);
-    const float3 position = drawData.m_geometry.Read<float3>(offset);
+    const float3 position = drawData.m_geometry.ReadNonUniform<float3>(offset);
     localPosition = position;
-    const uint packedNormal = drawData.m_geometry.Read<uint>(offset + 20);
+    const uint packedNormal = drawData.m_geometry.ReadNonUniform<uint>(offset + 20);
     const float3 inputNormal = Math::Pack::A2R10G10B10UnormToRGBA32Float(packedNormal).xyz * 2.0f - 1.0f;
     const float4 worldPosition = mul(float4(position, 1.0f), drawData.m_worldTransform);
     const float3x3 normalMatrix = (float3x3)drawData.m_worldTransform;
@@ -122,11 +122,11 @@ PixelAttributes TransformVertex(const MeshDrawData drawData, const uint32_t vert
                                              cross(normalMatrix[2], normalMatrix[0]),
                                              cross(normalMatrix[0], normalMatrix[1]));
     output.m_normal = mul(inputNormal, cofactorMatrix) / determinant(normalMatrix);
-    const uint packedTangent = needTangent ? drawData.m_geometry.Read<uint>(offset + 24) : 0;
+    const uint packedTangent = needTangent ? drawData.m_geometry.ReadNonUniform<uint>(offset + 24) : 0;
     const float4 tangent = Math::Pack::A2R10G10B10UnormToRGBA32Float(packedTangent);
     const float handedness = determinant(normalMatrix) < 0.0f ? -1.0f : 1.0f;
     output.m_tangent = float4(mul(tangent.xyz * 2.0f - 1.0f, normalMatrix), (tangent.w > 0.5f ? -1.0f : 1.0f) * handedness);
-    const uint packedUV = needUV ? drawData.m_geometry.Read<uint>(offset + 12) : 0;
+    const uint packedUV = needUV ? drawData.m_geometry.ReadNonUniform<uint>(offset + 12) : 0;
     output.m_uv = needUV ? Math::Pack::RG16FloatToRG32Float(packedUV) : 0;
     output.m_materialRow = drawData.m_group.m_materialInstance.Get().m_rowIndex;
     return output;
@@ -143,8 +143,8 @@ PixelAttributes TransformAttributes(const MeshDrawData drawData, const uint32_t 
 
 uint3 LoadPrimitive(const MeshDrawData drawData, const uint32_t primitiveIndex, const uint32_t primitivesByteOffset)
 {
-    const Core::PackedTriangle packedTriangle =
-        drawData.m_geometry.Read<Core::PackedTriangle>(primitiveIndex * sizeof(Core::PackedTriangle) + primitivesByteOffset);
+    const uint32_t offset = primitiveIndex * sizeof(Core::PackedTriangle) + primitivesByteOffset;
+    const Core::PackedTriangle packedTriangle = drawData.m_geometry.ReadNonUniform<Core::PackedTriangle>(offset);
     return uint3(packedTriangle.m_index0, packedTriangle.m_index1, packedTriangle.m_index2);
 }
 

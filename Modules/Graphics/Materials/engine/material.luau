@@ -7,12 +7,24 @@ local Pipeline = require("@engine/pipeline")
 local Material = {}
 Material.__index = Material
 
+-- How the material shaders compute the coordinates of a texture. Texture feedback reconstructs the same coordinates to
+-- stream the tiles the material samples, so shaders must follow Shaders/Materials/TextureMapping.hlsli.
+export type TextureMapping = {
+    -- "Texcoord" (default) samples a mesh UV set; "Triplanar" projects world positions along X, Y and Z.
+    projection: string?,
+    uvSet: number?,
+    -- A Vector parameter that transforms the coordinates as uv * xy + zw.
+    uvTransform: string?,
+}
+
+export type Parameter = { type: string, scope: string, default: { number }?, mapping: TextureMapping? }
+
 export type Material = typeof(setmetatable(
     {} :: {
         name: string,
         specializers: { [string]: Specializer.Specializer },
         techniques: { [string]: { [string]: TechniqueContext.TechniqueDesc } },
-        parameters: { [string]: { type: string, scope: string, default: { number }? } },
+        parameters: { [string]: Parameter },
     },
     Material
 ))
@@ -54,6 +66,15 @@ function Material.parameter(self: Material, name: string, typeName: string, scop
     assert(scope == "Material" or scope == "Instance")
     assert(self.parameters[name] == nil)
     self.parameters[name] = { type = typeName, scope = scope, default = default }
+end
+
+function Material.texture(self: Material, name: string, scope: string, mapping: TextureMapping?)
+    if mapping then
+        assert(mapping.projection == nil or mapping.projection == "Texcoord" or mapping.projection == "Triplanar")
+    end
+
+    self:parameter(name, "Texture2D", scope)
+    self.parameters[name].mapping = mapping
 end
 
 local function makeTechniqueKey(specializerNames: { string }, values: { [string]: number }): string

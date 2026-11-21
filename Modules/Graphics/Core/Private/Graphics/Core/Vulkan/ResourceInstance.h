@@ -5,6 +5,7 @@
 namespace FE::Graphics::Vulkan
 {
     struct ResourcePool;
+    struct SparseImage;
 
     void TranslateBufferDesc(Core::BufferDesc bufferDesc, Core::ResourceCommitParams params, VkBufferCreateInfo& bufferCI,
                              VmaAllocationCreateInfo& allocationCI);
@@ -61,6 +62,17 @@ namespace FE::Graphics::Vulkan
         Threading::SpinLock m_viewCacheLock;
         festd::inline_vector<ViewCacheEntry, 4> m_viewCache;
 
+        //! Bookkeeping of the tile mapper for partially resident images.
+        SparseImage* m_sparse = nullptr;
+        bool m_isSparse = false;
+        bool m_concurrentSharing = false;
+
+        //! Shared images are accessed by several queues at once, which needs a layout that all of them can use.
+        [[nodiscard]] bool StaysInGeneralLayout() const
+        {
+            return m_sharedQueues != Core::DeviceQueueFlags::kNone;
+        }
+
         static TextureInstance* Create(Core::TextureDesc desc, Core::ResourceCommitParams commitParams,
                                        Core::ResourcePool* pool = nullptr);
         static void Delete(TextureInstance* instance);
@@ -68,6 +80,9 @@ namespace FE::Graphics::Vulkan
         VkImageView GetSubresourceView(const Core::Device* device, Core::TextureSubresource subresource);
 
         void Allocate(const Core::Device* device);
+
+        //! Creates a partially resident image without memory; the tile mapper binds memory to its tiles.
+        bool AllocateSparse(const Core::Device* device);
         void SetImage(const Core::Device* device, VkImage image);
         void Invalidate(const Core::Device* device);
 
@@ -78,6 +93,7 @@ namespace FE::Graphics::Vulkan
         void FlushMappedRange(Core::Device* device, uint32_t offset, uint32_t byteSize) override;
 
     private:
+        bool AllocateImage(const Core::Device* device, bool sparse);
         void InitWholeImageView(const Core::Device* device);
     };
 

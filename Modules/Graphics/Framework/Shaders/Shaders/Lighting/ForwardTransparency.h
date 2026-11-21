@@ -6,6 +6,9 @@ FE_HOST_BEGIN_NAMESPACE(FE::Graphics)
     {
         ConstantsPtr<ViewLighting> m_lighting;
         RWStructuredBufferDescriptor<uint32_t> m_shadowFeedback;
+        RWStructuredBufferDescriptor<uint32_t> m_textureFeedback;
+        //! Selects the pixel of every 4x4 block that records feedback; see TextureFeedback::GetPhaseOffset.
+        uint32_t m_textureFeedbackPhase;
         FE_RTTI_Reflect("1B514CE8-CE70-4E01-B050-D411650650BE");
     };
 

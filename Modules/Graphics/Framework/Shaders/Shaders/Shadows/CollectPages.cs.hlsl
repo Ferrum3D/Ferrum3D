@@ -1,6 +1,6 @@
-#include <Shaders/Shadows/SunShadow.h>
+#include <Shaders/Shadows/Shadows.h>
 
-[[vk::push_constant]] SunShadowCollectConstants GConstants;
+[[vk::push_constant]] ShadowCollectConstants GConstants;
 
 uint AppendIndex(const uint counter)
 {
@@ -11,20 +11,20 @@ uint AppendIndex(const uint counter)
 }
 
 
-FE_NUM_THREADS(kSunShadowThreadCount, 1, 1)
+FE_NUM_THREADS(kShadowThreadCount, 1, 1)
 void main(uint3 thread : SV_DispatchThreadID)
 {
     const uint physicalPage = thread.x;
-    if (physicalPage >= kSunShadowPhysicalPageCount)
+    if (physicalPage >= kShadowPhysicalPageCount)
         return;
 
     const uint owner = GConstants.m_owners.Load(physicalPage);
-    if (owner == kSunShadowNoOwner)
+    if (owner == kShadowNoOwner)
     {
-        GConstants.m_freePages.Store(AppendIndex(kSunShadowFreeCounter), physicalPage);
+        GConstants.m_freePages.Store(AppendIndex(kShadowFreeCounter), physicalPage);
         return;
     }
 
-    if ((GConstants.m_pageTable.Load(owner) & kSunShadowPageRequested) == 0)
-        GConstants.m_evictablePages.Store(AppendIndex(kSunShadowEvictableCounter), physicalPage);
+    if ((GConstants.m_pageTable.Load(owner) & kShadowPageRequested) == 0)
+        GConstants.m_evictablePages.Store(AppendIndex(kShadowEvictableCounter), physicalPage);
 }

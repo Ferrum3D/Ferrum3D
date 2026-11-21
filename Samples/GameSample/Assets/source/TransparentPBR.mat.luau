@@ -4,6 +4,7 @@ local Pipeline = require("@engine/pipeline")
 local material = Material.new("TransparentPBR")
 material:parameter("BaseColor", "Vector", "Material", { 0.15, 0.6, 0.85, 0.35 })
 material:parameter("Properties", "Vector", "Material", { 0.22, 0.0, 0.0, 0.0 })
+material:texture("BaseColorTexture", "Material")
 material:technique("ForwardTransparency", function(t, ctx)
     t.renderTargetFormats = { "R16G16B16A16_SFLOAT", "R16_SFLOAT", "R8_UNORM" }
     t.depthTargetFormat = "D32_SFLOAT"
@@ -27,7 +28,7 @@ material:technique("ForwardTransparency", function(t, ctx)
     t.targetBlends = { accumulation, revealage, reactive }
     return true
 end)
--- Requests the sun shadow pages that the forward pass samples, since transparent surfaces are absent from the depth.
+-- Requests the directional shadow pages that the forward pass samples, since transparent surfaces are absent from the depth.
 material:technique("ShadowPageMark", function(t, ctx)
     t.depthTargetFormat = "D32_SFLOAT"
     t.rasterization = Pipeline.RasterizationState.fillBackCull()

@@ -1,15 +1,13 @@
 #include <GameFramework/Graphics/MeshSceneBridge.h>
-#include <Graphics/Assets/Streamers.h>
+#include <Graphics/Assets/MeshStreamer.h>
 #include <Graphics/Materials/MaterialInstance.h>
 #include <Graphics/Passes/DrawTags.h>
 
 namespace FE::GameFramework
 {
-    MeshSceneBridge::MeshSceneBridge(Graphics::MeshSceneModule* module, Graphics::MeshStreamer* meshes,
-                                     Graphics::TextureStreamer* textures)
+    MeshSceneBridge::MeshSceneBridge(Graphics::MeshSceneModule* module, Graphics::MeshStreamer* meshes)
         : m_module(module)
         , m_meshes(meshes)
-        , m_textures(textures)
     {
     }
 
@@ -41,16 +39,6 @@ namespace FE::GameFramework
                     return Framework::LifecycleResult::kFailed;
 
                 bounds = Math::Union(bounds, submesh.m_bounds);
-            }
-        }
-
-        if (m_textures)
-        {
-            for (const auto& parameter : material->m_parameters)
-            {
-                const auto texture = parameter.m_texture.GetAssetHandle().Read();
-                if (texture)
-                    m_textures->SetResidentMip(*texture.Get(), 0);
             }
         }
 

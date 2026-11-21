@@ -4,6 +4,16 @@
 
 namespace FE::Graphics::Core
 {
+    struct SparseTileMapper;
+
+    //! The process budget and usage of the local video memory segment group, as reported by the OS.
+    struct VideoMemoryBudget final
+    {
+        uint64_t m_budget = std::numeric_limits<uint64_t>::max();
+        uint64_t m_usage = 0;
+    };
+
+
     struct ComputeCapabilities final
     {
         uint32_t m_waveLaneCount = 0;
@@ -19,11 +29,19 @@ namespace FE::Graphics::Core
 
         [[nodiscard]] virtual ComputeCapabilities GetComputeCapabilities() const = 0;
 
+        //! Queries the OS, so callers cache the result; ConsumeVideoMemoryBudgetChange tells when the budget changed.
+        [[nodiscard]] virtual VideoMemoryBudget QueryVideoMemoryBudget() const = 0;
+
+        //! Returns true once after each OS notification that the video memory budget changed.
+        virtual bool ConsumeVideoMemoryBudgetChange() = 0;
+
         virtual void WaitIdle() = 0;
         virtual void EndFrame() = 0;
 
         virtual Rc<GraphicsQueue> CreateGraphicsQueue() = 0;
         virtual Rc<AsyncCopyQueue> CreateAsyncCopyQueue() = 0;
+        //! Returns null when the device cannot bind partially resident textures.
+        virtual Rc<SparseTileMapper> CreateSparseTileMapper() = 0;
         virtual Rc<Fence> CreateFence(uint64_t initialValue) = 0;
         virtual Rc<DescriptorManager> CreateDescriptorManager() = 0;
         virtual Rc<ResourcePool> CreateResourcePool(GraphicsQueue* graphicsQueue, AsyncCopyQueue* asyncCopyQueue) = 0;

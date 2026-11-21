@@ -754,10 +754,10 @@ TEST(GlobalLighting, RejectsInvalidPhysicalParameters)
     parameters.m_atmosphere.m_groundAlbedo.x = -1;
     EXPECT_FALSE(parameters.Validate());
     parameters = {};
-    parameters.m_directionalLightOrientation = Quaternion::kZero;
+    parameters.m_directionalLight.m_orientation = Quaternion::kZero;
     EXPECT_FALSE(parameters.Validate());
     parameters = {};
-    parameters.m_directionalLightIlluminanceLux = -1;
+    parameters.m_directionalLight.m_illuminanceLux = -1;
     EXPECT_FALSE(parameters.Validate());
 }
 
@@ -765,26 +765,26 @@ TEST(GlobalLighting, RejectsInvalidPhysicalParameters)
 TEST(GlobalLighting, PacksOrientationAndPhysicalUnitsForGpu)
 {
     Graphics::GlobalLightingParameters parameters;
-    parameters.m_directionalLightOrientation = Quaternion::RotationY(1.57079632679f) * 2.0f;
-    parameters.m_directionalLightColor = PackedVector3F(0.25f, 0.5f, 1);
-    parameters.m_directionalLightIlluminanceLux = 32000;
+    parameters.m_directionalLight.m_orientation = Quaternion::RotationY(1.57079632679f) * 2.0f;
+    parameters.m_directionalLight.m_color = PackedVector3F(0.25f, 0.5f, 1);
+    parameters.m_directionalLight.m_illuminanceLux = 32000;
     parameters.m_atmosphere.m_turbidity = 7;
     const auto data = parameters.BuildRenderData();
     EXPECT_NEAR(data.m_directionIlluminance.x, 1, 0.00001f);
     EXPECT_NEAR(data.m_directionIlluminance.y, 0, 0.00001f);
     EXPECT_NEAR(data.m_directionIlluminance.z, 0, 0.00001f);
     EXPECT_FLOAT_EQ(data.m_directionIlluminance.w, 32000);
-    EXPECT_FLOAT_EQ(data.m_colorSunRadius.x, 0.25f);
+    EXPECT_FLOAT_EQ(data.m_colorAngularRadius.x, 0.25f);
     EXPECT_GT(data.m_skyRadiance.x, 0);
-    EXPECT_GT(data.m_sunIlluminance.x, 0);
+    EXPECT_GT(data.m_directionalIlluminance.x, 0);
 }
 
 
 TEST(GlobalLighting, ServiceConfigurationRoundTripsAndAppliesAtRuntime)
 {
     Graphics::GlobalLightingParameters parameters;
-    parameters.m_directionalLightIlluminanceLux = 25000;
-    parameters.m_directionalLightColor = PackedVector3F(1, 0.8f, 0.5f);
+    parameters.m_directionalLight.m_illuminanceLux = 25000;
+    parameters.m_directionalLight.m_color = PackedVector3F(1, 0.8f, 0.5f);
     parameters.m_atmosphere.m_turbidity = 7.0f;
     const auto descriptor = WorldServiceDescriptor::Create<WorldGraphicsSceneService>(parameters);
     IO::WriteOnlyMemoryStream stream;
@@ -810,15 +810,15 @@ TEST(GlobalLighting, ServiceConfigurationRoundTripsAndAppliesAtRuntime)
     world.AddService(service);
     ASSERT_EQ(world.GetServices().size(), 1);
     EXPECT_EQ(world.GetServices().front(), &service);
-    EXPECT_FLOAT_EQ(service.CaptureConfiguration().m_directionalLightIlluminanceLux, 25000);
+    EXPECT_FLOAT_EQ(service.CaptureConfiguration().m_directionalLight.m_illuminanceLux, 25000);
 
-    parameters.m_directionalLightIlluminanceLux = 9000;
+    parameters.m_directionalLight.m_illuminanceLux = 9000;
     Rtti::Any changed;
     changed.Emplace<Graphics::GlobalLightingParameters>(parameters);
     EXPECT_TRUE(type.m_applyConfiguration(&service, changed));
     const auto captured = type.m_captureConfiguration(&service);
     ASSERT_TRUE(captured.Is<Graphics::GlobalLightingParameters>());
-    EXPECT_FLOAT_EQ(captured.TryGet<Graphics::GlobalLightingParameters>()->m_directionalLightIlluminanceLux, 9000);
+    EXPECT_FLOAT_EQ(captured.TryGet<Graphics::GlobalLightingParameters>()->m_directionalLight.m_illuminanceLux, 9000);
 
     parameters.m_atmosphere.m_turbidity = -1;
     changed.Emplace<Graphics::GlobalLightingParameters>(parameters);

@@ -18,6 +18,8 @@ namespace FE::Graphics::Core
             kCopyBufferContinuation,
             kUploadBuffer,
             kUploadTexture,
+            kUploadTextureRegion,
+            kCopyTexture,
         };
 
 
@@ -69,6 +71,30 @@ namespace FE::Graphics::Core
             TextureSubresource m_subresource;
             const Texture* m_texture;
             const void* m_data;
+        };
+
+
+        //! Uploads a texel rectangle of one mip. The source holds the rows of the whole mip, m_sourceRowPitch bytes apart.
+        struct AsyncUploadTextureRegionCommand final
+        {
+            AsyncCopyCommandType m_type;
+            uint32_t m_sourceOffset;
+            uint32_t m_sourceRowPitch;
+            TextureSubresource m_subresource;
+            Vector2UInt m_offset;
+            Vector2UInt m_extent;
+            const Texture* m_texture;
+            const void* m_data;
+        };
+
+
+        struct AsyncCopyTextureCommand final
+        {
+            AsyncCopyCommandType m_type;
+            TextureSubresource m_sourceSubresource;
+            TextureSubresource m_destinationSubresource;
+            const Texture* m_source;
+            const Texture* m_destination;
         };
     } // namespace InternalAsyncCopyCommands
 
@@ -135,6 +161,17 @@ namespace FE::Graphics::Core
                           uint32_t size);
 
         void UploadTexture(const Texture* texture, const void* data, uint32_t sourceOffset, TextureSubresource subresource);
+
+        //! @param sourceOffset The offset of the first block of the rectangle in the data.
+        //! @param sourceRowPitch The byte distance between block rows in the data.
+        void UploadTextureRegion(const Texture* texture, const void* data, uint32_t sourceOffset, uint32_t sourceRowPitch,
+                                 TextureSubresource subresource, Vector2UInt offset, Vector2UInt extent);
+
+        //! Copies mips between textures of the same format; the subresources must match in size. Other queues may sample
+        //! the source during the copy, so it must be shared with the copy queue (ResourceCommitParams::m_sharedQueues),
+        //! and they must not write it.
+        void CopyTexture(const Texture* source, TextureSubresource sourceSubresource, const Texture* destination,
+                         TextureSubresource destinationSubresource);
 
         AsyncCopyCommandList Build(WaitGroup* signalWaitGroup = nullptr);
 

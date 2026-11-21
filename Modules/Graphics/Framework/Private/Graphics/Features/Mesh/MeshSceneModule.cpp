@@ -1,5 +1,6 @@
 #include <Core/Jobs/Jobs.h>
 #include <Core/Memory/FiberTempAllocator.h>
+#include <Graphics/Assets/TextureStreamer.h>
 #include <Graphics/Core/Device.h>
 #include <Graphics/Core/FrameGraph/FrameGraph.h>
 #include <Graphics/Core/GraphicsQueue.h>
@@ -8,15 +9,18 @@
 #include <Graphics/Features/Mesh/MeshSceneModule.h>
 #include <Graphics/Passes/DrawTags.h>
 #include <Graphics/Passes/RendererPassCommon.h>
+#include <Graphics/Passes/TextureFeedbackPass.h>
 #include <Graphics/RendererImpl.h>
 #include <Graphics/Scene/GpuMeshWorkBuilder.h>
 #include <Graphics/Scene/RenderBatch.h>
 #include <Graphics/Scene/SurfaceEvaluation.h>
 #include <Graphics/Tables/MaterialInstanceTable.h>
+#include <Graphics/Tables/MaterialTextureTable.h>
 #include <Graphics/Tables/MeshGroupTable.h>
 #include <Graphics/Tables/MeshInstanceTable.h>
 #include <Graphics/Tables/MeshLodInfoTable.h>
 
+#include <Shaders/Materials/TextureMapping.h>
 #include <Shaders/Passes/MeshPass/IndirectArguments.h>
 #include <Shaders/Passes/MeshPass/MeshPass.h>
 #include <Shaders/Passes/Visibility/Contracts.h>
@@ -25,6 +29,23 @@ namespace FE::Graphics
 {
     namespace
     {
+        struct MaterialTexture final
+        {
+            IO::AssetRead<TextureAsset> m_texture;
+            uint32_t m_mapping = kTextureMappingUnsupported;
+        };
+
+
+        bool IsTextureRowCurrent(const MaterialTextureTable::Row& row, const MaterialTexture& texture)
+        {
+            const TextureAsset& asset = *texture.m_texture.Get();
+            if (row.m_descriptor.Get() != asset.m_descriptorIndex || row.m_mapping.Get() != texture.m_mapping)
+                return false;
+
+            return row.m_feedbackOffset.Get() == asset.m_feedbackOffset && row.m_tileShift.Get() == asset.m_feedbackTileShift;
+        }
+
+
         template<class TFunction>
         void RunMeshJobs(const uint32_t count, const TFunction& function, const uint32_t grainSize = 32)
         {
@@ -118,7 +139,7 @@ namespace FE::Graphics
         }
 
 
-        Culling::Stats ConvertCullingStats(const uint32_t (&values)[MeshPass::CullStat::kCount])
+        Culling::Stats ConvertCullingStats(const festd::array<uint32_t, MeshPass::CullStat::kCount>& values)
         {
             Culling::Stats stats;
             stats.m_instanceCandidates = values[MeshPass::CullStat::kInstanceCandidates];
@@ -208,6 +229,21 @@ namespace FE::Graphics
 
             festd::inline_vector<Entry, 2> m_entries;
         };
+
+
+        uint32_t GetTextureRefinement(const MaterialInstanceAsset& material)
+        {
+            uint32_t refinement = 0;
+            for (const MaterialParameterValue& parameter : material.m_parameters)
+            {
+                const auto handle = parameter.m_texture.GetAssetHandle();
+                const IO::AssetRead<TextureAsset> texture = handle.Read();
+                if (texture)
+                    refinement += texture->m_refinementCount;
+            }
+
+            return refinement;
+        }
     } // namespace
 
 
@@ -239,6 +275,7 @@ namespace FE::Graphics
         m_meshGroupTable = Memory::DefaultNew<MeshGroupTable>(database);
         m_meshInstanceTable = Memory::DefaultNew<MeshInstanceTable>(database);
         m_materialInstanceTable = Memory::DefaultNew<MaterialInstanceTable>(database);
+        m_materialTextureTable = Memory::DefaultNew<MaterialTextureTable>(database);
         m_batchTable = Memory::DefaultNew<MeshBatchTable>(database);
         m_memberTable = Memory::DefaultNew<MeshMemberTable>(database);
         m_meshletVisibilityAllocator.Setup(kMeshletVisibilityArenaWords);
@@ -774,9 +811,18 @@ namespace FE::Graphics
         sceneData.m_groups = m_meshGroupTable->GetInstance();
         sceneData.m_lods = m_meshLodInfoTable->GetInstance();
         sceneData.m_materials = m_materialInstanceTable->GetInstance();
+        sceneData.m_materialTextures = m_materialTextureTable->GetInstance();
         sceneData.m_batches = m_batchTable->GetInstance();
         sceneData.m_members = m_memberTable->GetInstance();
         sceneData.m_visibilityType = m_visibilityType;
+        if (const TextureStreamer* streamer = Rtti::AssertCast<RendererImpl*>(m_scene->GetRenderer())->GetTextureStreamer())
+        {
+            if (const TextureResidencyTable* residency = streamer->GetResidencyTable())
+            {
+                sceneData.m_textureResidency = residency->GetInstance();
+                sceneData.m_textureResidencyMaps = streamer->GetResidencyMapTable()->GetInstance();
+            }
+        }
 
         m_sceneData = graph.CreateConstants(sceneData);
 
@@ -857,6 +903,8 @@ namespace FE::Graphics
         CollectCullDispatches(culling, DrawTagMask(~UINT64_C(0)));
         const auto viewConstants = CreateMeshViewData(graph, blackboard, culling);
         blackboard.Add<ConstantsPtr<MeshPass::MeshViewData>>(viewConstants);
+        if (auto* feedback = blackboard.TryGet<TextureFeedback::Sources>())
+            feedback->m_sources[m_visibilityType].m_geometry = m_sceneData;
 
         // An occluder pyramid replaces the two phases with a single one, matching Visibility::AddPasses.
         const bool isOcclusionCulled = culling.m_settings.IsOcclusionCullingEnabled();
@@ -1191,10 +1239,7 @@ namespace FE::Graphics
 
         // Without a stats buffer the culling passes skip their counters, the clearing upload and the readback copy.
         state->m_stats.Reset();
-        const CullingStatsReadback* freeReadback = festd::find_if(state->m_readbacks, [](const CullingStatsReadback& readback) {
-            return !readback.m_isPending;
-        });
-        if (freeReadback == state->m_readbacks.end() || m_frameIndex < state->m_nextStatsFrameIndex)
+        if (!state->m_statsReadback.CanSchedule() || m_frameIndex < state->m_nextStatsFrameIndex)
             return *state;
 
         constexpr uint32_t kStatsByteSize = MeshPass::CullStat::kCount * sizeof(uint32_t);
@@ -1244,13 +1289,7 @@ namespace FE::Graphics
                 return false;
 
             // Keep readback buffers alive until the GPU no longer writes them.
-            for (const CullingStatsReadback& readback : state->m_readbacks)
-            {
-                if (readback.m_isPending && !readback.m_fence.IsReady())
-                    return false;
-            }
-
-            return true;
+            return !state->m_statsReadback.IsInFlight();
         };
 
         festd::erase_if(m_viewCullingStates, isUnused);
@@ -1259,26 +1298,9 @@ namespace FE::Graphics
 
     void MeshSceneModule::ResolveCullingStats(ViewCullingState& state, Culling::Stats* output) const
     {
-        // Fences complete in submission order, so the last completed readback holds the newest statistics.
-        CullingStatsReadback* latest = nullptr;
-        for (CullingStatsReadback& readback : state.m_readbacks)
-        {
-            if (!readback.m_isPending || !readback.m_fence.IsReady())
-                continue;
-
-            readback.m_isPending = false;
-            if (latest == nullptr || readback.m_fence.m_value > latest->m_fence.m_value)
-                latest = &readback;
-        }
-
-        if (latest == nullptr || output == nullptr)
+        CullingStatValues values;
+        if (!state.m_statsReadback.TryGetLatestValue(values) || output == nullptr)
             return;
-
-        uint32_t values[MeshPass::CullStat::kCount];
-        const auto* mapped = static_cast<const uint32_t*>(latest->m_buffer->Map());
-        latest->m_buffer->InvalidateMappedRange(0, sizeof(values));
-        memcpy(values, mapped, sizeof(values));
-        latest->m_buffer->Unmap();
 
         *output = ConvertCullingStats(values);
     }
@@ -1287,11 +1309,8 @@ namespace FE::Graphics
     void MeshSceneModule::ResetIdleCullingStats(const ViewCullingState& state, Culling::Stats* output) const
     {
         // Readbacks of the frames that still drew arrive first; the counters are zero once none is left.
-        for (const CullingStatsReadback& readback : state.m_readbacks)
-        {
-            if (readback.m_isPending)
-                return;
-        }
+        if (state.m_statsReadback.HasPending())
+            return;
 
         *output = {};
         output->m_isValid = true;
@@ -1303,28 +1322,8 @@ namespace FE::Graphics
         if (state.m_stats == nullptr)
             return;
 
-        // Skip this frame when every readback is still in flight.
-        CullingStatsReadback* readback = festd::find_if(state.m_readbacks, [](const CullingStatsReadback& candidate) {
-            return !candidate.m_isPending;
-        });
-        if (readback == state.m_readbacks.end())
-            return;
-
-        if (readback->m_buffer == nullptr)
-        {
-            constexpr uint32_t kStatsByteSize = MeshPass::CullStat::kCount * sizeof(uint32_t);
-            readback->m_buffer = Core::Buffer::CreateByteAddress(graph.GetDevice(), "MeshCullStatsReadback", kStatsByteSize);
-
-            Core::ResourceCommitParams commitParams;
-            commitParams.m_memory = Core::ResourceMemory::kHostRandomAccess;
-            commitParams.m_bindFlags = Core::BarrierAccessFlags::kCopyDest;
-            graph.GetResourcePool()->CommitBufferMemory(readback->m_buffer.Get(), commitParams);
-        }
-
-        RendererImpl* renderer = Rtti::AssertCast<RendererImpl*>(m_scene->GetRenderer());
-        graph.AddCopyPass(Core::BufferView(readback->m_buffer.Get()), Core::BufferView(state.m_stats.Get()));
-        readback->m_fence = renderer->GetGraphicsQueue()->GetCurrentFence();
-        readback->m_isPending = true;
+        // The copy is skipped in frames whose readbacks are all still in flight.
+        state.m_statsReadback.Schedule(graph, Core::BufferView(state.m_stats.Get()), "MeshCullStatsReadback");
     }
 
 
@@ -1407,6 +1406,7 @@ namespace FE::Graphics
         meshGroup->m_materialRef = m_materialInstanceTable->AllocateRow();
 
         const auto materialRow = m_materialInstanceTable->WriteRow(meshGroup->m_materialRef);
+        materialRow.m_textures.Get() = {};
         materialRow.m_evaluationSlot.Get() = kInvalidIndex;
         materialRow.m_shadingSlot.Get() = kInvalidIndex;
 
@@ -1451,6 +1451,21 @@ namespace FE::Graphics
         const bool meshChanged = group->m_meshGeneration != meshGeneration || group->m_buffer.Get() != mesh->m_buffer.Get()
             || group->m_residentLod != mesh->m_residentLod;
         const bool materialChanged = group->m_materialGeneration != materialGeneration;
+        if (materialChanged)
+            group->m_shadowsSampleMaterial = material->m_runtime->ReadsMaterialInPixelShader(Env::Name("ShadowDepth"));
+
+        const uint32_t textureRefinement = group->m_shadowsSampleMaterial ? GetTextureRefinement(*material.Get()) : 0;
+        if (materialChanged || group->m_textureRefinement != textureRefinement)
+        {
+            // Dirty bounds publish static changes, which redraw the shadow pages the instances cast into.
+            for (const MeshHandle handle : group->m_instances)
+                m_boundsDirty.set(m_instances[handle.m_value].m_batch->m_tableRef.m_rowIndex);
+
+            group->m_textureRefinement = textureRefinement;
+        }
+
+        UpdateMaterialTextures(group->m_materialRef, *material.Get());
+
         if (!meshChanged && !materialChanged)
             return;
 
@@ -1581,6 +1596,68 @@ namespace FE::Graphics
     }
 
 
+    void MeshSceneModule::UpdateMaterialTextures(const DB::Ref<MaterialInstanceTable> materialRef,
+                                                 const MaterialInstanceAsset& material)
+    {
+        TextureStreamer* streamer = Rtti::AssertCast<RendererImpl*>(m_scene->GetRenderer())->GetTextureStreamer();
+        festd::inline_vector<MaterialTexture, 8> textures;
+        for (const MaterialParameterValue& parameter : material.m_parameters)
+        {
+            auto texture = parameter.m_texture.GetAssetHandle().Read();
+            if (!texture || texture->m_descriptorIndex == kInvalidIndex)
+                continue;
+
+            if (texture->m_desc.m_arraySize != 1 || texture->m_desc.m_dimension != Core::TextureDimension::k2D)
+                continue;
+
+            if (textures.size() == MaterialTextureTable::kRowsPerPage)
+                break;
+
+            // Material shaders record feedback for these textures and clamp their LOD to the resident tiles. Feedback
+            // cannot request the tiles of unsupported mappings, so those textures stay fully resident.
+            const uint32_t mapping = material.m_runtime->GetTextureMapping(parameter.m_name);
+            if (streamer && mapping != kTextureMappingUnsupported)
+                streamer->RegisterFeedbackConsumer(*texture.Get());
+
+            textures.push_back({ std::move(texture), mapping });
+        }
+
+        const MaterialInstanceTable::Row current = m_materialInstanceTable->ReadRow(materialRef);
+        DB::Slice<MaterialTextureTable> slice = current.m_textures.Get();
+        bool isRowChanged = slice.m_count != textures.size();
+        for (uint32_t index = 0; index < textures.size() && !isRowChanged; ++index)
+        {
+            const auto textureRow = m_materialTextureTable->ReadRow(DB::Ref<MaterialTextureTable>{ slice.m_rowIndex + index });
+            isRowChanged = !IsTextureRowCurrent(textureRow, textures[index]);
+        }
+
+        if (!isRowChanged)
+            return;
+
+        if (slice.m_count != textures.size())
+        {
+            if (slice.m_count != 0)
+                m_materialTextureTable->Free(slice);
+
+            slice = textures.empty() ? DB::Slice<MaterialTextureTable>{} : m_materialTextureTable->AllocateRows(textures.size());
+        }
+
+        const MaterialInstanceTable::RWRow row = m_materialInstanceTable->WriteRow(materialRef);
+        row.m_textures.Get() = slice;
+        for (uint32_t index = 0; index < textures.size(); ++index)
+        {
+            const TextureAsset& texture = *textures[index].m_texture.Get();
+            const auto textureRow = m_materialTextureTable->WriteRow(DB::Ref<MaterialTextureTable>{ slice.m_rowIndex + index });
+            textureRow.m_descriptor.Get() = texture.m_descriptorIndex;
+            textureRow.m_feedbackOffset.Get() = texture.m_feedbackOffset;
+            textureRow.m_size.Get() = texture.m_desc.GetSize2D();
+            textureRow.m_mipCount.Get() = texture.m_desc.m_mipSliceCount;
+            textureRow.m_tileShift.Get() = texture.m_feedbackTileShift;
+            textureRow.m_mapping.Get() = textures[index].m_mapping;
+        }
+    }
+
+
     void MeshSceneModule::ReleaseGroupPipelines(MeshGroup* group)
     {
         const auto row = m_materialInstanceTable->WriteRow(group->m_materialRef);
@@ -1604,6 +1681,10 @@ namespace FE::Graphics
             m_meshLodInfoTable->Free(group->m_lodsRef);
 
         ReleaseGroupPipelines(group);
+        const auto textures = m_materialInstanceTable->ReadRow(group->m_materialRef).m_textures.Get();
+        if (textures.m_count != 0)
+            m_materialTextureTable->Free(textures);
+
         m_materialInstanceTable->Free(group->m_materialRef);
         m_meshGroupTable->Free(group->m_tableRef);
         Memory::DefaultDelete(group);

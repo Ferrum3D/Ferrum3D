@@ -8,10 +8,10 @@ local Pipeline = require("@engine/pipeline")
 local material = Material.new("AlphaTestedPBR")
 local twoSided = material:specBool("TwoSided", true)
 
-material:parameter("BaseColor", "Texture2D", "Material")
+material:texture("BaseColor", "Material")
 material:parameter("AlphaCutoff", "Scalar", "Material", { 0.5 })
-material:parameter("Normal", "Texture2D", "Material")
-material:parameter("Roughness", "Texture2D", "Material")
+material:texture("Normal", "Material")
+material:texture("Roughness", "Material")
 
 local function setCull(t, ctx)
     t.rasterization = Pipeline.RasterizationState.fillBackCull()

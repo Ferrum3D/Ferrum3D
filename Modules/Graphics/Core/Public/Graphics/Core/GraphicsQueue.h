@@ -1,11 +1,11 @@
-#pragma once
+﻿#pragma once
 #include <Graphics/Core/Fence.h>
+#include <Graphics/Core/Texture.h>
 #include <festd/span.h>
 
 namespace FE::Graphics::Core
 {
     struct Buffer;
-    struct Texture;
     struct Viewport;
 
     struct GraphicsQueue : public Memory::RefCountedObjectBase
@@ -21,9 +21,16 @@ namespace FE::Graphics::Core
 
         virtual FenceSyncPoint GetCurrentFence() const = 0;
 
-        // Queue a transfer-owned asset for acquisition before the next frame's draw commands.
+        //! The fence of the latest frame begun with BeginFrame. Once it completes, every frame that could have used a
+        //! descriptor or table snapshot taken before the call has finished.
+        virtual FenceSyncPoint GetLatestFrameFence() const = 0;
+
+        //! Acquires a resource released by the copy queue before the draws of the next frame, which completes the
+        //! queue family ownership transfer of the upload.
         virtual void PublishShaderRead(Buffer* buffer) = 0;
-        virtual void PublishShaderRead(Texture* texture) = 0;
+
+        //! Returns the fence of the first frame that may sample the texture.
+        virtual FenceSyncPoint PublishShaderRead(TextureView texture) = 0;
 
         //! Reserve the frame timeline; command storage waits are deferred until recording starts.
         virtual void BeginFrame() = 0;

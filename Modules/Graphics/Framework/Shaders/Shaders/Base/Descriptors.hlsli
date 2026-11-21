@@ -1,6 +1,12 @@
 #pragma once
 #include <Shaders/Base/BaseTypes.hlsli>
 
+//! Descriptor wrappers index the descriptor heap with an index that must be uniform across the wave. Their NonUniform
+//! variants decorate the index as non-uniform, for descriptors that may differ between the lanes of a wave, such as the
+//! textures of materials. The NonUniform variants are also valid for uniform indices, and loops use them for that: the AMD
+//! compiler keeps the descriptors of undecorated accesses in a loop in vector registers, while decorated accesses with a
+//! uniform index load them into scalar registers where they are used.
+
 template<class TResource, class T, uint TDim>
 struct ImageSRVDescriptorBase
 {
@@ -9,9 +15,19 @@ struct ImageSRVDescriptorBase
         return Get().Sample(s, location);
     }
 
+    T SampleNonUniform(SamplerState s, vector<float, TDim> location)
+    {
+        return GetNonUniform().Sample(s, location);
+    }
+
     T SampleLevel(SamplerState s, vector<float, TDim> location, float lod)
     {
         return Get().SampleLevel(s, location, lod);
+    }
+
+    T SampleLevelNonUniform(SamplerState s, vector<float, TDim> location, float lod)
+    {
+        return GetNonUniform().SampleLevel(s, location, lod);
     }
 
     T SampleGrad(SamplerState s, vector<float, TDim> location, vector<float, TDim> ddx, vector<float, TDim> ddy)
@@ -19,9 +35,43 @@ struct ImageSRVDescriptorBase
         return Get().SampleGrad(s, location, ddx, ddy);
     }
 
+    T SampleGradNonUniform(SamplerState s, vector<float, TDim> location, vector<float, TDim> ddx, vector<float, TDim> ddy)
+    {
+        return GetNonUniform().SampleGrad(s, location, ddx, ddy);
+    }
+
+    //! minLod is the most detailed LOD any sample may use. It becomes the MinLod operand, which needs the
+    //! shaderResourceMinLod device feature.
+    T SampleGrad(SamplerState s, vector<float, TDim> location, vector<float, TDim> ddx, vector<float, TDim> ddy,
+                 float minLod)
+    {
+        return Get().SampleGrad(s, location, ddx, ddy, (vector<int, TDim>)0, minLod);
+    }
+
+    T SampleGradNonUniform(SamplerState s, vector<float, TDim> location, vector<float, TDim> ddx, vector<float, TDim> ddy,
+                           float minLod)
+    {
+        return GetNonUniform().SampleGrad(s, location, ddx, ddy, (vector<int, TDim>)0, minLod);
+    }
+
+    T SampleBias(SamplerState s, vector<float, TDim> location, float bias, float minLod)
+    {
+        return Get().SampleBias(s, location, bias, (vector<int, TDim>)0, minLod);
+    }
+
+    T SampleBiasNonUniform(SamplerState s, vector<float, TDim> location, float bias, float minLod)
+    {
+        return GetNonUniform().SampleBias(s, location, bias, (vector<int, TDim>)0, minLod);
+    }
+
     T Load(vector<uint, TDim + 1> location)
     {
         return Get().Load(location);
+    }
+
+    T LoadNonUniform(vector<uint, TDim + 1> location)
+    {
+        return GetNonUniform().Load(location);
     }
 
     bool IsValid()
@@ -30,6 +80,12 @@ struct ImageSRVDescriptorBase
     }
 
     TResource Get()
+    {
+        TResource resource = ResourceDescriptorHeap[m_index];
+        return resource;
+    }
+
+    TResource GetNonUniform()
     {
         TResource resource = ResourceDescriptorHeap[NonUniformResourceIndex(m_index)];
         return resource;
@@ -58,9 +114,19 @@ struct ImageUAVDescriptorBase
         Get()[location] = value;
     }
 
+    void StoreNonUniform(vector<uint, TDim> location, T value)
+    {
+        GetNonUniform()[location] = value;
+    }
+
     T Load(vector<uint, TDim> location)
     {
         return Get().Load(location);
+    }
+
+    T LoadNonUniform(vector<uint, TDim> location)
+    {
+        return GetNonUniform().Load(location);
     }
 
     bool IsValid()
@@ -69,6 +135,12 @@ struct ImageUAVDescriptorBase
     }
 
     TResource Get()
+    {
+        TResource resource = ResourceDescriptorHeap[m_index];
+        return resource;
+    }
+
+    TResource GetNonUniform()
     {
         TResource resource = ResourceDescriptorHeap[NonUniformResourceIndex(m_index)];
         return resource;
@@ -101,12 +173,23 @@ struct BufferSRVDescriptorBase
         return Get()[index];
     }
 
+    T LoadNonUniform(uint index) FE_CONST
+    {
+        return GetNonUniform()[index];
+    }
+
     bool IsValid() FE_CONST
     {
         return m_index != kInvalidIndex;
     }
 
     TResource Get() FE_CONST
+    {
+        TResource resource = ResourceDescriptorHeap[m_index];
+        return resource;
+    }
+
+    TResource GetNonUniform() FE_CONST
     {
         TResource resource = ResourceDescriptorHeap[NonUniformResourceIndex(m_index)];
         return resource;
@@ -130,9 +213,19 @@ struct BufferUAVDescriptorBase
         Get()[index] = value;
     }
 
+    void StoreNonUniform(uint index, T value)
+    {
+        GetNonUniform()[index] = value;
+    }
+
     T Load(uint index)
     {
         return Get()[index];
+    }
+
+    T LoadNonUniform(uint index)
+    {
+        return GetNonUniform()[index];
     }
 
     bool IsValid()
@@ -141,6 +234,12 @@ struct BufferUAVDescriptorBase
     }
 
     TResource Get()
+    {
+        TResource resource = ResourceDescriptorHeap[m_index];
+        return resource;
+    }
+
+    TResource GetNonUniform()
     {
         TResource resource = ResourceDescriptorHeap[NonUniformResourceIndex(m_index)];
         return resource;
@@ -162,6 +261,11 @@ struct SamplerDescriptor
 {
     SamplerState Get()
     {
+        return SamplerDescriptorHeap[m_index];
+    }
+
+    SamplerState GetNonUniform()
+    {
         return SamplerDescriptorHeap[NonUniformResourceIndex(m_index)];
     }
 
@@ -178,6 +282,11 @@ struct SamplerDescriptor
     returnType method params                                                                                                     \
     {                                                                                                                            \
         return Get().method args;                                                                                                \
+    }                                                                                                                            \
+                                                                                                                                 \
+    returnType method##NonUniform params                                                                                         \
+    {                                                                                                                            \
+        return GetNonUniform().method args;                                                                                      \
     }
 
 
@@ -194,7 +303,19 @@ struct ByteAddressBufferDescriptor
         return Get().Load<T>(address);
     }
 
+    template<class T>
+    T LoadNonUniform(int address)
+    {
+        return GetNonUniform().Load<T>(address);
+    }
+
     ByteAddressBuffer Get()
+    {
+        ByteAddressBuffer resource = ResourceDescriptorHeap[m_index];
+        return resource;
+    }
+
+    ByteAddressBuffer GetNonUniform()
     {
         ByteAddressBuffer resource = ResourceDescriptorHeap[NonUniformResourceIndex(m_index)];
         return resource;
@@ -246,12 +367,30 @@ struct RWByteAddressBufferDescriptorBase
     }
 
     template<class T>
+    T LoadNonUniform(int address)
+    {
+        return GetNonUniform().template Load<T>(address);
+    }
+
+    template<class T>
     void Store(int address, T value)
     {
         Get().template Store<T>(address, value);
     }
 
+    template<class T>
+    void StoreNonUniform(int address, T value)
+    {
+        GetNonUniform().template Store<T>(address, value);
+    }
+
     TResource Get()
+    {
+        TResource resource = ResourceDescriptorHeap[m_index];
+        return resource;
+    }
+
+    TResource GetNonUniform()
     {
         TResource resource = ResourceDescriptorHeap[NonUniformResourceIndex(m_index)];
         return resource;

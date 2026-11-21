@@ -37,6 +37,10 @@ namespace FE::IO
         virtual ~Streamer() = default;
 
         //! @brief Start or perform type-specific finalization for a deserialized candidate.
+        //!
+        //! The artifact is immutable and belongs to this generation of the asset. It stays valid until CancelFinalize or
+        //! OnAssetDestroyed returns for the candidate, so streamers may keep a reference to it. A reload finalizes the next
+        //! generation with its own artifact while this one may still be in use.
         virtual AssetFinalizeResult FinalizeAssetLoading(AssetSlot& assetSlot, const ArtifactRecord& artifact,
                                                          void* candidate) = 0;
 

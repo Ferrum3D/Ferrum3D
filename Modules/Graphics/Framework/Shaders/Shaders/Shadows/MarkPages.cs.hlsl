@@ -1,6 +1,7 @@
-#include <Shaders/Shadows/LocalShadow.hlsli>
+#include <Shaders/Shadows/LocalShadows.hlsli>
+#include <Shaders/Shadows/DirectionalShadows.hlsli>
 
-[[vk::push_constant]] SunShadowMarkConstants GConstants;
+[[vk::push_constant]] ShadowMarkConstants GConstants;
 
 float3 Unproject(const ViewData view, const float2 ndc, const float depth)
 {
@@ -9,16 +10,16 @@ float3 Unproject(const ViewData view, const float2 ndc, const float depth)
 }
 
 
-void RequestPosition(const SunShadowData data, const float3 position, const float2 pixel, const uint bias)
+void RequestPosition(const ShadowData data, const float3 position, const float2 pixel, const uint bias)
 {
     RWStructuredBuffer<uint> pages = GConstants.m_pageTable.Get();
-    SunShadow::RequestPages(pages, data, position, bias);
-    LocalShadow::RequestPages(pages, data, GConstants.m_localLighting, GConstants.m_localMaps,
-                              GConstants.m_localLightMaps, position, pixel, bias);
+    Shadows::Directional::RequestPages(pages, data, position, bias);
+    Shadows::Local::RequestPages(pages, data, GConstants.m_localLighting, GConstants.m_localMaps,
+                                 GConstants.m_localLightMaps, position, pixel, bias);
 }
 
 
-FE_NUM_THREADS(kSunShadowTileSize, kSunShadowTileSize, 1)
+FE_NUM_THREADS(kShadowTileSize, kShadowTileSize, 1)
 void main(uint3 thread : SV_DispatchThreadID)
 {
     const bool isCoarse = GConstants.m_isCoarse != 0;
@@ -27,7 +28,7 @@ void main(uint3 thread : SV_DispatchThreadID)
         return;
 
     const ViewData view = GConstants.m_view.Load();
-    const SunShadowData data = GConstants.m_data.Load();
+    const ShadowData data = GConstants.m_data.Load();
     const float2 samplePixel = min(float2(pixel) + (isCoarse ? 4.0f : 0.5f), float2(GConstants.m_resolution) - 0.5f);
     const float2 ndc = (samplePixel - view.m_viewport.xy) / view.m_viewport.zw * float2(2, -2) + float2(-1, 1);
     float depth = GConstants.m_depth.Load(uint3(pixel, 0));

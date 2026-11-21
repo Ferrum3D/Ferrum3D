@@ -68,7 +68,7 @@ void main(uint lane : SV_GroupThreadID, uint3 group : SV_GroupID, out ms_vertice
     // into the top left corner of the shared viewport, scaled to the size of the view.
     const MeshViewData view = GConstants.m_view.LoadElement(visibleMeshlet.m_viewIndex);
     const float2 viewSize = view.m_view.m_viewport.zw;
-    const float viewScale = viewSize.x / kSunShadowVirtualSize;
+    const float viewScale = viewSize.x / kShadowVirtualSize;
 
     if (lane < header.m_vertexCount)
     {

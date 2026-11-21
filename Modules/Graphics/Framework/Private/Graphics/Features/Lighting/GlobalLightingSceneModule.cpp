@@ -14,12 +14,24 @@ namespace FE::Graphics
     } // namespace
 
 
+    bool DirectionalLightParameters::Validate() const
+    {
+        if (Math::LengthSquared(m_orientation) < 0.000001f)
+            return false;
+
+        if (m_illuminanceLux < 0)
+            return false;
+
+        if (m_angularRadius <= 0 || m_angularRadius >= 0.1f)
+            return false;
+
+        return IsNonnegative(m_color);
+    }
+
+
     bool SkyAtmosphereParameters::Validate() const
     {
         if (m_turbidity < 1 || m_turbidity > 10)
-            return false;
-
-        if (m_sunAngularRadius <= 0 || m_sunAngularRadius >= 0.1f)
             return false;
 
         if (!IsNonnegative(m_groundAlbedo) || m_groundAlbedo.x > 1 || m_groundAlbedo.y > 1 || m_groundAlbedo.z > 1)
@@ -31,13 +43,7 @@ namespace FE::Graphics
 
     bool GlobalLightingParameters::Validate() const
     {
-        if (Math::LengthSquared(m_directionalLightOrientation) < 0.000001f)
-            return false;
-
-        if (m_directionalLightIlluminanceLux < 0)
-            return false;
-
-        return IsNonnegative(m_directionalLightColor) && m_atmosphere.Validate();
+        return m_directionalLight.Validate() && m_atmosphere.Validate();
     }
 
 
@@ -45,13 +51,13 @@ namespace FE::Graphics
     {
         FE_Assert(Validate());
 
-        const auto& atmosphere = m_atmosphere;
-        const Vector3 direction = Math::Rotate(Vector3(0, 0, 1), Math::Normalize(m_directionalLightOrientation));
+        const DirectionalLightParameters& light = m_directionalLight;
+        const Vector3 direction = Math::Rotate(Vector3(0, 0, 1), Math::Normalize(light.m_orientation));
         GlobalLightingData data{};
-        data.m_directionIlluminance = PackedVector4F(Vector4(direction, m_directionalLightIlluminanceLux));
-        data.m_colorSunRadius = PackedVector4F(Vector4(Vector3(m_directionalLightColor), atmosphere.m_sunAngularRadius));
-        if (m_directionalLightIlluminanceLux > 0)
-            PrecomputeHosekSky(atmosphere, direction, data);
+        data.m_directionIlluminance = PackedVector4F(Vector4(direction, light.m_illuminanceLux));
+        data.m_colorAngularRadius = PackedVector4F(Vector4(Vector3(light.m_color), light.m_angularRadius));
+        if (light.m_illuminanceLux > 0)
+            PrecomputeHosekSky(m_atmosphere, direction, data);
 
         return data;
     }

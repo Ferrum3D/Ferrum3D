@@ -18,14 +18,14 @@ bool CheckAtmosphereLimits(GlobalLightingData lighting)
     if (!all(isfinite(sky)) || !all(sky >= 0) || any(abs(brighter - sky * 2) > 0.001f))
         return false;
 
-    const float3 scale = lighting.m_colorSunRadius.rgb * lighting.m_directionIlluminance.w;
+    const float3 scale = lighting.m_colorAngularRadius.rgb * lighting.m_directionIlluminance.w;
     const float3 ground = Atmosphere::SkyLuminance(lighting, 0, float3(0, -1, 0));
     if (any(abs(ground - lighting.m_groundRadiance.rgb * scale) > 0.001f))
         return false;
 
     lighting.m_skyRadiance = 0;
-    const float sineRadius = sin(lighting.m_colorSunRadius.w);
-    const float3 expectedDisc = lighting.m_sunIlluminance.rgb * scale / (Atmosphere::kPi * sineRadius * sineRadius);
+    const float sineRadius = sin(lighting.m_colorAngularRadius.w);
+    const float3 expectedDisc = lighting.m_directionalIlluminance.rgb * scale / (Atmosphere::kPi * sineRadius * sineRadius);
     const float3 disc = Atmosphere::SkyLuminance(lighting, 0, lighting.m_directionIlluminance.xyz);
     if (any(abs(disc - expectedDisc) / max(expectedDisc, 0.001f) > 0.0001f))
         return false;
@@ -96,7 +96,7 @@ void main(uint3 dispatch : SV_DispatchThreadID)
             const float3 worldPosition = world.xyz / world.w;
 #endif
             LocalLightingBinding noLocalLights = (LocalLightingBinding)0;
-            SunShadowBinding noShadows = (SunShadowBinding)0;
+            ShadowBinding noShadows = (ShadowBinding)0;
             noShadows.m_localLightMaps.m_index = kInvalidIndex;
             expected = Shading::ComputeShading(material,
                                                worldPosition,

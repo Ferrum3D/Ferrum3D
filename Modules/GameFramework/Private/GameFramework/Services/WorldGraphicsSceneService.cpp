@@ -2,13 +2,14 @@
 #include <GameFramework/Services/WorldGraphicsSceneService.h>
 #include <Graphics/Assets/Streamers.h>
 #include <Graphics/Features/Lighting/LocalLightingSceneModule.h>
-#include <Graphics/Features/Shadows/SunShadow.h>
+#include <Graphics/Features/Shadows/Shadows.h>
 #include <Graphics/Passes/DeferredShadingPass.h>
 #include <Graphics/Passes/DepthPyramidPass.h>
 #include <Graphics/Passes/ForwardTransparencyPass.h>
 #include <Graphics/Passes/Fsr3UpscalerPass.h>
 #include <Graphics/Passes/GBufferDebugPass.h>
 #include <Graphics/Passes/SurfaceEvaluationPass.h>
+#include <Graphics/Passes/TextureFeedbackPass.h>
 #include <Graphics/Passes/Tonemap.h>
 #include <Graphics/Passes/VisibilityDebug.h>
 #include <Graphics/Passes/VisibilityPass.h>
@@ -96,11 +97,12 @@ namespace FE::GameFramework
         Graphics::View* view = GetScene().CreateView();
         view->GetModules().Add<Graphics::Culling::ViewModule>();
         view->GetModules().Add<Graphics::Visibility::ViewModule>();
+        view->GetModules().Add<Graphics::TextureFeedback::ViewModule>();
         view->GetModules().Add<Graphics::DepthPyramidPass::ViewModule>();
         view->GetModules().Add<Graphics::SurfaceEvaluation::ViewModule>();
         view->GetModules().Add<Graphics::DeferredShading::ViewModule>();
         view->GetModules().Add<Graphics::ForwardTransparency::ViewModule>();
-        view->GetModules().Add<Graphics::SunShadow::ViewModule>();
+        view->GetModules().Add<Graphics::Shadows::ViewModule>();
         view->GetModules().Add<Graphics::Visibility::DebugViewModule>();
         view->GetModules().Add<Graphics::GBufferDebug::ViewModule>();
         view->GetModules().Add<Graphics::PostProcessViewModule>();
@@ -130,9 +132,7 @@ namespace FE::GameFramework
         FE_PROFILER_ZONE();
 
         auto* meshes = IO::AssetManager::FindStreamer(Rtti::GetTypeID<Graphics::MeshAsset>());
-        auto* textures = IO::AssetManager::FindStreamer(Rtti::GetTypeID<Graphics::TextureAsset>());
         return Memory::DefaultNew<MeshSceneBridge>(&scene.GetModules().Find<Graphics::MeshSceneModule>(),
-                                                   static_cast<Graphics::MeshStreamer*>(meshes),
-                                                   static_cast<Graphics::TextureStreamer*>(textures));
+                                                   static_cast<Graphics::MeshStreamer*>(meshes));
     }
 } // namespace FE::GameFramework

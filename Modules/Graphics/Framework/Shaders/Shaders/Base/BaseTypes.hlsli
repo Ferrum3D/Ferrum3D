@@ -67,8 +67,16 @@ struct BufferPointer
     }
 #    endif
 
+    //! Reads from a pointer that is uniform across the wave; the offset may differ between lanes.
     template<typename T>
     T Read(uint32_t byteOffset) FE_CONST
+    {
+        return vk::RawBufferLoad<T>(GetDeviceAddress() + byteOffset);
+    }
+
+    //! Reads from a pointer that may differ between the lanes of a wave, such as a field of a table row of each lane.
+    template<typename T>
+    T ReadNonUniform(uint32_t byteOffset) FE_CONST
     {
         return vk::RawBufferLoad<T>(NonUniformResourceIndex(GetDeviceAddress() + byteOffset));
     }
@@ -78,7 +86,8 @@ struct BufferPointer
 #endif
 };
 
-//! Device address of constants created with FrameGraph::CreateConstants.
+//! Device address of constants created with FrameGraph::CreateConstants. It is passed in push constants or in the
+//! constants of a pass, so it is uniform across the wave.
 template<typename T>
 struct ConstantsPtr
 {

@@ -1,7 +1,7 @@
 #include <Graphics/Core/PipelineVariantSet.h>
 #include <Graphics/Features/Lighting/GlobalLightingSceneModule.h>
 #include <Graphics/Features/Shadows/ScreenSpaceShadow.h>
-#include <Graphics/Features/Shadows/SunShadow.h>
+#include <Graphics/Features/Shadows/Shadows.h>
 #include <Graphics/Passes/DeferredShadingPass.h>
 #include <Graphics/Passes/RendererPassCommon.h>
 #include <Shaders/Shadows/ScreenSpaceShadow.h>
@@ -18,14 +18,14 @@ namespace FE::Graphics::ScreenSpaceShadow
         FE_COMPUTE_PIPELINE_SET(ScreenSpaceShadowPipeline, "Shaders/Shadows/ScreenSpaceShadow.cs.hlsl");
 
 
-        //! Whether the view shades its sun in deferred shading with shadows that the pass can complement.
+        //! Whether the view shades its directional light in deferred shading with shadows that the pass can complement.
         bool IsEnabled(Core::FrameGraphBlackboard& blackboard)
         {
-            SunShadow::ViewModule* const* shadows = blackboard.TryGet<SunShadow::ViewModule*>();
+            Shadows::ViewModule* const* shadows = blackboard.TryGet<Shadows::ViewModule*>();
             if (shadows == nullptr || !(*shadows)->m_settings.m_usesScreenSpaceShadow)
                 return false;
 
-            if (!blackboard.Contains<SunShadowBinding>() || !blackboard.Contains<DeferredShading::ViewModule*>())
+            if (!blackboard.Contains<ShadowBinding>() || !blackboard.Contains<DeferredShading::ViewModule*>())
                 return false;
 
             // Shading keeps its ray for orthographic cameras, which the pass is not tuned for.
@@ -83,11 +83,11 @@ namespace FE::Graphics::ScreenSpaceShadow
 
         const RendererViewData& view = blackboard.Get<RendererViewData>();
         const auto* lighting = view.m_scene->GetModules().TryFind<GlobalLightingSceneModule>();
-        if (lighting == nullptr || lighting->GetParameters().m_directionalLightIlluminanceLux <= 0.0f)
+        if (lighting == nullptr || lighting->GetParameters().m_directionalLight.m_illuminanceLux <= 0.0f)
             return;
 
-        const SunShadow::Settings& settings = blackboard.Get<SunShadow::ViewModule*>()->m_settings;
-        const Vector3 directionToLight = SunShadow::GetDirectionToLight(lighting->GetParameters());
+        const Shadows::Settings& settings = blackboard.Get<Shadows::ViewModule*>()->m_settings;
+        const Vector3 directionToLight = Shadows::GetDirectionToLight(lighting->GetParameters());
 
         // The rays follow the depth, which is rendered with the jittered projection.
         LightDesc light;
@@ -99,6 +99,6 @@ namespace FE::Graphics::ScreenSpaceShadow
         if (visibility == nullptr)
             return;
 
-        blackboard.Add<Output>().m_sunVisibility = std::move(visibility);
+        blackboard.Add<Output>().m_directionalLightVisibility = std::move(visibility);
     }
 } // namespace FE::Graphics::ScreenSpaceShadow

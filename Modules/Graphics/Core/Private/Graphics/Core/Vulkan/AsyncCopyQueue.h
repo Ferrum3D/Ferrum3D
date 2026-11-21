@@ -13,6 +13,12 @@
 #include <Graphics/Core/Vulkan/GpuProfiler.h>
 #include <festd/ring_buffer.h>
 
+namespace FE::Graphics::Common
+{
+    struct ResourceBarrierBatcher;
+    struct Texture;
+} // namespace FE::Graphics::Common
+
 namespace FE::Graphics::Vulkan
 {
     struct AsyncCopyQueue final : public Core::AsyncCopyQueue
@@ -36,6 +42,15 @@ namespace FE::Graphics::Vulkan
         static constexpr uint32_t kStagingAllocationAlignment = 256;
         static constexpr uint32_t kUploadBufferSize = 16 * 1024 * 1024;
 
+        //! Larger mips are uploaded in bands of block rows, so they can use the ring while earlier uploads still occupy it.
+        static constexpr uint32_t kMaxTextureUploadBandSize = kUploadBufferSize / 4;
+
+        struct UploadedTexture final
+        {
+            Common::Texture* m_texture = nullptr;
+            Core::TextureSubresource m_subresource;
+        };
+
         struct ProcessingItem final
         {
             Core::AsyncCopyCommandList m_queueItem;
@@ -55,6 +70,15 @@ namespace FE::Graphics::Vulkan
         bool FinalizeFinishedProcessors(bool wait = false);
         void ProcessCommandList(ProcessingItem* item);
         VkDeviceSize AllocateStagingMemory(ProcessingItem* item, size_t byteSize, size_t byteAlignment);
+
+        //! Records the barriers of every texture that the command list writes, before its first command.
+        void PrepareTextures(VkCommandBuffer commandBuffer, const ProcessingItem* item,
+                             festd::pmr::vector<UploadedTexture>& uploadedTextures);
+        void PrepareTexture(const Core::Texture* destination, Core::TextureSubresource subresource,
+                            Common::ResourceBarrierBatcher& batcher, festd::pmr::vector<UploadedTexture>& uploadedTextures) const;
+        void ReleaseUploadedTextures(VkCommandBuffer commandBuffer, const ProcessingItem* item,
+                                     festd::span<const UploadedTexture> uploadedTextures);
+        void CopyTexture(VkCommandBuffer commandBuffer, const Core::InternalAsyncCopyCommands::AsyncCopyTextureCommand& command);
         Rc<CommandBuffer> AcquireCommandBuffer();
 
         Threading::ThreadHandle m_thread;
@@ -63,7 +87,7 @@ namespace FE::Graphics::Vulkan
         std::atomic<bool> m_exitRequested = false;
         Threading::SharedSpinLock m_suspendLock;
 
-        VkQueue m_queue = VK_NULL_HANDLE;
+        Rc<DeviceQueue> m_queue;
         GpuProfiler m_gpuProfiler;
         Rc<Core::Buffer> m_uploadBuffer;
         VmaVirtualBlock m_uploadRingBuffer = VK_NULL_HANDLE;

@@ -1,9 +1,10 @@
 #include <Graphics/Core/PipelineVariantSet.h>
-#include <Graphics/Features/Shadows/SunShadow.h>
+#include <Graphics/Features/Shadows/Shadows.h>
 #include <Graphics/Passes/DepthPyramidPass.h>
 #include <Graphics/Passes/DrawTags.h>
 #include <Graphics/Passes/ForwardTransparencyPass.h>
 #include <Graphics/Passes/RendererPassCommon.h>
+#include <Graphics/Passes/TextureFeedbackPass.h>
 #include <Shaders/Lighting/ForwardTransparency.h>
 
 namespace FE::Graphics::ForwardTransparency
@@ -71,8 +72,14 @@ namespace FE::Graphics::ForwardTransparency
         pass.m_techniqueRole = "ForwardTransparency";
         TransparencyLighting lighting{};
         lighting.m_lighting = view.m_lighting;
-        if (const auto* shadows = blackboard.TryGet<SunShadow::Output>())
+        if (const auto* shadows = blackboard.TryGet<Shadows::Output>())
             lighting.m_shadowFeedback = graph.GetUAV(shadows->m_feedback.Get());
+
+        if (const auto* feedback = blackboard.TryGet<TextureFeedback::PassData>())
+        {
+            lighting.m_textureFeedback = graph.GetUAV(feedback->m_buffer);
+            lighting.m_textureFeedbackPhase = feedback->m_phase;
+        }
 
         pass.m_passData = graph.CreateConstants(lighting);
         pass.m_independentCulling = true;

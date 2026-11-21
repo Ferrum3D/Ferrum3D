@@ -12,9 +12,20 @@ table MeshLodInfoTable
     float m_error;
 }
 
+table MaterialTextureTable
+{
+    uint32_t m_descriptor;
+    uint32_t m_feedbackOffset;
+    uint2 m_size;
+    uint32_t m_mipCount;
+    uint32_t m_tileShift;
+    uint32_t m_mapping;
+}
+
 table MaterialInstanceTable
 {
     BufferPointer m_materialParameters;
+    DB::Slice<MaterialTextureTable> m_textures;
     uint32_t m_evaluationSlot;
     uint32_t m_shadingSlot;
 }

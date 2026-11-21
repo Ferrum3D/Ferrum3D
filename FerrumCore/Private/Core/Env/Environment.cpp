@@ -206,6 +206,7 @@ namespace FE
             {
                 TracyInitializer()
                 {
+                    Trace::StackTrace::Internal::InitSymbols();
                     tracy::StartupProfiler();
                 }
 

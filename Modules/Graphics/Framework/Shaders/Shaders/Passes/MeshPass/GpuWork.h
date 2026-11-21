@@ -3,18 +3,24 @@
 #include <Shaders/Scene/ViewData.h>
 #if FE_HOST
 #    include <Graphics/Tables/MaterialInstanceTable.h>
+#    include <Graphics/Tables/MaterialTextureTable.h>
 #    include <Graphics/Tables/MeshBatchTable.h>
 #    include <Graphics/Tables/MeshGroupTable.h>
 #    include <Graphics/Tables/MeshInstanceTable.h>
 #    include <Graphics/Tables/MeshLodInfoTable.h>
 #    include <Graphics/Tables/MeshMemberTable.h>
+#    include <Graphics/Tables/TextureResidencyMapTable.h>
+#    include <Graphics/Tables/TextureResidencyTable.h>
 #else
 #    include <Shaders/Tables/MaterialInstanceTable.hlsli>
+#    include <Shaders/Tables/MaterialTextureTable.hlsli>
 #    include <Shaders/Tables/MeshBatchTable.hlsli>
 #    include <Shaders/Tables/MeshGroupTable.hlsli>
 #    include <Shaders/Tables/MeshInstanceTable.hlsli>
 #    include <Shaders/Tables/MeshLodInfoTable.hlsli>
 #    include <Shaders/Tables/MeshMemberTable.hlsli>
+#    include <Shaders/Tables/TextureResidencyMapTable.hlsli>
+#    include <Shaders/Tables/TextureResidencyTable.hlsli>
 #endif
 
 FE_HOST_BEGIN_NAMESPACE(FE::Graphics::MeshPass)
@@ -234,8 +240,12 @@ FE_HOST_BEGIN_NAMESPACE(FE::Graphics::MeshPass)
         DB::TableAddress<MeshGroupTable> m_groups;
         DB::TableAddress<MeshLodInfoTable> m_lods;
         DB::TableAddress<MaterialInstanceTable> m_materials;
+        DB::TableAddress<MaterialTextureTable> m_materialTextures;
         DB::TableAddress<MeshBatchTable> m_batches;
         DB::TableAddress<MeshMemberTable> m_members;
+        //! Residency of partially resident textures, indexed by descriptor; null without a texture streamer.
+        DB::TableAddress<TextureResidencyTable> m_textureResidency;
+        DB::TableAddress<TextureResidencyMapTable> m_textureResidencyMaps;
         uint32_t m_visibilityType;
         FE_RTTI_Reflect("58299D8D-CAA1-4532-9B1A-FDBA525D1C50");
     };
@@ -281,10 +291,16 @@ FE_HOST_BEGIN_NAMESPACE(FE::Graphics::MeshPass)
         scene.m_lods.m_pageTableAddress.m_deviceAddress = WaveReadLaneFirst(scene.m_lods.m_pageTableAddress.m_deviceAddress);
         scene.m_materials.m_pageTableAddress.m_deviceAddress =
             WaveReadLaneFirst(scene.m_materials.m_pageTableAddress.m_deviceAddress);
+        scene.m_materialTextures.m_pageTableAddress.m_deviceAddress =
+            WaveReadLaneFirst(scene.m_materialTextures.m_pageTableAddress.m_deviceAddress);
         scene.m_batches.m_pageTableAddress.m_deviceAddress =
             WaveReadLaneFirst(scene.m_batches.m_pageTableAddress.m_deviceAddress);
         scene.m_members.m_pageTableAddress.m_deviceAddress =
             WaveReadLaneFirst(scene.m_members.m_pageTableAddress.m_deviceAddress);
+        scene.m_textureResidency.m_pageTableAddress.m_deviceAddress =
+            WaveReadLaneFirst(scene.m_textureResidency.m_pageTableAddress.m_deviceAddress);
+        scene.m_textureResidencyMaps.m_pageTableAddress.m_deviceAddress =
+            WaveReadLaneFirst(scene.m_textureResidencyMaps.m_pageTableAddress.m_deviceAddress);
         scene.m_visibilityType = WaveReadLaneFirst(scene.m_visibilityType);
         return scene;
     }

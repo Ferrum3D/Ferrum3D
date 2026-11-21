@@ -1,6 +1,6 @@
 #include <Shaders/Deferred/DeferredCommon.hlsli>
 #include <Shaders/Shading/PBR.hlsli>
-#include <Shaders/Shadows/SunShadow.hlsli>
+#include <Shaders/Shadows/DirectionalShadows.hlsli>
 
 FE_NUM_THREADS(EVALUATION_LANES* kSurfaceWavesPerGroup, 1, 1)
 void main(uint3 dispatch : SV_GroupID, uint lane : SV_GroupIndex)
@@ -29,22 +29,18 @@ void main(uint3 dispatch : SV_GroupID, uint lane : SV_GroupIndex)
     const float3 worldPosition = homogeneousWorld.xyz / homogeneousWorld.w;
     const ViewLighting viewLighting = GConstants.m_lighting.Load();
     const GlobalLightingData lighting = LoadGlobalLighting(viewLighting.m_global);
-    const ScreenTrace::Context trace = ScreenTrace::CreateContext(GConstants.m_depth, view);
-    const float sunVisibility = SampleSunVisibility(pixel,
-                                                    view,
-                                                    viewLighting.m_sunShadow,
-                                                    worldPosition,
-                                                    surface.m_normal,
-                                                    lighting.m_directionIlluminance.xyz);
+    const ScreenTrace::Context trace = ScreenTrace::CreateContext(GConstants.m_depth, GConstants.m_view);
+    const float directionalLightVisibility = SampleDirectionalLightVisibility(
+        pixel, view, viewLighting.m_shadow, worldPosition, surface.m_normal, lighting.m_directionIlluminance.xyz);
     const float3 color = Shading::ComputeShading(material,
                                                  worldPosition,
                                                  view.m_cameraPosition.xyz,
                                                  lighting,
                                                  viewLighting.m_local,
-                                                 viewLighting.m_sunShadow,
+                                                 viewLighting.m_shadow,
                                                  trace,
                                                  float2(pixel) + 0.5f,
-                                                 sunVisibility)
+                                                 directionalLightVisibility)
                              .rgb;
     GConstants.m_output.Store(pixel, color);
 }

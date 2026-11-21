@@ -8,6 +8,8 @@
 
 namespace FE::Graphics
 {
+    struct TextureStreamer;
+
     struct MaterialParameterAllocator;
 
 
@@ -110,6 +112,9 @@ namespace FE::Graphics
         virtual Core::FrameGraphBlackboard& AddViewPasses(Core::FrameGraph& graph, const ChildViewDesc& desc) = 0;
 
         virtual Core::GraphicsQueue* GetGraphicsQueue() const = 0;
+        virtual void SetTextureStreamer(TextureStreamer* streamer) = 0;
+        virtual TextureStreamer* GetTextureStreamer() const = 0;
+
         virtual Core::AsyncCopyQueue* GetAsyncCopyQueue() const = 0;
         virtual Core::ResourcePool* GetResourcePool() const = 0;
         virtual Core::DescriptorManager* GetDescriptorManager() const = 0;

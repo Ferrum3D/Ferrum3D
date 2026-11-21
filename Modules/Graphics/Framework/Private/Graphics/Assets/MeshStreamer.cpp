@@ -38,7 +38,7 @@ namespace FE::Graphics
         struct Entry final
         {
             MeshAsset* m_asset = nullptr;
-            IO::ArtifactRecord m_artifact;
+            const IO::ArtifactRecord* m_artifact = nullptr;
             uint32_t m_requestedLod = 0;
             bool m_initializing = true;
             bool m_failed = false;
@@ -66,7 +66,7 @@ namespace FE::Graphics
             if (asset.m_residentLod == kInvalidIndex)
             {
                 asset.m_currentOperation = CreateMeshStreamingOperation_CreateResource(asset,
-                                                                                       entry.m_artifact,
+                                                                                       *entry.m_artifact,
                                                                                        entry.m_requestedLod,
                                                                                        m_device,
                                                                                        m_resourcePool,
@@ -76,7 +76,7 @@ namespace FE::Graphics
             {
                 const uint32_t requestedLod = Math::Min(entry.m_requestedLod, asset.m_residentLod + 1);
                 asset.m_currentOperation = CreateMeshStreamingOperation_StreamIn(asset,
-                                                                                 entry.m_artifact,
+                                                                                 *entry.m_artifact,
                                                                                  requestedLod,
                                                                                  m_device,
                                                                                  m_resourcePool,
@@ -85,7 +85,7 @@ namespace FE::Graphics
             else
             {
                 asset.m_currentOperation = CreateMeshStreamingOperation_StreamOut(asset,
-                                                                                  entry.m_artifact,
+                                                                                  *entry.m_artifact,
                                                                                   entry.m_requestedLod,
                                                                                   m_device,
                                                                                   m_resourcePool,
@@ -178,7 +178,7 @@ namespace FE::Graphics
         FE_Assert(!FindMeshEntry(m_impl->m_entries, asset));
         Impl::Entry& entry = m_impl->m_entries.emplace_back();
         entry.m_asset = asset;
-        entry.m_artifact = artifact;
+        entry.m_artifact = &artifact;
         entry.m_requestedLod = 0;
         return IO::AssetFinalizeResult::kPending;
     }

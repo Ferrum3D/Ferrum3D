@@ -46,7 +46,7 @@ cs Shaders/Materials/EvaluateTextured.cs.hlsl
 cs Shaders/Materials/EvaluateStandardPBR.cs.hlsl
 cs Shaders/Materials/ShadeStandardPBR.cs.hlsl
 cs Shaders/Editor/Selection.cs.hlsl
-cs Shaders/Shadows/SunShadowDebug.cs.hlsl
+cs Shaders/Shadows/ShadowDebug.cs.hlsl
 ms Shaders/Shadows/ShadowDepth.ms.hlsl
 ps Shaders/Shadows/ShadowDepth.ps.hlsl
 cs Shaders/Shadows/ClearAtlasPages.cs.hlsl
@@ -89,3 +89,6 @@ ms Shaders/Shadows/ShadowDepth.ms.hlsl MATERIAL_ATTRIBUTES=1 SHADOW_TWO_SIDED=1
 ps Shaders/Materials/AlphaTestedPBRShadowDepth.ps.hlsl MATERIAL_ATTRIBUTES=1 SHADOW_TWO_SIDED=1
 ms Shaders/Passes/Visibility/DepthVisibility.ms.hlsl MATERIAL_ATTRIBUTES=1
 ps Shaders/Materials/AlphaTestedPBRVisibility.ps.hlsl MATERIAL_ATTRIBUTES=1
+cs Shaders/Materials/EvaluateTexturedPBR.cs.hlsl
+cs Shaders/Streaming/VisibilityTextureFeedback.cs.hlsl
+cs Shaders/Streaming/ClearTextureFeedback.cs.hlsl

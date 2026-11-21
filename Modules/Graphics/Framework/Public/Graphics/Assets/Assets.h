@@ -83,6 +83,12 @@ namespace FE::Graphics
         FE_SKIP_SERIALIZING TextureStreamingOperation* m_currentOperation = nullptr;
         FE_SKIP_SERIALIZING uint32_t m_residentMip = kInvalidIndex;
         FE_SKIP_SERIALIZING uint32_t m_descriptorIndex = kInvalidIndex;
+        FE_SKIP_SERIALIZING uint32_t m_feedbackOffset = kInvalidIndex;
+        //! Log2 of the feedback tile extent: x in the low byte, y in the next one.
+        FE_SKIP_SERIALIZING uint32_t m_feedbackTileShift = 0;
+        FE_SKIP_SERIALIZING uint32_t m_streamingIndex = kInvalidIndex;
+        //! Incremented when shaders may sample more detailed mips in any part of the texture.
+        FE_SKIP_SERIALIZING uint32_t m_refinementCount = 0;
 
         FE_RTTI("78A8F995-B51C-42E0-856D-922999074183");
         FE_RTTI_Reflect();

@@ -25,7 +25,8 @@ struct MeshBatchTable
         const uint32_t pageIndex = rowIndex / kRowsPerPage;
         const uint32_t localRowIndex = rowIndex % kRowsPerPage;
 
-        const BufferPointer pageAddress = m_pageTableAddress.Read<BufferPointer>(pageIndex * sizeof(BufferPointer));
+        // Passes that mix scenes within a wave read the tables of different scenes in its lanes.
+        const BufferPointer pageAddress = m_pageTableAddress.ReadNonUniform<BufferPointer>(pageIndex * sizeof(BufferPointer));
 
         Row row;
         row.m_members.Setup(pageAddress, localRowIndex);

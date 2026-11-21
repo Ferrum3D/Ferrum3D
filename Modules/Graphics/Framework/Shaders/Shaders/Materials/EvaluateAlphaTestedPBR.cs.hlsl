@@ -19,7 +19,7 @@ void main(uint lane : SV_GroupThreadID, uint3 dispatch : SV_GroupID)
         return;
     }
 
-    MaterialParameters material = context.m_materialParameters.Read<MaterialParameters>(0);
+    MaterialParameters material = context.m_materialParameters.ReadNonUniform<MaterialParameters>(0);
     material.BaseColor.m_index = SurfaceWaveUniform(material.BaseColor.m_index);
     material.Normal.m_index = SurfaceWaveUniform(material.Normal.m_index);
     material.Roughness.m_index = SurfaceWaveUniform(material.Roughness.m_index);
@@ -27,9 +27,10 @@ void main(uint lane : SV_GroupThreadID, uint3 dispatch : SV_GroupID)
     const float2 uv = context.m_attributes.m_uv;
     const float2 dx = context.m_attributes.m_uvDdx;
     const float2 dy = context.m_attributes.m_uvDdy;
-    const float3 color = material.BaseColor.SampleGrad(GLinearWrapSampler, uv, dx, dy).rgb;
-    const float2 map = material.Normal.SampleGrad(GLinearWrapSampler, uv, dx, dy);
-    const float roughness = material.Roughness.SampleGrad(GLinearWrapSampler, uv, dx, dy);
+    const TextureStreaming::Residency residency = context.m_textureResidency;
+    const float3 color = TextureStreaming::SampleGrad(residency, material.BaseColor, GLinearWrapSampler, uv, dx, dy).rgb;
+    const float2 map = TextureStreaming::SampleGrad(residency, material.Normal, GLinearWrapSampler, uv, dx, dy);
+    const float roughness = TextureStreaming::SampleGrad(residency, material.Roughness, GLinearWrapSampler, uv, dx, dy);
 
     PixelAttributes frame = (PixelAttributes)0;
     frame.m_normal = context.m_attributes.m_normal;

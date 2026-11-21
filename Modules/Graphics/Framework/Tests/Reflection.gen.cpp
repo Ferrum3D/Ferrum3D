@@ -9,13 +9,13 @@
 #include <ConstantsProbe.h>
 #include <DeferredProbe.h>
 #include <DepthPyramidProbe.h>
+#include <DirectionalShadowProbe.h>
 #include <Fsr3Probe.h>
 #include <GpuProbe.h>
 #include <MultiViewProbe.h>
 #include <RasterProbe.h>
 #include <ScreenShadowProbe.h>
 #include <ScreenTraceProbe.h>
-#include <SunShadowProbe.h>
 #include <SurfaceProbe.h>
 
 
@@ -104,7 +104,7 @@ namespace FE::Graphics::ConstantsProbe
 } // namespace FE::Graphics::ConstantsProbe
 
 
-namespace FE::Graphics::SunShadowProbe
+namespace FE::Graphics::DirectionalShadowProbe
 {
     const Rtti::TypeID Constants::TypeID = Rtti::TypeID{
         0x35, 0x18, 0x0f, 0x46, 0x43, 0x41, 0x48, 0x4f, 0x90, 0x43, 0x9a, 0x49, 0x46, 0x48, 0x08, 0xb7,
@@ -117,7 +117,7 @@ namespace FE::Graphics::SunShadowProbe
         {
             static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
                 0x35, 0x18, 0x0f, 0x46, 0x43, 0x41, 0x48, 0x4f,
-                0x90, 0x43, 0x9a, 0x49, 0x46, 0x48, 0x08, 0xb7, // FE::Graphics::SunShadowProbe::Constants (this type)
+                0x90, 0x43, 0x9a, 0x49, 0x46, 0x48, 0x08, 0xb7, // FE::Graphics::DirectionalShadowProbe::Constants (this type)
             };
 
             __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
@@ -146,7 +146,7 @@ namespace FE::Graphics::SunShadowProbe
 
         static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
             0x35, 0x18, 0x0f, 0x46, 0x43, 0x41, 0x48, 0x4f,
-            0x90, 0x43, 0x9a, 0x49, 0x46, 0x48, 0x08, 0xb7, // FE::Graphics::SunShadowProbe::Constants
+            0x90, 0x43, 0x9a, 0x49, 0x46, 0x48, 0x08, 0xb7, // FE::Graphics::DirectionalShadowProbe::Constants
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
@@ -235,7 +235,7 @@ namespace FE::Graphics::SunShadowProbe
 
         context.ReflectClass<Constants>(typeInstance,
                                         Rtti::TypeID::LoadAligned(kTypeIDBytes),
-                                        "FE::Graphics::SunShadowProbe::Constants",
+                                        "FE::Graphics::DirectionalShadowProbe::Constants",
                                         kBaseClassTypeIDs,
                                         kAttributes,
                                         kFields,
@@ -246,7 +246,7 @@ namespace FE::Graphics::SunShadowProbe
     }
 
     static Rtti::TypeRegistrar GTypeRegistrar_35180f464341484f90439a49464808b7(&Constants::Reflect);
-} // namespace FE::Graphics::SunShadowProbe
+} // namespace FE::Graphics::DirectionalShadowProbe
 
 
 namespace FE::Graphics::DeferredProbe

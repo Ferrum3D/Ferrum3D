@@ -1,7 +1,7 @@
-#include <Shaders/Shadows/SunShadow.h>
+#include <Shaders/Shadows/Shadows.h>
 
-[[vk::push_constant]] SunShadowAllocateConstants GConstants;
-groupshared uint2 Prefix[kSunShadowLevelPageCount];
+[[vk::push_constant]] ShadowAllocateConstants GConstants;
+groupshared uint2 Prefix[kShadowBlockPageCount];
 
 uint GetBlockPriority(const uint block)
 {
@@ -13,33 +13,33 @@ uint GetBlockPriority(const uint block)
 }
 
 
-// Deterministic ranks reserve coarse coverage first, then fine sun levels and local mips from near to far.
+// Deterministic ranks reserve coarse coverage first, then fine directional light levels and local mips from near to far.
 void RankRequests(const uint lane, const uint block)
 {
-    const uint first = block * kSunShadowLevelPageCount;
-    for (uint item = lane; item < kSunShadowLevelPageCount; item += kSunShadowThreadCount)
+    const uint first = block * kShadowBlockPageCount;
+    for (uint item = lane; item < kShadowBlockPageCount; item += kShadowThreadCount)
     {
         const uint entry = GConstants.m_pageTable.Load(first + item);
-        const bool isRequested = (entry & kSunShadowPageRequested) != 0;
+        const bool isRequested = (entry & kShadowPageRequested) != 0;
         const bool needsBacking = GConstants.m_phase == 0 ? isRequested
-            : isRequested && (entry & (kSunShadowPageAllocated | kSunShadowPageAdmitted)) == kSunShadowPageAdmitted;
-        const bool isCoarse = (entry & kSunShadowPageCoarse) != 0;
+            : isRequested && (entry & (kShadowPageAllocated | kShadowPageAdmitted)) == kShadowPageAdmitted;
+        const bool isCoarse = (entry & kShadowPageCoarse) != 0;
         Prefix[item] = uint2(needsBacking && isCoarse ? 1 : 0, needsBacking && !isCoarse ? 1 : 0);
     }
 
     GroupMemoryBarrierWithGroupSync();
-    for (uint offset = 1; offset < kSunShadowLevelPageCount; offset *= 2)
+    for (uint offset = 1; offset < kShadowBlockPageCount; offset *= 2)
     {
         uint2 values[4];
         for (uint item = 0; item < 4; ++item)
         {
-            const uint index = lane + item * kSunShadowThreadCount;
+            const uint index = lane + item * kShadowThreadCount;
             values[item] = Prefix[index] + (index >= offset ? Prefix[index - offset] : uint2(0, 0));
         }
 
         GroupMemoryBarrierWithGroupSync();
         for (uint item = 0; item < 4; ++item)
-            Prefix[lane + item * kSunShadowThreadCount] = values[item];
+            Prefix[lane + item * kShadowThreadCount] = values[item];
 
         GroupMemoryBarrierWithGroupSync();
     }
@@ -47,16 +47,16 @@ void RankRequests(const uint lane, const uint block)
     const uint order = GetBlockPriority(block);
     if (lane == 0)
     {
-        const uint2 counts = Prefix[kSunShadowLevelPageCount - 1];
-        GConstants.m_counters.Store(kSunShadowPendingCounter + order, counts.x);
-        GConstants.m_counters.Store(kSunShadowPendingCounter + kSunShadowMaxBlockCount + order, counts.y);
+        const uint2 counts = Prefix[kShadowBlockPageCount - 1];
+        GConstants.m_counters.Store(kShadowPendingCounter + order, counts.x);
+        GConstants.m_counters.Store(kShadowPendingCounter + kShadowMaxBlockCount + order, counts.y);
     }
 
-    for (uint item = lane; item < kSunShadowLevelPageCount; item += kSunShadowThreadCount)
+    for (uint item = lane; item < kShadowBlockPageCount; item += kShadowThreadCount)
     {
         const uint entry = GConstants.m_pageTable.Load(first + item);
-        const bool isCoarse = (entry & kSunShadowPageCoarse) != 0;
-        const uint slot = order + (isCoarse ? 0 : kSunShadowMaxBlockCount);
+        const bool isCoarse = (entry & kShadowPageCoarse) != 0;
+        const uint slot = order + (isCoarse ? 0 : kShadowMaxBlockCount);
         const uint rank = isCoarse ? Prefix[item].x : Prefix[item].y;
         GConstants.m_requestRanks.Store(first + item, (slot << 16) | (rank - 1));
     }
@@ -68,7 +68,7 @@ uint GetRequestRank(const uint index)
     const uint packed = GConstants.m_requestRanks.Load(index);
     uint rank = packed & 0xffffu;
     for (uint slot = 0; slot < (packed >> 16); ++slot)
-        rank += GConstants.m_counters.Load(kSunShadowPendingCounter + slot);
+        rank += GConstants.m_counters.Load(kShadowPendingCounter + slot);
 
     return rank;
 }
@@ -77,7 +77,7 @@ uint GetRequestRank(const uint index)
 uint AllocateEntry(RWStructuredBuffer<uint> counters, const uint index, const uint entry)
 {
     const uint rank = GetRequestRank(index);
-    const uint freeCount = counters[kSunShadowFreeCounter];
+    const uint freeCount = counters[kShadowFreeCounter];
     uint physicalPage;
     if (rank < freeCount)
     {
@@ -86,9 +86,9 @@ uint AllocateEntry(RWStructuredBuffer<uint> counters, const uint index, const ui
     else
     {
         const uint evictableIndex = rank - freeCount;
-        if (evictableIndex >= counters[kSunShadowEvictableCounter])
+        if (evictableIndex >= counters[kShadowEvictableCounter])
         {
-            InterlockedAdd(counters[kSunShadowOverflowCounter], 1);
+            InterlockedAdd(counters[kShadowOverflowCounter], 1);
             return entry;
         }
 
@@ -96,18 +96,18 @@ uint AllocateEntry(RWStructuredBuffer<uint> counters, const uint index, const ui
         GConstants.m_pageTable.Store(GConstants.m_owners.Load(physicalPage), 0);
     }
 
-    const uint allocated = entry | kSunShadowPageAllocated | kSunShadowPageDirty | physicalPage;
+    const uint allocated = entry | kShadowPageAllocated | kShadowPageDirty | physicalPage;
     GConstants.m_owners.Store(physicalPage, index);
     GConstants.m_pageTable.Store(index, allocated);
 
     uint dirtyIndex;
-    InterlockedAdd(counters[kSunShadowAllocatedCounter], 1, dirtyIndex);
+    InterlockedAdd(counters[kShadowAllocatedCounter], 1, dirtyIndex);
     GConstants.m_dirtyPages.Store(dirtyIndex, physicalPage);
     return allocated;
 }
 
 
-FE_NUM_THREADS(kSunShadowThreadCount, 1, 1)
+FE_NUM_THREADS(kShadowThreadCount, 1, 1)
 void main(uint lane : SV_GroupThreadID, uint3 group : SV_GroupID, uint3 thread : SV_DispatchThreadID)
 {
     if (GConstants.m_phase == 0 || GConstants.m_phase == 2)
@@ -122,50 +122,44 @@ void main(uint lane : SV_GroupThreadID, uint3 group : SV_GroupID, uint3 thread :
 
     RWStructuredBuffer<uint> counters = GConstants.m_counters.Get();
     const uint entry = GConstants.m_pageTable.Load(index);
-    const bool isRequested = (entry & kSunShadowPageRequested) != 0;
+    const bool isRequested = (entry & kShadowPageRequested) != 0;
     if (GConstants.m_phase == 1)
     {
         if (!isRequested)
             return;
 
-        if (GetRequestRank(index) < kSunShadowPhysicalPageCount)
+        if (GetRequestRank(index) < kShadowPhysicalPageCount)
         {
-            GConstants.m_pageTable.Store(index, entry | kSunShadowPageAdmitted);
+            GConstants.m_pageTable.Store(index, entry | kShadowPageAdmitted);
         }
         else
         {
-            if ((entry & kSunShadowPageAllocated) != 0)
-                GConstants.m_owners.Store(entry & kSunShadowPhysicalPageMask, kSunShadowNoOwner);
+            if ((entry & kShadowPageAllocated) != 0)
+                GConstants.m_owners.Store(entry & kShadowPhysicalPageMask, kShadowNoOwner);
 
-            GConstants.m_pageTable.Store(index, entry & (kSunShadowPageRequested | kSunShadowPageCoarse | kSunShadowPageDynamic));
+            GConstants.m_pageTable.Store(index, entry & (kShadowPageRequested | kShadowPageCoarse | kShadowPageDynamic));
         }
 
         return;
     }
 
-    const bool needsBacking = isRequested && (entry & kSunShadowPageAllocated) == 0;
-    const bool isAdmitted = (entry & kSunShadowPageAdmitted) != 0;
+    const bool needsBacking = isRequested && (entry & kShadowPageAllocated) == 0;
+    const bool isAdmitted = (entry & kShadowPageAdmitted) != 0;
     const uint result = needsBacking && isAdmitted ? AllocateEntry(counters, index, entry) : entry;
     if (needsBacking && !isAdmitted)
-        InterlockedAdd(counters[kSunShadowOverflowCounter], 1);
+        InterlockedAdd(counters[kShadowOverflowCounter], 1);
 
-    const uint block = index / kSunShadowLevelPageCount;
-    const bool isDirty = (result & (kSunShadowPageAllocated | kSunShadowPageDirty)) == (kSunShadowPageAllocated | kSunShadowPageDirty);
-    const uint dynamicFlags = kSunShadowPageAllocated | kSunShadowPageRequested | kSunShadowPageDynamic;
-    const bool isDynamic = (result & dynamicFlags) == dynamicFlags;
+    const uint block = index / kShadowBlockPageCount;
+    const bool isDirty = (result & (kShadowPageAllocated | kShadowPageDirty)) == (kShadowPageAllocated | kShadowPageDirty);
 
     // Requested entries are never evicted by this pass, so only this thread stores them. The views of a skipped block draw
     // again once these counts are read back.
-    const SunShadowScroll scroll = GConstants.m_scroll.Load(block);
-    const bool isUndrawn = (isDirty && scroll.m_skipsStatic != 0) || (isDynamic && scroll.m_skipsDynamic != 0);
-    if (isRequested && isUndrawn)
-        GConstants.m_pageTable.Store(index, result | kSunShadowPageUndrawn);
+    const ShadowScroll scroll = GConstants.m_scroll.Load(block);
+    if (isRequested && isDirty && scroll.m_skipsStatic != 0)
+        GConstants.m_pageTable.Store(index, result | kShadowPageUndrawn);
 
     // Groups cover a quarter of a block, so the entries of a wave belong to one block.
-    const uint dynamicCount = WaveActiveCountBits(isDynamic);
     const uint dirtyCount = WaveActiveCountBits(isDirty);
-    if (WaveIsFirstLane() && dynamicCount != 0)
-        InterlockedAdd(counters[kSunShadowBlockDynamicCounter + block], dynamicCount);
     if (WaveIsFirstLane() && dirtyCount != 0)
-        InterlockedAdd(counters[kSunShadowBlockDirtyCounter + block], dirtyCount);
+        InterlockedAdd(counters[kShadowBlockDirtyCounter + block], dirtyCount);
 }

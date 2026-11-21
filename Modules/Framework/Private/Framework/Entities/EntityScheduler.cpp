@@ -588,14 +588,14 @@ namespace FE::Framework
 
     void EntityScheduler::StoreDependencies(festd::pmr::vector<Edge>& edges)
     {
-        std::sort(edges.begin(), edges.end(), [](const Edge& lhs, const Edge& rhs) {
+        festd::sort(edges.begin(), edges.end(), [](const Edge& lhs, const Edge& rhs) {
             return lhs.m_consumer != rhs.m_consumer ? lhs.m_consumer < rhs.m_consumer : lhs.m_producer < rhs.m_producer;
         });
 
         const auto sameEdge = [](const Edge& lhs, const Edge& rhs) {
             return lhs.m_consumer == rhs.m_consumer && lhs.m_producer == rhs.m_producer;
         };
-        edges.erase(std::unique(edges.begin(), edges.end(), sameEdge), edges.end());
+        edges.erase(eastl::unique(edges.begin(), edges.end(), sameEdge), edges.end());
 
         const auto producers = AllocateEpochArray<uint32_t>(edges.size());
         for (uint32_t edge = 0; edge < edges.size(); ++edge)

@@ -8,7 +8,8 @@ namespace ScreenTrace
     struct Context
     {
         Texture2DDescriptor<float> m_depth;
-        ViewData m_view;
+        //! Loaded where rays are traced: the shading loops that trace them would otherwise hold its matrices throughout.
+        ConstantsPtr<ViewData> m_view;
         //! Clip z of a perspective camera is x * w + y, where w is the distance along the view direction. Zero for other
         //! cameras, which trace nothing.
         float2 m_clipDepth;
@@ -17,8 +18,9 @@ namespace ScreenTrace
     };
 
 
-    Context CreateContext(const Texture2DDescriptor<float> depth, const ViewData view)
+    Context CreateContext(const Texture2DDescriptor<float> depth, const ConstantsPtr<ViewData> viewConstants)
     {
+        const ViewData view = viewConstants.Load();
         // The projection maps the distance along the view direction to both z and w, so the z column of the matrix is a
         // multiple of the direction in its w column plus a constant.
         const float4x4 viewProjection = view.m_viewProjection;
@@ -28,7 +30,7 @@ namespace ScreenTrace
 
         Context context;
         context.m_depth = depth;
-        context.m_view = view;
+        context.m_view = viewConstants;
         context.m_isPerspective = viewAxisLengthSquared > 0.0f;
         context.m_clipDepth = 0.0f;
         if (context.m_isPerspective)
@@ -60,7 +62,7 @@ namespace ScreenTrace
         if (!context.m_isPerspective)
             return false;
 
-        const ViewData view = context.m_view;
+        const ViewData view = context.m_view.Load();
         const float3 rayEnd = origin + direction * rayLength;
         const float3 originClip = mul(float4(origin, 1.0f), view.m_viewProjection).xyw;
         const float3 endClip = mul(float4(rayEnd, 1.0f), view.m_viewProjection).xyw;

@@ -71,6 +71,8 @@ namespace FE::Graphics::Common
         Core::ResourceMemory m_memoryStatus : 4;
         Core::ResourceType m_type : 2;
         uint32_t m_isTransient : 1 = false;
+        Core::DeviceQueueFlags m_sharedQueues : 3 = Core::DeviceQueueFlags::kNone;
+        static_assert(festd::to_underlying(Core::DeviceQueueType::kCount) == 3);
 
         union
         {
@@ -110,6 +112,9 @@ namespace FE::Graphics::Common
                 return 0;
 
             if (m_textureDesc != desc)
+                return 0;
+
+            if (m_sharedQueues != params.m_sharedQueues)
                 return 0;
 
             if (!Bit::AllSet(m_bindFlags, params.m_bindFlags))

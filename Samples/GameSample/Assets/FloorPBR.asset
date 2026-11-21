@@ -1,0 +1,80 @@
+{
+    "$type": "196D6B77-484F-429B-A74F-0E99C4F367B2",
+    "$typename": "FE::IO::AssetFile",
+    "$version": 0,
+    "$schema": "0xd8a64605b3d4dfc8",
+    "$value": {
+        "m_sourcePath": "",
+        "m_sourceDependencies": [],
+        "m_artifacts": [
+            {
+                "m_productKey": "Serialized/Primary",
+                "m_name": "MaterialInstanceAsset",
+                "m_assetId": "385D4410-19EF-44E8-8B76-38478F6D871D",
+                "m_assetTypeId": "44F1653F-B716-4E1D-A631-EAA8E728DC08",
+                "m_buildSettings": {
+                    "m_typeId": "44F1653F-B716-4E1D-A631-EAA8E728DC08",
+                    "m_value": {
+                        "m_material": "6D90AA93-2F6D-4844-A194-C564CE0183B5",
+                        "m_permutationKey": "TwoSided=0",
+                        "m_parameters": [
+                            {
+                                "m_name": "Albedo",
+                                "m_value": {
+                                    "x": "00000000",
+                                    "y": "00000000",
+                                    "z": "00000000",
+                                    "w": "00000000"
+                                },
+                                "m_texture": "5C9F4230-E3BD-447C-8344-407F710CF0CD"
+                            },
+                            {
+                                "m_name": "Tint",
+                                "m_value": {
+                                    "x": "0000803f",
+                                    "y": "0000803f",
+                                    "z": "0000803f",
+                                    "w": "0000803f"
+                                },
+                                "m_texture": "00000000-0000-0000-0000-000000000000"
+                            },
+                            {
+                                "m_name": "Properties",
+                                "m_value": {
+                                    "x": "9a99593f",
+                                    "y": "00000000",
+                                    "z": "00000000",
+                                    "w": "00000000"
+                                },
+                                "m_texture": "00000000-0000-0000-0000-000000000000"
+                            },
+                            {
+                                "m_name": "UvScale",
+                                "m_value": {
+                                    "x": "0000803f",
+                                    "y": "0000803f",
+                                    "z": "00000000",
+                                    "w": "00000000"
+                                },
+                                "m_texture": "00000000-0000-0000-0000-000000000000"
+                            }
+                        ]
+                    }
+                },
+                "m_dependencies": [
+                    {
+                        "m_assetId": "6D90AA93-2F6D-4844-A194-C564CE0183B5",
+                        "m_expectedTypeId": "8A685626-DFE1-4E08-A4B0-9BE046F58A5D",
+                        "m_kind": 0
+                    },
+                    {
+                        "m_assetId": "5C9F4230-E3BD-447C-8344-407F710CF0CD",
+                        "m_expectedTypeId": "78A8F995-B51C-42E0-856D-922999074183",
+                        "m_kind": 0
+                    }
+                ],
+                "m_isRemoved": false
+            }
+        ]
+    }
+}

@@ -9,8 +9,8 @@
 FE_COVERAGE_PIXEL_SHADER
 void main(CoverageInput input, out uint2 output : SV_Target0)
 {
-    const MaterialParameters material = LoadMaterialParameters(GView, input.m_materialRow).Read<MaterialParameters>(0);
-    if (!AlphaTestedPBR::IsCovered(material, input.m_uv))
+    const MaterialParameters material = LoadMaterialParameters(GView, input.m_materialRow).ReadNonUniform<MaterialParameters>(0);
+    if (!AlphaTestedPBR::IsCovered(LoadTextureResidency(GView), material, input.m_uv, GView.m_view.m_jitterAndLodBias.z))
         discard;
 
     output = input.m_visibility;

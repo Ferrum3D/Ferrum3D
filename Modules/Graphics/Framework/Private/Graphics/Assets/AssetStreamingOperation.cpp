@@ -6,30 +6,34 @@ namespace FE::Graphics
 {
     namespace
     {
-        uint32_t GetPayloadSize(const IO::ArtifactPayloadRecord& payload)
+        bool ValidateChunks(const IO::ArtifactPayloadRecord& payload, const uint32_t firstChunk, const uint32_t chunkCount,
+                            const festd::span<const std::byte> data)
         {
-            uint64_t size = 0;
-            for (const IO::ArtifactChunkRecord& chunk : payload.m_chunks)
-                size += chunk.m_uncompressedSize;
+            size_t offset = 0;
+            for (uint32_t chunkIndex = firstChunk; chunkIndex < firstChunk + chunkCount; ++chunkIndex)
+            {
+                const IO::ArtifactChunkRecord& chunk = payload.m_chunks[chunkIndex];
+                if (offset + chunk.m_uncompressedSize > data.size())
+                    return false;
 
-            FE_Assert(size <= Constants::kMaxU32);
-            return static_cast<uint32_t>(size);
+                if (Crc32::Compute(data.data() + offset, chunk.m_uncompressedSize) != chunk.m_checksum.m_current)
+                    return false;
+
+                offset += chunk.m_uncompressedSize;
+            }
+
+            return offset == data.size();
         }
 
 
-        bool ValidatePayload(const IO::ArtifactPayloadRecord& payload, const festd::span<const std::byte> data)
+        uint32_t GetChunkOffset(const IO::ArtifactPayloadRecord& payload, const uint32_t chunkIndex)
         {
-            size_t offset = 0;
-            for (const IO::ArtifactChunkRecord& chunk : payload.m_chunks)
-            {
-                if (offset + chunk.m_uncompressedSize > data.size()
-                    || Crc32::Compute(data.data() + offset, chunk.m_uncompressedSize) != chunk.m_checksum.m_current)
-                {
-                    return false;
-                }
-                offset += chunk.m_uncompressedSize;
-            }
-            return offset == data.size();
+            uint64_t offset = 0;
+            for (uint32_t index = 0; index < chunkIndex; ++index)
+                offset += payload.m_chunks[index].m_uncompressedSize;
+
+            FE_Assert(offset <= Constants::kMaxU32);
+            return static_cast<uint32_t>(offset);
         }
     } // namespace
 
@@ -49,35 +53,62 @@ namespace FE::Graphics
     bool AssetStreamingOperation::ReadPayloads(const IO::ArtifactRecord& artifact, const uint32_t firstPayload,
                                                const uint32_t payloadCount)
     {
-        if (payloadCount == 0)
-            return !IsCancellationRequested();
-        if (firstPayload >= artifact.m_payloads.size() || payloadCount > artifact.m_payloads.size() - firstPayload)
+        if (firstPayload > artifact.m_payloads.size() || payloadCount > artifact.m_payloads.size() - firstPayload)
             return false;
 
-        const Rc<WaitGroup> readsDone = WaitGroup::Create(payloadCount);
+        festd::inline_vector<PayloadChunkRange, 16> ranges;
+        for (uint32_t payloadIndex = firstPayload; payloadIndex < firstPayload + payloadCount; ++payloadIndex)
+            ranges.push_back({ payloadIndex, 0, artifact.m_payloads[payloadIndex].m_chunks.size() });
+
+        return ReadPayloadChunks(artifact, ranges);
+    }
+
+
+    bool AssetStreamingOperation::ReadPayloadChunks(const IO::ArtifactRecord& artifact,
+                                                    const festd::span<const PayloadChunkRange> ranges)
+    {
+        if (ranges.empty())
+            return !IsCancellationRequested();
+
+        for (const PayloadChunkRange& range : ranges)
+        {
+            if (range.m_payloadIndex >= artifact.m_payloads.size())
+                return false;
+
+            const uint32_t chunkCount = artifact.m_payloads[range.m_payloadIndex].m_chunks.size();
+            if (range.m_firstChunk > chunkCount || range.m_chunkCount > chunkCount - range.m_firstChunk)
+                return false;
+        }
+
+        const Rc<WaitGroup> readsDone = WaitGroup::Create(ranges.size());
         {
             std::lock_guard lock{ m_readMutex };
             if (IsCancellationRequested())
                 return false;
 
-            m_reads.resize(payloadCount);
-            for (uint32_t payloadOffset = 0; payloadOffset < payloadCount; ++payloadOffset)
+            m_reads.resize(ranges.size());
+            for (uint32_t rangeIndex = 0; rangeIndex < ranges.size(); ++rangeIndex)
             {
-                const uint32_t payloadIndex = firstPayload + payloadOffset;
-                const IO::ArtifactPayloadRecord& payload = artifact.m_payloads[payloadIndex];
-                PayloadRead& read = m_reads[payloadOffset];
-                read.m_payloadIndex = payloadIndex;
-                read.m_data.reserve(GetPayloadSize(payload));
+                const PayloadChunkRange& range = ranges[rangeIndex];
+                const IO::ArtifactPayloadRecord& payload = artifact.m_payloads[range.m_payloadIndex];
+                PayloadRead& read = m_reads[rangeIndex];
+                read.m_payloadIndex = range.m_payloadIndex;
+                read.m_payloadOffset = GetChunkOffset(payload, range.m_firstChunk);
+                read.m_firstChunk = range.m_firstChunk;
+                read.m_chunkCount = range.m_chunkCount;
+                read.m_data.reserve(GetChunkOffset(payload, range.m_firstChunk + range.m_chunkCount) - read.m_payloadOffset);
 
                 IO::Async::Batch batch(payload.m_resolvedDataSource, readsDone.Get());
-                for (const IO::ArtifactChunkRecord& chunk : payload.m_chunks)
+                for (uint32_t chunkIndex = range.m_firstChunk; chunkIndex < range.m_firstChunk + range.m_chunkCount; ++chunkIndex)
                 {
+                    const IO::ArtifactChunkRecord& chunk = payload.m_chunks[chunkIndex];
                     batch.ReadAppend(read.m_data,
                                      chunk.m_compressionMethod,
                                      chunk.m_compressedSize,
                                      chunk.m_uncompressedSize,
                                      chunk.m_offsetInPayload);
                 }
+
                 read.m_controller = IO::Async::Read(std::move(batch));
             }
         }
@@ -88,13 +119,33 @@ namespace FE::Graphics
 
         for (const PayloadRead& read : m_reads)
         {
-            if (read.m_controller->GetStatus() != IO::Async::Status::kSucceeded
-                || !ValidatePayload(artifact.m_payloads[read.m_payloadIndex], read.m_data))
-            {
+            if (read.m_controller->GetStatus() != IO::Async::Status::kSucceeded)
                 return false;
-            }
+
+            const IO::ArtifactPayloadRecord& payload = artifact.m_payloads[read.m_payloadIndex];
+            if (!ValidateChunks(payload, read.m_firstChunk, read.m_chunkCount, read.m_data))
+                return false;
         }
+
         return true;
+    }
+
+
+    AssetStreamingOperation::PayloadBytes AssetStreamingOperation::FindPayloadBytes(const uint32_t payloadIndex,
+                                                                                    const uint32_t offset,
+                                                                                    const uint32_t size) const
+    {
+        for (const PayloadRead& read : m_reads)
+        {
+            if (read.m_payloadIndex != payloadIndex || offset < read.m_payloadOffset)
+                continue;
+
+            const uint32_t localOffset = offset - read.m_payloadOffset;
+            if (localOffset <= read.m_data.size() && size <= read.m_data.size() - localOffset)
+                return { read.m_data.data(), localOffset };
+        }
+
+        return {};
     }
 
 

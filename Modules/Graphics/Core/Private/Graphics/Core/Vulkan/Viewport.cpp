@@ -6,6 +6,7 @@
 #include <Graphics/Core/Vulkan/GraphicsQueue.h>
 #include <Graphics/Core/Vulkan/Platform/VulkanSurface.h>
 #include <Graphics/Core/Vulkan/Viewport.h>
+#include <mutex>
 
 #include <Graphics/Core/Common/Texture.h>
 #include <Graphics/Core/Vulkan/ResourceInstance.h>
@@ -564,8 +565,7 @@ namespace FE::Graphics::Vulkan
         presentInfo.pSwapchains = &m_swapchain;
         presentInfo.pImageIndices = &m_imageIndex;
 
-        const VkQueue queue = m_commandQueue->GetNative();
-        const VkResult presentResult = vkQueuePresentKHR(queue, &presentInfo);
+        const VkResult presentResult = m_commandQueue->GetDeviceQueue()->Present(presentInfo);
         if (presentResult == VK_SUBOPTIMAL_KHR || presentResult == VK_ERROR_OUT_OF_DATE_KHR)
         {
             m_needsRecreation = true;

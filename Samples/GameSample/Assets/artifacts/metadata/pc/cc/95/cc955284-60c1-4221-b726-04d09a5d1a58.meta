@@ -1,0 +1,43 @@
+{
+    "$type": "BFCD80E4-DB85-41F2-B43D-F08EA62AA6EC",
+    "$typename": "FE::IO::ArtifactRecord",
+    "$version": 0,
+    "$schema": "0x4d3ae890a4a739c5",
+    "$value": {
+        "m_artifactId": "9983EC88-C153-43EE-A856-0F18C44E9841",
+        "m_assetId": "CC955284-60C1-4221-B726-04D09A5D1A58",
+        "m_assetTypeId": "44F1653F-B716-4E1D-A631-EAA8E728DC08",
+        "m_payloads": [
+            {
+                "m_resolvedDataSource": {
+                    "m_filePath": "",
+                    "m_byteOffset": 0,
+                    "m_byteSize": 324
+                },
+                "m_chunks": [
+                    {
+                        "m_offsetInPayload": 0,
+                        "m_compressedSize": 324,
+                        "m_uncompressedSize": 773,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 129398420
+                        }
+                    }
+                ]
+            }
+        ],
+        "m_dependencies": [
+            {
+                "m_assetId": "6D90AA93-2F6D-4844-A194-C564CE0183B5",
+                "m_expectedTypeId": "8A685626-DFE1-4E08-A4B0-9BE046F58A5D",
+                "m_kind": 0
+            },
+            {
+                "m_assetId": "5C9F4230-E3BD-447C-8344-407F710CF0CD",
+                "m_expectedTypeId": "78A8F995-B51C-42E0-856D-922999074183",
+                "m_kind": 0
+            }
+        ]
+    }
+}

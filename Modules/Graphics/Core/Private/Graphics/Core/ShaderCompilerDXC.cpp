@@ -1,4 +1,5 @@
-﻿#include <Core/Containers/ByteBuffer.h>
+﻿#include <Core/CLI/CommandLine.h>
+#include <Core/Containers/ByteBuffer.h>
 #include <Core/IO/Async.h>
 #include <Core/IO/FileStream.h>
 #include <Core/Logging/Trace.h>
@@ -213,6 +214,10 @@ namespace FE::Graphics::Core
     {
         if (config != ShaderCompilerConfig::kDefault)
             return config;
+
+        static const bool isOptimizedForced = Cli::Check("--optimized-shaders");
+        if (isOptimizedForced)
+            return ShaderCompilerConfig::kOptimized;
 
         return Build::IsDebug() ? ShaderCompilerConfig::kDebug : ShaderCompilerConfig::kOptimized;
     }

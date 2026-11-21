@@ -8,7 +8,7 @@ namespace Atmosphere
 
     float3 DirectionalIlluminance(GlobalLightingData lighting, float3 worldPosition)
     {
-        return lighting.m_sunIlluminance.rgb * lighting.m_colorSunRadius.rgb * lighting.m_directionIlluminance.w;
+        return lighting.m_directionalIlluminance.rgb * lighting.m_colorAngularRadius.rgb * lighting.m_directionIlluminance.w;
     }
 
 
@@ -17,7 +17,7 @@ namespace Atmosphere
         if (lighting.m_directionIlluminance.w <= 0 || lighting.m_directionIlluminance.y < 0)
             return 0;
 
-        const float3 scale = lighting.m_colorSunRadius.rgb * lighting.m_directionIlluminance.w;
+        const float3 scale = lighting.m_colorAngularRadius.rgb * lighting.m_directionIlluminance.w;
         if (direction.y < 0)
             return lighting.m_groundRadiance.rgb * scale;
 
@@ -37,10 +37,10 @@ namespace Atmosphere
         float3 luminance = max((1 + a * exp(b / (zenith + 0.01f)))
             * (c + d * exp(e * gamma) + f * cosine * cosine + g * mie + h * sqrt(zenith)), 0)
             * lighting.m_skyRadiance.rgb;
-        if (cosine > cos(lighting.m_colorSunRadius.w))
+        if (cosine > cos(lighting.m_colorAngularRadius.w))
         {
-            const float sineRadius = sin(lighting.m_colorSunRadius.w);
-            luminance += lighting.m_sunIlluminance.rgb / (kPi * sineRadius * sineRadius);
+            const float sineRadius = sin(lighting.m_colorAngularRadius.w);
+            luminance += lighting.m_directionalIlluminance.rgb / (kPi * sineRadius * sineRadius);
         }
 
         return luminance * scale;

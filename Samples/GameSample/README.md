@@ -17,6 +17,8 @@ outline and pixel picking. The regular `GameSample.exe --smoke` remains availabl
 
 Visibility rasterization, GBuffer evaluation and deferred compute shading are the default pipeline. Each stage has its own view module and exchanges targets through the FrameGraph blackboard. Transparent materials use a clustered forward pass after deferred lighting and before tonemapping. See [Stage 5 notes](../../VISIBILITY_BUFFER_STAGE5.md).
 
+For repeatable GPU measurements, `--gpu-timings [frames]` logs the average and maximum time of every GPU profiler zone over windows of frames (120 by default). `--optimized-shaders` compiles shaders with optimizations in debug builds, which otherwise use unoptimized shaders. `--window 1920x1080`, `--camera x,y,z,pitch,yaw` (angles in degrees), `--paused` and `--frames N` fix the window size, the camera and the world, and exit after N frames. `--shadow-rays rays,samples` sets the shadow rays per pixel and the samples along each, and `--shadow-upscale-bias b` the shadow levels added beyond the output resolution when the view upscales; the Rendering window exposes both, along with the shadow kernel radius, the largest distance in meters around a receiver that its shadow rays cross, which `--shadow-kernel r` sets.
+
 Validation is disabled by default. Add `--ecs-validation` to check ECS schedules. Add `--api-validation` for Vulkan API checks, or `--gpu-validation` for GPU-assisted checks (which also enables API validation). Leave validation disabled for performance measurements and Nsight captures. The former `--no-api-validation` flag only hid validation messages and did not disable validation.
 
 With `TRACY_ENABLE`, Tracy shows `Vulkan Graphics` and `Vulkan Async Copy` GPU contexts. Each queue has one GPU track, independent of the CPU worker recording its commands. FrameGraph scopes and passes retain their names; copy batches contain buffer-copy, buffer-upload and texture-upload zones. Transfer-only queues require timestamp support and host query resets. During continuous uploads, timing zones are skipped if the query pool fills and resume after completed submissions are collected, without blocking uploads.
@@ -73,17 +75,17 @@ Application opens a shared materialization budget once per rendered frame: 32 co
 
 Input contexts are authored in the input service descriptor in `World.asset`. Cameras reference movement, elevation, and look action assets; RMB look sensitivity is authored in the mouse-delta binding.
 
-Global lighting is also authored in `World.asset`, in the `WorldGraphicsSceneService` configuration. It specifies the sun's
-orientation, linear RGB tint and reference daylight illuminance in lux, plus Hosek sky turbidity (1-10), ground albedo and
-sun angular radius in radians. Local +Z of the sun orientation points towards the sun; world +Y points up. At 120000 lux the
-model uses its physical daylight scale. Lower values proportionally dim both the sun and sky.
+Global lighting is also authored in `World.asset`, in the `WorldGraphicsSceneService` configuration. Its directional light specifies the
+orientation, linear RGB tint, reference daylight illuminance in lux and angular radius in radians; its sky atmosphere
+specifies Hosek sky turbidity (1-10) and ground albedo. Local +Z of the light orientation points towards the light; world +Y
+points up. At 120000 lux the model uses its physical daylight scale. Lower values proportionally dim both the directional light and sky.
 
 The graphics service owns `GlobalLightingSceneModule`, which precomputes RGB sky coefficients and integrates the spectral
 solar disc on the CPU when lighting settings change. The solar spectrum is converted through CIE XYZ to linear RGB; the
-resulting attenuated sunlight drives both PBR and simple lit materials. Background pixels evaluate the
-[Hosek-Wilkie model](https://github.com/ebruneton/clear-sky-models/tree/master/atmosphere/model/hosek) and a uniform sun disc.
-Changing the displayed sun radius preserves its integrated illuminance. The lower hemisphere uses Lambertian ground
-radiance from CPU-integrated sky and sunlight. The sun and sky switch off below the horizon; night skies, altitude-dependent
+resulting attenuated sunlight is the illuminance of the directional light in PBR and simple lit materials. Background pixels evaluate the
+[Hosek-Wilkie model](https://github.com/ebruneton/clear-sky-models/tree/master/atmosphere/model/hosek) and a uniform light disc.
+Changing the displayed light radius preserves its integrated illuminance. The lower hemisphere uses Lambertian ground
+radiance from CPU-integrated sky and sunlight. The directional light and sky switch off below the horizon; night skies, altitude-dependent
 lighting, indirect skylight on geometry and aerial perspective are not implemented. Camera exposure uses a percentile-trimmed GPU histogram with asynchronous readback.
 Manual EV100 and automatic adaptation are selectable in the Rendering window. Clear colors are black.
 
@@ -127,12 +129,12 @@ functions as the sky and normalizes luminance. Point lumen values divide by 4 pi
 inner/outer cone profile. Spot angles are half-angles in radians and local +Z is the emission axis. Transform scale does
 not change light range. Illumination uses inverse-square falloff with a smooth finite-range window and the existing
 pre-exposure. All three lights set `m_castsShadows`, which opts a light into virtual shadow maps: a spot light takes one
-perspective map and a point light six cube faces, each with four mips, in the page table and atlas of the sun shadows.
+perspective map and a point light six cube faces, each with four mips, in the page table and atlas of the directional shadows.
 A camera view shadows at most 16 maps, chosen by screen coverage. The `local-shadow` debug mode shows their visibility.
 
 Materials with a `ForwardTransparency` technique select `DrawTags::Transparent`; opaque meshes select `DrawTags::Visibility`.
 Transparent objects are culled separately against the opaque depth pyramid and do not write opaque occlusion history or
-depth. Their `ShadowPageMark` technique requests the shadow pages they sample, so they receive sun and local shadows.
+depth. Their `ShadowPageMark` technique requests the shadow pages they sample, so they receive directional and local shadows.
 `TransparentPBR.mat.luau` demonstrates independent target blends, a constant base color/opacity and roughness/metallic PBR.
 Six bunnies use this material. The world also contains two colored point lights and one spotlight.
 

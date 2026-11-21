@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include <Graphics/Core/Fence.h>
+#include <Graphics/Core/Readback.h>
 #include <Graphics/Features/PostProcess/PostProcess.h>
 #include <Shaders/Passes/Exposure/Exposure.h>
 
@@ -96,14 +97,6 @@ namespace FE::Graphics::Exposure
         }
 
     private:
-        struct Slot final
-        {
-            Rc<Core::Buffer> m_buffer;
-            Core::FenceSyncPoint m_fence;
-            uint64_t m_sequence = 0;
-            bool m_pending = false;
-        };
-
         void ConsumeReadback();
         void DiscardReadbacks();
 
@@ -114,10 +107,8 @@ namespace FE::Graphics::Exposure
             Memory::DefaultDelete(this);
         }
 
-        Slot m_slots[3];
+        Core::Readback<Readback> m_histogramReadback;
         Readback m_readback;
-        uint64_t m_sequence = 0;
-        uint64_t m_consumedSequence = 0;
         uint64_t m_previousTicks = 0;
         float m_ev100 = 0;
         bool m_initialized = false;

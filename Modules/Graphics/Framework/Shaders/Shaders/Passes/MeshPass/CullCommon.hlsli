@@ -6,7 +6,7 @@
 float4 LoadMeshletWorldSphere(const MeshDrawData draw, const uint meshletIndex)
 {
     const MeshletLayout layout = GetMeshletLayout(draw.m_lodInfo);
-    const float4 localSphere = draw.m_geometry.Read<float4>(layout.m_sphereOffset + meshletIndex * sizeof(float4));
+    const float4 localSphere = draw.m_geometry.ReadNonUniform<float4>(layout.m_sphereOffset + meshletIndex * sizeof(float4));
     return TransformSphere(localSphere, draw.m_worldTransform);
 }
 
@@ -15,7 +15,7 @@ uint LoadMeshletTriangleCount(const MeshDrawData draw, const uint meshletIndex)
 {
     const MeshletLayout layout = GetMeshletLayout(draw.m_lodInfo);
     const uint headerOffset = layout.m_headerOffset + meshletIndex * sizeof(Core::MeshletHeader);
-    return draw.m_geometry.Read<Core::MeshletHeader>(headerOffset).m_primitiveCount;
+    return draw.m_geometry.ReadNonUniform<Core::MeshletHeader>(headerOffset).m_primitiveCount;
 }
 
 

@@ -74,29 +74,14 @@ namespace FE::Graphics::Exposure
 
     void PostProcessModule::ConsumeReadback()
     {
-        for (Slot& slot : m_slots)
-        {
-            if (!slot.m_pending || !slot.m_fence.IsReady())
-                continue;
-
-            if (slot.m_sequence > m_consumedSequence)
-            {
-                const void* mapped = slot.m_buffer->Map();
-                slot.m_buffer->InvalidateMappedRange(0, sizeof(Readback));
-                std::memcpy(&m_readback, mapped, sizeof(Readback));
-                slot.m_buffer->Unmap();
-                m_consumedSequence = slot.m_sequence;
-                m_hasReadback = std::isfinite(m_readback.m_meteredEV100);
-            }
-
-            slot.m_pending = false;
-        }
+        if (m_histogramReadback.TryGetLatestValue(m_readback))
+            m_hasReadback = std::isfinite(m_readback.m_meteredEV100);
     }
 
 
     void PostProcessModule::DiscardReadbacks()
     {
-        m_consumedSequence = m_sequence;
+        m_histogramReadback.Discard();
         m_hasReadback = false;
     }
 
@@ -151,17 +136,7 @@ namespace FE::Graphics::Exposure
         if (!clear || !histogram || !reduce || !clear->IsReady() || !histogram->IsReady() || !reduce->IsReady())
             return;
 
-        Slot* available = nullptr;
-        for (Slot& slot : m_slots)
-        {
-            if (!slot.m_pending)
-            {
-                available = &slot;
-                break;
-            }
-        }
-
-        if (!available)
+        if (!m_histogramReadback.CanSchedule())
             return;
 
         // An unwritten main color holds only the cleared background and carries no scene luminance.
@@ -189,18 +164,6 @@ namespace FE::Graphics::Exposure
         constants.m_compensation = Math::Clamp(m_settings.m_compensation.m_value, -16.0f, 16.0f);
         graph.AddDispatch("ReduceExposureHistogram", reduce, constants, 1);
 
-        if (!available->m_buffer)
-        {
-            available->m_buffer = Core::Buffer::CreateByteAddress(graph.GetDevice(), "ExposureReadback", sizeof(Readback));
-            Core::ResourceCommitParams commit;
-            commit.m_memory = Core::ResourceMemory::kHostRandomAccess;
-            commit.m_bindFlags = Core::BarrierAccessFlags::kCopyDest;
-            Renderer::Get().GetResourcePool()->CommitBufferMemory(available->m_buffer.Get(), commit);
-        }
-
-        graph.AddCopyPass(Core::BufferView(available->m_buffer.Get()), Core::BufferView(bins.Get()));
-        available->m_fence = Renderer::Get().GetGraphicsQueue()->GetCurrentFence();
-        available->m_sequence = ++m_sequence;
-        available->m_pending = true;
+        m_histogramReadback.Schedule(graph, Core::BufferView(bins.Get()), "ExposureReadback");
     }
 } // namespace FE::Graphics::Exposure

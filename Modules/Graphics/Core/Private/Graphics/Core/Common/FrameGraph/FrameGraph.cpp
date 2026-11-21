@@ -683,7 +683,6 @@ namespace FE::Graphics::Common
             }
         }
 
-        const bool isGraphicsPipeline = Bit::AnySet(pass.m_specifiedStatesMask, PassStateFlags::kGraphicsPipeline);
         const bool isGraphicsPass = !Bit::AnySet(pass.m_specifiedStatesMask, PassStateFlags::kComputePipeline);
 
         for (const PassFieldBinding& binding : fields)
@@ -772,22 +771,12 @@ namespace FE::Graphics::Common
                 FE_Assert(depthTarget.m_target.m_subresource.m_mipSliceCount == 1);
                 FE_Assert(depthTarget.m_target.m_subresource.m_arraySize == 1);
 
-                bool isDepthWriteEnabled = true;
-                if (isGraphicsPipeline)
-                {
-                    const auto* graphicsPipeline = Rtti::AssertCast<const Core::GraphicsPipeline*>(pass.m_pipeline.Get());
-                    isDepthWriteEnabled = graphicsPipeline->GetDesc().m_depthStencil.m_depthWriteEnabled;
-                }
-
-                auto accessFlags = Core::BarrierAccessFlags::kDepthStencilRead;
-                if (isDepthWriteEnabled)
-                    accessFlags |= Core::BarrierAccessFlags::kDepthStencilWrite;
-
                 const uint32_t accessIndex = pass.m_accessedTextures.size();
 
+                // Attachment load and store operations can write depth even when the pipeline does not.
                 TextureAccess access;
                 access.m_syncFlags = Core::BarrierSyncFlags::kDepthStencil;
-                access.m_accessFlags = accessFlags;
+                access.m_accessFlags = Core::BarrierAccessFlags::kDepthStencilRead | Core::BarrierAccessFlags::kDepthStencilWrite;
                 access.m_layout = Core::BarrierLayout::kDepthStencilWrite;
                 access.m_subresource = depthTarget.m_target.m_subresource;
                 RegisterResource(depthTarget.m_target.m_resource, pass, access);

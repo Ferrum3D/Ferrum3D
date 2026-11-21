@@ -33,6 +33,9 @@ namespace FE::Graphics
         float m_range = 10.0f;
         //! Opt-in, since every shadowed light takes shadow map pages and rendering time; see LocalShadows::kMaxMapCount.
         bool m_castsShadows = false;
+        //! Light size: radius of the emitting sphere in world units. Larger lights cast softer shadows, which still harden
+        //! towards the contact points of their occluders.
+        float m_size = 0.05f;
 
         [[nodiscard]] bool Validate() const;
         [[nodiscard]] PackedVector3F GetLinearColor() const;
@@ -70,8 +73,10 @@ namespace FE::Graphics
         void UpdateLight(LightHandle handle, const LocalLightData& light);
         [[nodiscard]] const LocalLightData* FindLight(LightHandle handle) const;
         void SetLightCastsShadows(LightHandle handle, bool castsShadows);
+        //! Radius of the emitting sphere of the light, which the rays of its shadow aim at.
+        void SetLightSize(LightHandle handle, float size);
 
-        //! Call function(LightHandle, const LocalLightData&) for every light that casts shadows.
+        //! Call function(LightHandle, const LocalLightData&, float size) for every light that casts shadows.
         template<class TFunction>
         void ForEachShadowCaster(const TFunction& function) const
         {
@@ -79,7 +84,7 @@ namespace FE::Graphics
             {
                 const Slot& slot = m_slots[index];
                 if (slot.m_active && slot.m_castsShadows)
-                    function(LightHandle{ index, slot.m_generation }, slot.m_data);
+                    function(LightHandle{ index, slot.m_generation }, slot.m_data, slot.m_size);
             }
         }
 
@@ -108,6 +113,7 @@ namespace FE::Graphics
             uint32_t m_generation = 1;
             bool m_active = false;
             bool m_castsShadows = false;
+            float m_size = 0.0f;
         };
 
         Rc<LocalLightTable> m_table;
