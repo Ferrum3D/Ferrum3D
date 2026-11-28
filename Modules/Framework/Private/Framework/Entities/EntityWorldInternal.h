@@ -65,6 +65,7 @@ namespace FE::Framework
 
         void Submit(EntityCommandList&& commands);
         bool CommitImpl(bool bootstrap);
+        bool Apply(EntityCommandList&& commands);
         bool Fail(festd::ascii_view message);
         //! @brief Return the frame that keys lifecycle and materialization quotas.
         [[nodiscard]] uint64_t GetQuotaFrame() const;

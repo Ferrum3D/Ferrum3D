@@ -787,4 +787,38 @@ namespace FE::Framework
         m_materializer.UpdateStatus(bootstrap);
         return success;
     }
+
+
+    bool EntityWorld::Impl::Apply(EntityCommandList&& commands)
+    {
+        FE_PROFILER_ZONE();
+
+        FE_AssertDebug(Threading::IsMainThread(), "Entity world safe points must execute on the main thread");
+        FE_AssertDebug(!m_schedule.IsCollecting() && !m_schedule.IsExecuting(), "Structural commit requires a safe boundary");
+        FE_AssertDebug(commands.m_impl && commands.m_impl->m_world == &m_owner);
+
+        m_error = {};
+
+        EntityCommandList::Impl* list = std::exchange(commands.m_impl, nullptr);
+        auto cleanup = festd::defer([list] {
+            Memory::DefaultDelete(list);
+        });
+
+        // Pending lists commit later and would conflict with this one, so they reject it now instead.
+        {
+            std::lock_guard lock{ m_pendingCommands.m_lock };
+            for (const EntityCommandList::Impl* pending : m_pendingCommands.m_lists)
+            {
+                if (CommandListsConflict(m_owner, pending->m_commands, list->m_commands))
+                    return Fail("The command list conflicts with a pending command list");
+            }
+        }
+
+        Transaction transaction(*this, *list);
+        const bool success = transaction.Execute();
+
+        m_lifecycle.Advance();
+        m_materializer.UpdateStatus(false);
+        return success;
+    }
 } // namespace FE::Framework

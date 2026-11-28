@@ -35,6 +35,8 @@ REFLECTION_PROJECTS = [
     Project("Framework", PROJECT_DIR / "Modules/Framework", "Framework"),
     Project("FrameworkTests", PROJECT_DIR / "Modules/Framework/Tests"),
     Project("GameFramework", PROJECT_DIR / "Modules/GameFramework", "GameFramework"),
+    Project("DevTools", PROJECT_DIR / "Modules/DevTools", "DevTools"),
+    Project("Editor", PROJECT_DIR / "Modules/Editor", "Editor"),
     Project("GraphicsCore", PROJECT_DIR / "Modules/Graphics/Core", "Graphics/Core"),
     Project("Graphics", PROJECT_DIR / "Modules/Graphics/Framework", "Graphics"),
     Project("GraphicsTests", PROJECT_DIR / "Modules/Graphics/Framework/Tests"),

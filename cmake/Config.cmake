@@ -19,6 +19,15 @@ if (FE_CODEGEN)
     add_compile_definitions(FE_CODEGEN)
 endif ()
 
+# Shipping builds exclude editor, development tools, asset building and tests.
+option(FE_SHIPPING "Build shipping executables without development tools" OFF)
+if (FE_SHIPPING)
+    add_compile_definitions(FE_SHIPPING=1)
+    set(FE_BUILD_TESTS OFF)
+else ()
+    set(FE_BUILD_TESTS ON)
+endif ()
+
 add_compile_definitions(TRACY_DELAYED_INIT)
 add_compile_definitions(TRACY_MANUAL_LIFETIME)
 

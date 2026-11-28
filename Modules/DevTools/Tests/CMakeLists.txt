@@ -1,0 +1,7 @@
+file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "*.cpp" "*.h")
+add_executable(FeDevToolsTests ${SOURCES})
+fe_configure_target(FeDevToolsTests)
+target_link_libraries(FeDevToolsTests PRIVATE FeDevTools gtest gmock)
+set_target_properties(FeDevToolsTests PROPERTIES FOLDER "Modules/DevTools")
+include(GoogleTest)
+gtest_discover_tests(FeDevToolsTests)

@@ -78,6 +78,17 @@
       }
     },
     {
+      "name": "windows-shipping-msvc",
+      "inherits": "windows-base",
+      "displayName": "Windows x64 Shipping with MSVC",
+      "generator": "Visual Studio 18 2026",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_CXX_COMPILER": "cl.exe",
+        "FE_SHIPPING": "ON"
+      }
+    },
+    {
       "name": "windows-debug-clang",
       "inherits": "windows-base",
       "displayName": "Windows x64 Debug with Clang",

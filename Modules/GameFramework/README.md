@@ -4,8 +4,9 @@
 
 ## Editor
 
+The editor lives in `Modules/Editor` (`FeEditor`) and is not built in shipping configurations.
 `FE::Editor::Application` derives from `GameFramework::Application`. Include
-`GameFramework/Editor/Application.h`, initialize it with the same catalog/world settings,
+`Editor/Application.h`, initialize it with the same catalog/world settings,
 and call `Run()` and `Shutdown()` as for the game application. Override
 `DrawGameEditorWindows()` in the game's shared library to add project-specific tools.
 
@@ -17,9 +18,12 @@ structs and bases are tree nodes; arrays and sequences list their elements, and 
 can add and remove them; enums use their reflected names; strings are text fields; asset
 references pick from the Asset Browser's assets of the referenced type; variants and
 dynamic values (`Rc`, `Rtti::Any`) choose their alternative or type, then show its value.
-An edit is a value path plus an operation applied to a copy of the component, submitted as
-a replacement once per world update. Runtime fields are read-only. Component types have
-no dedicated inspector controls.
+An edit is a value path plus an operation applied to a copy of the component's authored value,
+enqueued as a `component.set` command (see `Modules/DevTools/README.md`). Edits of one control,
+gizmo drag or services setting merge into one undo step. Runtime fields are read-only. Component
+types have no dedicated inspector controls. Edit > Undo (Ctrl+Z), Redo (Ctrl+Y or Ctrl+Shift+Z)
+and History list the recorded transactions. The World window's context menus create and destroy
+entities, and the Entity window renames and activates the selected entity.
 
 Type icons come from `FE_META(Rtti::Icon(FE_ICON_MESH))` metadata; `Rtti::DisplayName`
 provides optional display labels. Icons are string-literal macros from `Core/Utils/Icons.h`,
@@ -60,7 +64,9 @@ extraction continue every frame; fixed simulation/physics steps are not dispatch
 `GetUnpausedDeltaSeconds()` and `m_unpausedDeltaSeconds` expose wall-clock time to tools.
 Gameplay camera movement also respects pause, including mouse rotation.
 
-`fe_add_game_project()` creates `<Name>_Lib`, `<Name>_Editor`, and `<Name>` together.
+`fe_add_game_project()` creates `<Name>_Lib`, `<Name>_Editor`, and `<Name>` together; shipping
+configurations (`-DFE_SHIPPING=ON`, preset `windows-shipping-msvc`) omit `<Name>_Editor` and the
+editor library.
 Specify `LIBRARY_DIRECTORY`, `GAME_MAIN`, `EDITOR_MAIN`, and `ASSET_DIRECTORY`; optional
 `FOLDER` and `LINK_LIBRARIES` configure project grouping and extra dependencies. Each
 launcher contains only its specified `main.cpp`. The shared library owns all application

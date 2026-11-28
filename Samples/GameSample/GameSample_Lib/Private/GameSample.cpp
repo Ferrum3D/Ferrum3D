@@ -7,7 +7,6 @@
 #include <GameFramework/Components/MeshComponent.h>
 #include <GameFramework/Components/PostProcessComponent.h>
 #include <GameFramework/Components/TransformComponents.h>
-#include <GameFramework/Editor/Application.h>
 #include <GameFramework/Services/WorldGraphicsSceneService.h>
 #include <GameSample/GameSample.h>
 #include <Graphics/Assets/TextureStreamer.h>
@@ -20,6 +19,10 @@
 #include <Graphics/Scene/View.h>
 #include <charconv>
 #include <imgui.h>
+
+#if FE_DEVELOPMENT
+#    include <Editor/Application.h>
+#endif
 
 using namespace FE;
 
@@ -714,6 +717,7 @@ namespace
     };
 
 
+#if FE_DEVELOPMENT
     struct GameSampleEditorApplication final : public Editor::Application
     {
         RenderingControls m_controls;
@@ -748,6 +752,7 @@ namespace
             });
         }
     };
+#endif
 } // namespace
 
 
@@ -765,9 +770,15 @@ int FE::GameSample::Run(const int argc, const char** argv, const bool editor)
     RenderingControls* controls = nullptr;
     if (editor)
     {
+#if FE_DEVELOPMENT
         auto* instance = Memory::DefaultNew<GameSampleEditorApplication>();
         application = instance;
         controls = &instance->m_controls;
+#else
+        Logger::LogError("The editor is not available in shipping builds");
+        Env::Shutdown();
+        return 1;
+#endif
     }
     else
     {

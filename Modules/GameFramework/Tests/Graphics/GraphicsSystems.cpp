@@ -5,6 +5,9 @@
 #include <Core/IO/MemoryStream.h>
 #include <Core/Serialization/BinarySerialization.h>
 #include <Core/Threading/Thread.h>
+#include <Editor/CameraMovementSystem.h>
+#include <Editor/Controls.h>
+#include <Editor/Gizmos.h>
 #include <Framework/Entities/EntityWorldAsset.h>
 #include <Framework/Entities/WorldTimeService.h>
 #include <GameFramework/Components/CameraComponent.h>
@@ -13,9 +16,6 @@
 #include <GameFramework/Components/MeshComponent.h>
 #include <GameFramework/Components/PostProcessComponent.h>
 #include <GameFramework/Components/TransformComponents.h>
-#include <GameFramework/Editor/CameraMovementSystem.h>
-#include <GameFramework/Editor/Controls.h>
-#include <GameFramework/Editor/Gizmos.h>
 #include <GameFramework/Services/WorldGraphicsSceneService.h>
 #include <GameFramework/Systems/CameraMovementSystem.h>
 #include <GameFramework/Systems/CameraSystem.h>

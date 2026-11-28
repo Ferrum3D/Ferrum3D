@@ -11,9 +11,6 @@
 #    define FE_DEBUG 1
 #endif
 
-// TODO: fix this when we have shipping builds
-// #define FE_SHIPPING 1
-
 #if !FE_SHIPPING
 #    define FE_DEVELOPMENT 1
 #endif

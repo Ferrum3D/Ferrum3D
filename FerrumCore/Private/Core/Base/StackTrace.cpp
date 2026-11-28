@@ -212,6 +212,22 @@ namespace FE::Trace
     {
         return CallStack();
     }
+
+
+    SymbolInfo SymbolInfo::Resolve(void* ptr)
+    {
+        SymbolInfo result;
+        result.m_address = reinterpret_cast<uintptr_t>(ptr);
+        return result;
+    }
+
+
+    void** CallStack::GetFrames() const
+    {
+        // Shipping builds capture no frames; callers stop at the first null frame.
+        static void* kNoFrames[] = { nullptr };
+        return kNoFrames;
+    }
 } // namespace FE::Trace
 
 #endif

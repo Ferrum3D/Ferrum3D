@@ -3,6 +3,7 @@
 #include <Core/IO/Path.h>
 #include <Framework/Application/Application.h>
 #include <Framework/Entities/EntityWorldInstance.h>
+#include <GameFramework/ApplicationExtension.h>
 #include <Graphics/Core/DeviceFactory.h>
 
 namespace FE::Graphics
@@ -66,6 +67,10 @@ namespace FE::GameFramework
             return m_worldLoadPending;
         }
 
+        //! @brief Borrow an extension until it is removed; extensions attach before Run and detach after Shutdown.
+        void AddExtension(ApplicationExtension& extension);
+        void RemoveExtension(ApplicationExtension& extension);
+
     protected:
         virtual void PrepareWorldDefinition(Framework::EntityWorldAsset&) {}
         virtual void OnWorldLoaded() {}
@@ -97,6 +102,9 @@ namespace FE::GameFramework
         }
 
     private:
+        void NotifyWorldLoaded();
+        void NotifyWorldUnloading();
+        void DrawFrameImGui();
         bool UpdateWorldLoading();
         void LoadShaderAssets();
         void DoRelease() override;
@@ -118,5 +126,6 @@ namespace FE::GameFramework
         Graphics::ShaderPackageStreamer* m_shaderPackageStreamer = nullptr;
         Graphics::ShaderCacheStreamer* m_shaderCacheStreamer = nullptr;
         festd::vector<IO::AssetRequest> m_shaderAssetRequests;
+        festd::inline_vector<ApplicationExtension*, 4> m_extensions;
     };
 } // namespace FE::GameFramework

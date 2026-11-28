@@ -125,7 +125,7 @@ namespace FE::GameFramework
                 if (auto* time = GetWorld().FindService<Framework::WorldTimeService>())
                     time->SetPaused(m_startPaused);
 
-                OnWorldLoaded();
+                NotifyWorldLoaded();
             }
 
             return m_worldDefinitionLoaded;
@@ -183,13 +183,13 @@ namespace FE::GameFramework
         }
 
         Renderer::Get().WaitForRender();
-        OnWorldUnloading();
+        NotifyWorldUnloading();
         m_world = std::move(replacement);
         m_worldDefinitionLoaded = true;
         if (auto* time = GetWorld().FindService<Framework::WorldTimeService>())
             time->SetPaused(m_startPaused);
 
-        OnWorldLoaded();
+        NotifyWorldLoaded();
         return true;
     }
 
@@ -223,6 +223,9 @@ namespace FE::GameFramework
             if (m_worldDefinitionLoaded)
             {
                 BeforeWorldUpdate();
+                for (ApplicationExtension* extension : m_extensions)
+                    extension->BeforeWorldUpdate(GetWorld());
+
                 if (const Rc<WaitGroup> waitGroup = ScheduleUpdate())
                     waitGroup->Wait();
             }
@@ -241,11 +244,14 @@ namespace FE::GameFramework
                 m_worldRequest.Reset();
 
             // UI reads and writes scene state, so the frame runs after the renderer released the previous frame's scene.
-            UpdateImGui();
+            DrawFrameImGui();
             m_imguiRenderer->Submit();
 
             RenderRequest request;
             BuildRenderRequest(request);
+            for (ApplicationExtension* extension : m_extensions)
+                extension->BuildRenderRequest(request);
+
             Renderer::Get().RenderAsync(std::move(request));
 
             if (maxFrames && worldReady && ++frames == maxFrames)
@@ -268,7 +274,7 @@ namespace FE::GameFramework
         m_imguiRenderer.reset();
         ShutdownImGui();
         m_device->WaitIdle();
-        OnWorldUnloading();
+        NotifyWorldUnloading();
         m_world.reset();
         m_worldRequest.Reset();
         m_worldDefinitionLoaded = false;
@@ -344,6 +350,64 @@ namespace FE::GameFramework
             if (request.GetResult() != IO::AssetLoadResult::kSucceeded)
                 Logger::LogError("Failed to load shader asset: {}", request.GetError());
         }
+    }
+
+
+    void Application::AddExtension(ApplicationExtension& extension)
+    {
+        FE_Assert(Threading::IsMainThread());
+        FE_Assert(festd::find(m_extensions, &extension) == m_extensions.end());
+        m_extensions.push_back(&extension);
+        if (m_worldDefinitionLoaded)
+            extension.OnWorldLoaded(GetWorld());
+    }
+
+
+    void Application::RemoveExtension(ApplicationExtension& extension)
+    {
+        FE_Assert(Threading::IsMainThread());
+        const auto it = festd::find(m_extensions, &extension);
+        if (it == m_extensions.end())
+            return;
+
+        if (m_worldDefinitionLoaded && m_world)
+            extension.OnWorldUnloading(GetWorld());
+
+        m_extensions.erase(it);
+    }
+
+
+    void Application::NotifyWorldLoaded()
+    {
+        OnWorldLoaded();
+        for (ApplicationExtension* extension : m_extensions)
+            extension->OnWorldLoaded(GetWorld());
+    }
+
+
+    void Application::NotifyWorldUnloading()
+    {
+        if (m_world && m_worldDefinitionLoaded)
+        {
+            for (uint32_t index = m_extensions.size(); index > 0; --index)
+                m_extensions[index - 1]->OnWorldUnloading(GetWorld());
+        }
+
+        OnWorldUnloading();
+    }
+
+
+    void Application::DrawFrameImGui()
+    {
+        if (!m_imgui)
+            return;
+
+        m_imgui->NewFrame();
+        DrawImGuiWindows();
+        for (ApplicationExtension* extension : m_extensions)
+            extension->DrawImGui();
+
+        m_imgui->EndFrame();
     }
 
 

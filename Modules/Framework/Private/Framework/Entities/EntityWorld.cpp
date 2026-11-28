@@ -1,4 +1,5 @@
 #include <Core/Threading/Thread.h>
+#include <Framework/Entities/EntityResources.h>
 #include <Framework/Entities/EntityWorldInternal.h>
 
 namespace FE::Framework
@@ -823,6 +824,30 @@ namespace FE::Framework
     bool EntityWorld::Commit()
     {
         return m_impl->CommitImpl(false);
+    }
+
+
+    bool EntityWorld::Apply(EntityCommandList&& commands)
+    {
+        return m_impl->Apply(std::move(commands));
+    }
+
+
+    const void* EntityWorld::FindPendingComponent(const Entity& entity, const Rtti::TypeID type) const
+    {
+        FE_AssertDebug(&entity.GetWorld() == this);
+        if (!entity.m_resources)
+            return nullptr;
+
+        const auto& replacements = entity.m_resources->m_replacements;
+        for (uint32_t index = replacements.size(); index > 0; --index)
+        {
+            const auto& replacement = replacements[index - 1];
+            if (replacement.m_info->m_type->m_id == type)
+                return replacement.m_data;
+        }
+
+        return nullptr;
     }
 
 

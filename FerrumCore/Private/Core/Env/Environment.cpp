@@ -18,6 +18,7 @@
 #include <Core/Threading/Thread.h>
 #include <Core/Threading/ThreadingPrivate.h>
 #include <festd/unordered_map.h>
+#include <shared_mutex>
 
 namespace FE
 {

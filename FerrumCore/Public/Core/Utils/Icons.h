@@ -11,3 +11,6 @@
 #define FE_ICON_REFRESH "\xef\x80\xa1"
 #define FE_ICON_ADD "\xef\x81\xa7"
 #define FE_ICON_REMOVE "\xef\x80\x8d"
+#define FE_ICON_UNDO "\xef\x83\xa2"
+#define FE_ICON_REDO "\xef\x80\x9e"
+#define FE_ICON_HISTORY "\xef\x87\x9a"

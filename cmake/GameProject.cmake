@@ -21,6 +21,9 @@ function(fe_add_game_project NAME)
     target_include_directories(${NAME}_Lib PUBLIC "${LIBRARY_DIRECTORY}/Public")
     target_include_directories(${NAME}_Lib PRIVATE "${LIBRARY_DIRECTORY}/Private")
     target_link_libraries(${NAME}_Lib PUBLIC FeGameFramework ${GAME_LINK_LIBRARIES})
+    if(NOT FE_SHIPPING)
+        target_link_libraries(${NAME}_Lib PUBLIC FeEditor)
+    endif()
     target_compile_definitions(${NAME}_Lib PRIVATE
         FE_GAME_ASSET_DIRECTORY="${ASSET_DIRECTORY}"
         FE_GAME_RUNTIME_DIRECTORY="${CMAKE_CURRENT_BINARY_DIR}")
@@ -38,14 +41,19 @@ function(fe_add_game_project NAME)
     configure_file("${FE_PROJECT_ROOT}/ThirdParty/nerd-fonts/LICENSE"
         "${CMAKE_CURRENT_BINARY_DIR}/Editor/Fonts/LICENSE" COPYONLY)
 
+    set(LAUNCHERS ${NAME})
     add_executable(${NAME} "${GAME_GAME_MAIN}")
-    add_executable(${NAME}_Editor "${GAME_EDITOR_MAIN}")
-    foreach(TARGET ${NAME} ${NAME}_Editor)
+    if(NOT FE_SHIPPING)
+        add_executable(${NAME}_Editor "${GAME_EDITOR_MAIN}")
+        list(APPEND LAUNCHERS ${NAME}_Editor)
+    endif()
+
+    foreach(TARGET ${LAUNCHERS})
         fe_configure_target(${TARGET})
         target_link_libraries(${TARGET} PRIVATE ${NAME}_Lib)
     endforeach()
 
     if(GAME_FOLDER)
-        set_target_properties(${NAME}_Lib ${NAME} ${NAME}_Editor PROPERTIES FOLDER "${GAME_FOLDER}")
+        set_target_properties(${NAME}_Lib ${LAUNCHERS} PROPERTIES FOLDER "${GAME_FOLDER}")
     endif()
 endfunction()

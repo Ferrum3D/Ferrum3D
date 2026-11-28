@@ -214,6 +214,16 @@ namespace FE::Framework
         //! @brief Commit eligible batches at a safe point; return false if a transaction is rejected.
         bool Commit();
 
+        //! @brief Commit one list immediately at a closed main-thread boundary, ignoring next-epoch eligibility.
+        //!
+        //! Tools use this for synchronous edits. The list is rejected as a whole when it conflicts with a pending list or
+        //! fails validation; GetLastError describes the rejection. Replacements that wait for asset preparation stay pending
+        //! and become active later; FindPendingComponent returns them meanwhile.
+        bool Apply(EntityCommandList&& commands);
+
+        //! @brief Newest replacement value of a component that waits for preparation, or null; valid until the next commit.
+        [[nodiscard]] const void* FindPendingComponent(const Entity& entity, Rtti::TypeID type) const;
+
         //! @brief Advance the epoch, commit eligible changes, and let systems record work on the main thread.
         void BeginUpdate();
         //! @brief Collect system FixedUpdate hooks without ticking frame services; schedule phases independently of frequency.

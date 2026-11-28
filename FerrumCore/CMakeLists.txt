@@ -61,4 +61,6 @@ target_link_libraries(FeCore
 get_property("TARGET_SOURCE_FILES" TARGET FeCore PROPERTY SOURCES)
 source_group(TREE "${CMAKE_CURRENT_LIST_DIR}" FILES ${TARGET_SOURCE_FILES})
 
-add_subdirectory(Tests)
+if(FE_BUILD_TESTS)
+    add_subdirectory(Tests)
+endif()

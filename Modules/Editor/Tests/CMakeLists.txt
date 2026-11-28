@@ -1,0 +1,7 @@
+file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "*.cpp" "*.h")
+add_executable(FeEditorTests ${SOURCES})
+fe_configure_target(FeEditorTests)
+target_link_libraries(FeEditorTests PRIVATE FeEditor AssetBuilder gtest gmock)
+set_target_properties(FeEditorTests PROPERTIES FOLDER "Modules/Editor")
+include(GoogleTest)
+gtest_discover_tests(FeEditorTests)

@@ -3,6 +3,7 @@
 #include <Core/Logging/Trace.h>
 #include <Graphics/Core/Common/ShaderSourceCache.h>
 #include <Graphics/Core/ShaderSourceDirectory.h>
+#include <shared_mutex>
 
 namespace FE::Graphics::Core
 {
