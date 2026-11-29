@@ -307,6 +307,12 @@ namespace FE::Math
     }
 
 
+    FE_FORCE_INLINE float Atan2(const float y, const float x)
+    {
+        return atan2f(y, x);
+    }
+
+
     FE_FORCE_INLINE float Fmod(const float x, const float y)
     {
         return fmodf(x, y);

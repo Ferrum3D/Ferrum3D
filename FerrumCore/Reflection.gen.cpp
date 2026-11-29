@@ -2905,7 +2905,7 @@ namespace FE::Rtti
         };
 
         static constexpr festd::array<festd::ascii_view, 4> kEnumDisplayNames = {
-            "kNone",
+            "",
             "Deflate",
             "Zstd",
             "Invalid",

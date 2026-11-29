@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include <Core/RTTI/EditorAttributes.h>
 #include <Framework/Entities/EntityComponentRegistry.h>
 #include <Graphics/Features/Lighting/LocalLightingSceneModule.h>
 
@@ -30,7 +31,9 @@ namespace FE::GameFramework
 
         FE_SKIP_SERIALIZING Graphics::LightHandle m_light;
 
+        FE_META(Editor::Degrees{} + Editor::Range(0.0, 1.57))
         float m_innerAngle = Constants::kPI / 8;
+        FE_META(Editor::Degrees{} + Editor::Range(1e-3, 1.57))
         float m_outerAngle = Constants::kPI / 6;
 
         SpotLightComponent() = default;

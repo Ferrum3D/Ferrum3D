@@ -1,257 +1,118 @@
-﻿#include <Core/Math/Aabb.h>
-#include <Core/Math/Color.h>
-#include <Core/Math/Obb.h>
-#include <Core/Math/Sphere.h>
-#include <Core/Math/Transform.h>
-#include <Core/Math/Vector3Int.h>
-#include <Core/Math/Vector3UInt.h>
+﻿#include <Core/Logging/Logger.h>
 #include <Core/Utils/Icons.h>
 #include <Editor/Controls.h>
-#include <cmath>
+#include <Editor/PropertyWidgets.h>
+#include <cfloat>
 #include <festd/string.h>
+#include <festd/unordered_map.h>
 #include <imgui.h>
 
 namespace FE::Editor
 {
     namespace
     {
-        //! Ctrl+Click text input parses "inf", "nan" and overflowing literals. Such edits are dropped here, so engine code
-        //! can trust inspected values to be finite. Controls edit a copy, which is discarded when they report no change.
-        template<std::floating_point T>
-        bool AcceptFinite(const bool changed, const T* values, const uint32_t count)
+        constexpr ImGuiTableFlags kTableFlags =
+            ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingStretchProp;
+
+        //! Values nested deeper than this are not checked for controls; reflected types can refer to themselves.
+        constexpr uint32_t kMaxControlCheckDepth = 16;
+
+        //! Bisection steps that clamp a rejected float edit; enough to reach float precision over the typical ranges.
+        constexpr uint32_t kClampIterations = 40;
+
+
+        bool ReadFloat(const Rtti::ValueRef value, double& result)
         {
-            if (!changed)
+            const auto* shape = value ? value.m_type->TryGetShape<Rtti::ScalarShape>() : nullptr;
+            if (shape == nullptr || shape->m_kind != Rtti::ScalarKind::kFloat)
                 return false;
 
-            for (uint32_t index = 0; index < count; ++index)
-            {
-                if (!std::isfinite(values[index]))
-                    return false;
-            }
+            if (value.m_type->m_size == sizeof(float))
+                result = *static_cast<const float*>(value.m_value);
+            else
+                result = *static_cast<const double*>(value.m_value);
 
             return true;
         }
 
 
-        bool DragFloats(const char* label, float* values, const uint32_t count, const float speed)
+        void WriteFloat(const Rtti::ValueRef value, const double number)
         {
-            return AcceptFinite(ImGui::DragScalarN(label, ImGuiDataType_Float, values, count, speed), values, count);
-        }
-
-
-        template<class T, ImGuiDataType TDataType>
-        bool DrawScalar(const char* label, void* value)
-        {
-            if constexpr (std::same_as<T, float>)
-            {
-                const float speed = Math::Max(std::abs(*static_cast<float*>(value)) * 0.01f, 0.000001f);
-                const bool changed = ImGui::DragScalar(label, TDataType, value, speed, nullptr, nullptr, "%.6g");
-                return AcceptFinite(changed, static_cast<float*>(value), 1);
-            }
-            else if constexpr (std::floating_point<T>)
-            {
-                return AcceptFinite(ImGui::DragScalar(label, TDataType, value, 0.05f), static_cast<T*>(value), 1);
-            }
+            if (value.m_type->m_size == sizeof(float))
+                *static_cast<float*>(value.m_value) = static_cast<float>(number);
             else
+                *static_cast<double*>(value.m_value) = number;
+        }
+
+
+        bool IsUpper(const char c)
+        {
+            return c >= 'A' && c <= 'Z';
+        }
+
+
+        bool IsLower(const char c)
+        {
+            return c >= 'a' && c <= 'z';
+        }
+
+
+        bool IsDigit(const char c)
+        {
+            return c >= '0' && c <= '9';
+        }
+
+
+        //! A word starts at an uppercase letter after a lowercase letter or a digit, or at the last capital of an acronym.
+        bool StartsWord(const festd::ascii_view name, const uint32_t index)
+        {
+            if (index == 0 || !IsUpper(name[index]))
+                return false;
+
+            const char previous = name[index - 1];
+            if (IsLower(previous) || IsDigit(previous))
+                return true;
+
+            const bool endsAcronym = IsUpper(previous) && index + 1 < name.size() && IsLower(name[index + 1]);
+            return endsAcronym;
+        }
+
+
+        //! Words of an identifier: "castShadows" is "Cast Shadows", "RGBColor" is "RGB Color", "Vector3Int" is "Vector3 Int".
+        void FormatIdentifier(const festd::ascii_view name, festd::inline_string& result)
+        {
+            result.clear();
+            for (uint32_t index = 0; index < name.size(); ++index)
             {
-                return ImGui::DragScalar(label, TDataType, static_cast<T*>(value), 0.05f);
+                if (StartsWord(name, index))
+                    result.append(" ");
+
+                const char c = name[index];
+                const bool capitalize = index == 0 && IsLower(c);
+                result.append(1, capitalize ? static_cast<char>(c - 'a' + 'A') : c);
             }
         }
 
 
-        template<class T, uint32_t TCount, ImGuiDataType TDataType = ImGuiDataType_Float>
-        bool DrawVector(const char* label, void* value)
+        //! "m_castShadows" is shown as "Cast Shadows" unless the field has a DisplayName.
+        void FormatFieldLabel(const Rtti::FieldInfo& field, festd::inline_string& result)
         {
-            if constexpr (TDataType == ImGuiDataType_Float)
+            if (const auto* display = field.TryGetAttribute<Rtti::DisplayName>())
             {
-                auto* values = static_cast<T*>(value)->m_values;
-                float magnitude = 0;
-                for (uint32_t index = 0; index < TCount; ++index)
-                    magnitude = Math::Max(magnitude, std::abs(values[index]));
-
-                const float speed = Math::Max(magnitude * 0.01f, 0.000001f);
-                const bool changed = ImGui::DragScalarN(label, TDataType, values, TCount, speed, nullptr, nullptr, "%.6g");
-                return AcceptFinite(changed, values, TCount);
-            }
-            else
-            {
-                return ImGui::DragScalarN(label, TDataType, static_cast<T*>(value)->m_values, TCount, 0.05f);
-            }
-        }
-
-
-        bool DrawBool(const char* label, void* value)
-        {
-            return ImGui::Checkbox(label, static_cast<bool*>(value));
-        }
-
-
-        bool DrawColor(const char* label, void* value)
-        {
-            float* values = static_cast<Color4F*>(value)->m_values;
-            return AcceptFinite(ImGui::ColorEdit4(label, values, ImGuiColorEditFlags_Float), values, 4);
-        }
-
-
-        bool DrawQuaternion(const char* label, void* value)
-        {
-            Quaternion candidate = *static_cast<Quaternion*>(value);
-            if (!DragFloats(label, candidate.m_values, 4, 0.01f))
-                return false;
-
-            const float lengthSquared = Math::LengthSquared(candidate);
-            if (!std::isfinite(lengthSquared) || lengthSquared <= 0)
-                return false;
-
-            *static_cast<Quaternion*>(value) = Math::Normalize(candidate);
-            return true;
-        }
-
-
-        bool DrawTransform(const char* label, void* value)
-        {
-            if (!ImGui::TreeNode(label))
-                return false;
-
-            auto& transform = *static_cast<Transform*>(value);
-            bool changed = DragFloats("Translation", transform.m_translationScale.m_values, 3, 0.05f);
-            changed |= DrawQuaternion("Rotation", &transform.m_rotation);
-            changed |= DragFloats("Scale", &transform.m_translationScale.w, 1, 0.01f);
-            ImGui::TreePop();
-            return changed;
-        }
-
-
-        bool DrawMatrix(const char* label, void* value)
-        {
-            if (!ImGui::TreeNode(label))
-                return false;
-
-            auto& matrix = *static_cast<Matrix4x4*>(value);
-            bool changed = false;
-            for (uint32_t index = 0; index < 4; ++index)
-                changed |= DragFloats(Fmt::FixedFormat("Row {}", index).c_str(), matrix.m_rows[index].m_values, 4, 0.05f);
-
-            ImGui::TreePop();
-            return changed;
-        }
-
-
-        template<class T>
-        bool DrawBounds(const char* label, void* value)
-        {
-            if (!ImGui::TreeNode(label))
-                return false;
-
-            auto& bounds = *static_cast<T*>(value);
-            bool changed = DragFloats("Min", bounds.min.m_values, 3, 0.05f);
-            changed |= DragFloats("Max", bounds.max.m_values, 3, 0.05f);
-            ImGui::TreePop();
-            return changed;
-        }
-
-
-        bool DrawObb(const char* label, void* value)
-        {
-            if (!ImGui::TreeNode(label))
-                return false;
-
-            auto& bounds = *static_cast<Obb*>(value);
-            bool changed = DragFloats("Center", bounds.center.m_values, 3, 0.05f);
-            changed |= DragFloats("Extents", bounds.extents.m_values, 3, 0.05f);
-            changed |= DrawQuaternion("Rotation", &bounds.rotation);
-            ImGui::TreePop();
-            return changed;
-        }
-
-
-        bool DrawSphere(const char* label, void* value)
-        {
-            if (!ImGui::TreeNode(label))
-                return false;
-
-            auto& sphere = *static_cast<Sphere*>(value);
-            bool changed = DragFloats("Center", sphere.m_centerRadius.m_values, 3, 0.05f);
-            changed |= DragFloats("Radius", &sphere.m_centerRadius.w, 1, 0.05f);
-            ImGui::TreePop();
-            return changed;
-        }
-
-
-        using DrawControl = bool (*)(const char*, void*);
-
-
-        struct Control final
-        {
-            Rtti::TypeID m_type;
-            DrawControl m_draw;
-        };
-
-
-        //! Controls edit a byte copy of the value, so their types must be trivially copyable and fit an InspectorEdit.
-        template<class T>
-        Control MakeControl(const DrawControl draw)
-        {
-            static_assert(std::is_trivially_copyable_v<T> && sizeof(T) <= InspectorEdit::kMaxSize && alignof(T) <= 16);
-            return { Rtti::GetTypeID<T>(), draw };
-        }
-
-
-        DrawControl FindControl(const Rtti::TypeID type)
-        {
-            static const Control kControls[] = {
-                MakeControl<bool>(DrawBool),
-                MakeControl<int8_t>(DrawScalar<int8_t, ImGuiDataType_S8>),
-                MakeControl<uint8_t>(DrawScalar<uint8_t, ImGuiDataType_U8>),
-                MakeControl<int16_t>(DrawScalar<int16_t, ImGuiDataType_S16>),
-                MakeControl<uint16_t>(DrawScalar<uint16_t, ImGuiDataType_U16>),
-                MakeControl<int32_t>(DrawScalar<int32_t, ImGuiDataType_S32>),
-                MakeControl<uint32_t>(DrawScalar<uint32_t, ImGuiDataType_U32>),
-                MakeControl<int64_t>(DrawScalar<int64_t, ImGuiDataType_S64>),
-                MakeControl<uint64_t>(DrawScalar<uint64_t, ImGuiDataType_U64>),
-                MakeControl<float>(DrawScalar<float, ImGuiDataType_Float>),
-                MakeControl<double>(DrawScalar<double, ImGuiDataType_Double>),
-                MakeControl<Vector2>(DrawVector<Vector2, 2>),
-                MakeControl<Vector2Int>(DrawVector<Vector2Int, 2, ImGuiDataType_S32>),
-                MakeControl<Vector2UInt>(DrawVector<Vector2UInt, 2, ImGuiDataType_U32>),
-                MakeControl<Vector3>(DrawVector<Vector3, 3>),
-                MakeControl<Vector3Int>(DrawVector<Vector3Int, 3, ImGuiDataType_S32>),
-                MakeControl<Vector3UInt>(DrawVector<Vector3UInt, 3, ImGuiDataType_U32>),
-                MakeControl<Vector4>(DrawVector<Vector4, 4>),
-                MakeControl<PackedVector3F>(DrawVector<PackedVector3F, 3>),
-                MakeControl<PackedVector3Int>(DrawVector<PackedVector3Int, 3, ImGuiDataType_S32>),
-                MakeControl<PackedVector3UInt>(DrawVector<PackedVector3UInt, 3, ImGuiDataType_U32>),
-                MakeControl<PackedVector4F>(DrawVector<PackedVector4F, 4>),
-                MakeControl<RectF>(DrawVector<RectF, 4>),
-                MakeControl<RectInt>(DrawVector<RectInt, 4, ImGuiDataType_S32>),
-                MakeControl<RectUInt>(DrawVector<RectUInt, 4, ImGuiDataType_U32>),
-                MakeControl<Color4F>(DrawColor),
-                MakeControl<Quaternion>(DrawQuaternion),
-                MakeControl<Transform>(DrawTransform),
-                MakeControl<Matrix4x4>(DrawMatrix),
-                MakeControl<Aabb>(DrawBounds<Aabb>),
-                MakeControl<PackedAabb>(DrawBounds<PackedAabb>),
-                MakeControl<Obb>(DrawObb),
-                MakeControl<Sphere>(DrawSphere),
-            };
-            for (const auto& control : kControls)
-            {
-                if (control.m_type == type)
-                    return control.m_draw;
+                result = festd::inline_string(display->m_name);
+                return;
             }
 
-            return nullptr;
+            festd::ascii_view name = field.m_name;
+            if (name.starts_with("m_"))
+                name.remove_prefix(2);
+
+            FormatIdentifier(name, result);
         }
 
 
-        festd::ascii_view GetFieldLabel(const Rtti::FieldInfo& field)
-        {
-            const auto* display = field.TryGetAttribute<Rtti::DisplayName>();
-            return display ? display->m_name : field.m_name;
-        }
-
-
-        const char* GetEnumName(const Rtti::Type& type, const int64_t value)
+        //! "kHostRandomAccess" is shown as "Host Random Access" unless the value has a display name; false for unknown values.
+        bool FormatEnumLabel(const Rtti::Type& type, const int64_t value, festd::inline_string& result)
         {
             for (uint32_t index = 0; index < type.m_enumValues.size(); ++index)
             {
@@ -259,10 +120,21 @@ namespace FE::Editor
                     continue;
 
                 const bool hasDisplayName = index < type.m_enumDisplayNames.size() && !type.m_enumDisplayNames[index].empty();
-                return (hasDisplayName ? type.m_enumDisplayNames[index] : type.m_enumNames[index]).data();
+                if (hasDisplayName)
+                {
+                    result = festd::inline_string(type.m_enumDisplayNames[index]);
+                    return true;
+                }
+
+                festd::ascii_view name = type.m_enumNames[index];
+                if (name.size() > 1 && name.front() == 'k' && IsUpper(name[1]))
+                    name.remove_prefix(1);
+
+                FormatIdentifier(name, result);
+                return true;
             }
 
-            return nullptr;
+            return false;
         }
 
 
@@ -285,45 +157,259 @@ namespace FE::Editor
         }
 
 
-        //! Recursive drawing state; records the first edit and the path to the value it changes.
-        struct Inspector final
+        bool IsVisibleField(const Rtti::FieldInfo& field)
         {
-            InspectorEdit& m_edit;
-            const InspectorContext& m_context;
-            Rtti::ValuePath m_path;
+            return !field.TryGetAttribute<Rtti::Hidden>() && Bit::AnySet(field.m_flags, Rtti::FieldFlags::kInstance);
+        }
+
+
+        ImGuiDataType GetScalarDataType(const Rtti::Type& type)
+        {
+            const auto* shape = type.TryGetShape<Rtti::ScalarShape>();
+            if (shape == nullptr)
+                return ImGuiDataType_COUNT;
+
+            if (shape->m_kind == Rtti::ScalarKind::kBool)
+                return ImGuiDataType_Bool;
+
+            if (shape->m_kind == Rtti::ScalarKind::kFloat)
+                return type.m_size == 4 ? ImGuiDataType_Float : (type.m_size == 8 ? ImGuiDataType_Double : ImGuiDataType_COUNT);
+
+            const bool isSigned = shape->m_kind == Rtti::ScalarKind::kSigned;
+            switch (type.m_size)
+            {
+            case 1:
+                return isSigned ? ImGuiDataType_S8 : ImGuiDataType_U8;
+            case 2:
+                return isSigned ? ImGuiDataType_S16 : ImGuiDataType_U16;
+            case 4:
+                return isSigned ? ImGuiDataType_S32 : ImGuiDataType_U32;
+            case 8:
+                return isSigned ? ImGuiDataType_S64 : ImGuiDataType_U64;
+            default:
+                return ImGuiDataType_COUNT;
+            }
+        }
+
+
+        //! Default-constructed instances of structs, compared with drawn fields to mark modified values.
+        const void* GetDefaultInstance(const Rtti::Type& type)
+        {
+            static festd::unordered_dense_map<Rtti::TypeID, Rtti::Any> instances;
+            if (!type.m_defaultConstructor || !type.m_destructor)
+                return nullptr;
+
+            Rtti::Any& instance = instances[type.m_id];
+            if (!instance.HasValue())
+                instance.Emplace(type);
+
+            return instance.GetValue();
+        }
+
+
+        void ReportMissingControl(const Rtti::Type& type)
+        {
+            static festd::unordered_dense_map<Rtti::TypeID, bool> reported;
+            if (!std::exchange(reported[type.m_id], true))
+                Logger::LogWarning("The inspector has no control for {}; register a property drawer for it",
+                                   type.m_qualifiedName);
+        }
+
+
+        //! Values compared with their defaults; struct bytes can differ in padding, e.g. the unused lane of a SIMD vector.
+        bool IsSameValue(const Rtti::Type& type, const void* lhs, const void* rhs)
+        {
+            switch (type.m_shape)
+            {
+            case Rtti::TypeShape::kScalar:
+            case Rtti::TypeShape::kEnum:
+                return memcmp(lhs, rhs, type.m_size) == 0;
+
+            case Rtti::TypeShape::kHandle:
+                {
+                    const auto* shape = type.TryGetShape<Rtti::HandleShape>();
+                    return shape->m_get(lhs) == shape->m_get(rhs);
+                }
+
+            case Rtti::TypeShape::kString:
+                {
+                    const auto* shape = type.TryGetShape<Rtti::StringShape>();
+                    return shape->m_get(lhs) == shape->m_get(rhs);
+                }
+
+            default:
+                return true;
+            }
+        }
+
+
+        bool IsInline(const Rtti::FieldInfo* field, const Rtti::Type& type, const bool isOnlyField)
+        {
+            const bool fieldNoInline = field && field->TryGetAttribute<NoInline>();
+            if (fieldNoInline || type.TryGetAttribute<NoInline>())
+                return false;
+
+            const bool fieldInline = field && field->TryGetAttribute<Inline>();
+            if (fieldInline || type.TryGetAttribute<Inline>())
+                return true;
+
+            if (!isOnlyField)
+                return false;
+
+            const PropertyDrawer* drawer = FindPropertyDrawer(type, field);
+            return drawer ? drawer->m_isMultiRow : type.m_shape == Rtti::TypeShape::kStruct;
+        }
+
+
+        const Rtti::Type* FindMissingControl(const Rtti::Type& type, const uint32_t depth)
+        {
+            if (depth > kMaxControlCheckDepth || FindPropertyDrawer(type))
+                return nullptr;
+
+            switch (type.m_shape)
+            {
+            case Rtti::TypeShape::kOpaque:
+                return &type;
+
+            case Rtti::TypeShape::kScalar:
+                return GetScalarDataType(type) != ImGuiDataType_COUNT ? nullptr : &type;
+
+            case Rtti::TypeShape::kStruct:
+                for (const Rtti::TypeID baseID : type.m_baseTypes)
+                {
+                    const Rtti::Type* base = Rtti::TypeRegistry::FindType(baseID);
+                    const Rtti::Type* missing = base && base != &type ? FindMissingControl(*base, depth + 1) : nullptr;
+                    if (missing)
+                        return missing;
+                }
+
+                // Runtime state is shown read-only, so only authored fields need controls.
+                for (const Rtti::FieldInfo& field : type.m_fields)
+                {
+                    const bool isRuntime = Bit::AnySet(field.m_flags, Rtti::FieldFlags::kPointer | Rtti::FieldFlags::kTransient);
+                    if (!IsVisibleField(field) || isRuntime)
+                        continue;
+
+                    if (const Rtti::Type* missing = FindMissingControl(*field.m_type, depth + 1))
+                        return missing;
+                }
+
+                return nullptr;
+
+            case Rtti::TypeShape::kFixedArray:
+            case Rtti::TypeShape::kSequence:
+                return FindMissingControl(*Rtti::GetElementType(type), depth + 1);
+
+            case Rtti::TypeShape::kVariant:
+                for (const Rtti::Type* alternative : type.TryGetShape<Rtti::VariantShape>()->m_alternatives)
+                {
+                    if (const Rtti::Type* missing = FindMissingControl(*alternative, depth + 1))
+                        return missing;
+                }
+
+                return nullptr;
+
+            default:
+                return nullptr;
+            }
+        }
+
+
+        //! Draws values as rows of a two-column table and records the first edit with the path to the value it changes.
+        struct Inspector final : public PropertyRows
+        {
+            Inspector(InspectorEdit& edit, const InspectorContext& context)
+                : m_edit(edit)
+                , m_context(context)
+            {
+            }
 
             [[nodiscard]] bool HasEdit() const
             {
                 return m_edit.m_kind != InspectorEdit::Kind::kNone;
             }
 
-
             void DrawRoot(const Rtti::Type& type, const void* value, const void* runtimeValue)
             {
-                if (type.m_shape == Rtti::TypeShape::kStruct)
-                    DrawStruct(type, value, runtimeValue, true);
+                if (!ImGui::BeginTable("##Properties", 2, kTableFlags))
+                    return;
+
+                ImGui::TableSetupColumn("Property", ImGuiTableColumnFlags_WidthStretch, 0.4f);
+                ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch, 0.6f);
+
+                const bool isPlainStruct = type.m_shape == Rtti::TypeShape::kStruct && FindPropertyDrawer(type) == nullptr;
+                if (isPlainStruct)
+                    DrawFields(type, value, runtimeValue, true);
                 else
-                    DrawValue("Value", type, value, false);
+                    DrawValue("Value", nullptr, type, value, false, true);
+
+                ImGui::EndTable();
+            }
+
+            void BeginRow(const char* label, const PropertyContext& context) override
+            {
+                ImGui::TableNextRow();
+                ImGui::TableNextColumn();
+                ImGui::AlignTextToFramePadding();
+
+                const bool isModified = IsModified(context);
+                if (isModified)
+                    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_CheckMark));
+
+                ImGui::TextUnformatted(label);
+                if (isModified)
+                    ImGui::PopStyleColor();
+
+                DrawRowMenu(context);
+                ImGui::TableNextColumn();
+                ImGui::SetNextItemWidth(-FLT_MIN);
+                ImGui::BeginDisabled(context.m_readOnly);
+
+                // Rows of one multi-row drawer share the drawer's path, so each row needs its own ID scope.
+                ImGui::PushID(label);
+            }
+
+            void EndRow() override
+            {
+                ImGui::PopID();
+                ImGui::EndDisabled();
+            }
+
+            void Assign(const Rtti::Type& type, const void* value) override
+            {
+                const bool fits = type.m_size <= InspectorEdit::kMaxSize && type.m_alignment <= 16;
+                FE_AssertDebug(fits && Bit::AnySet(type.m_flags, Rtti::TypeFlags::kTrivial),
+                               "Drawers assign small trivial values");
+                if (!fits || !BeginEdit(InspectorEdit::Kind::kAssign))
+                    return;
+
+                m_edit.m_size = type.m_size;
+                memcpy(m_edit.m_value, value, type.m_size);
             }
 
         private:
-            //! Begin an edit of the value at the current path; later edits in the same frame are dropped.
-            bool BeginEdit(const InspectorEdit::Kind kind)
+            InspectorEdit& m_edit;
+            const InspectorContext& m_context;
+            Rtti::ValuePath m_path;
+            //! Default of the field drawn by the next row; consumed by that row.
+            const void* m_rowDefault = nullptr;
+            //! The next row is an element of a resizable sequence, so its menu can insert and remove elements.
+            bool m_isNextRowErasable = false;
+
+            //! Begin an edit of the value at a prefix of the current path; later edits in the same frame are dropped.
+            bool BeginEdit(const InspectorEdit::Kind kind, const uint32_t pathLength)
             {
                 if (HasEdit())
                     return false;
 
                 m_edit.m_kind = kind;
-                m_edit.m_path = m_path;
+                m_edit.m_path.assign(m_path.begin(), m_path.begin() + pathLength);
                 return true;
             }
 
-            bool BeginTree(const char* label) const
+            bool BeginEdit(const InspectorEdit::Kind kind)
             {
-                if (m_context.m_expandAll)
-                    ImGui::SetNextItemOpen(true);
-
-                return ImGui::TreeNode(label);
+                return BeginEdit(kind, m_path.size());
             }
 
             void PushStep(const Rtti::PathStep::Kind kind, const uint32_t index)
@@ -338,178 +424,363 @@ namespace FE::Editor
                 m_path.pop_back();
             }
 
-            void DrawValue(const char* label, const Rtti::Type& type, const void* value, const bool readOnly)
+            bool IsModified(const PropertyContext& context)
             {
-                ImGui::BeginDisabled(readOnly);
-                if (const DrawControl draw = FindControl(type.m_id))
-                    DrawLeaf(label, type, value, draw);
-                else
-                    DrawShape(label, type, value);
-
-                ImGui::EndDisabled();
+                const void* defaults = std::exchange(m_rowDefault, nullptr);
+                return defaults && !IsSameValue(*context.m_type, context.m_value, defaults);
             }
 
-            void DrawLeaf(const char* label, const Rtti::Type& type, const void* value, const DrawControl draw)
+            void DrawRowMenu(const PropertyContext& context)
             {
-                alignas(16) std::byte copy[InspectorEdit::kMaxSize];
-                memcpy(copy, value, type.m_size);
-                if (!draw(label, copy) || !BeginEdit(InspectorEdit::Kind::kAssign))
+                const bool isErasable = std::exchange(m_isNextRowErasable, false);
+                if (const auto* tooltip = context.FindAttribute<Tooltip>())
+                    ImGui::SetItemTooltip("%.*s", static_cast<int32_t>(tooltip->m_text.size()), tooltip->m_text.data());
+
+                const bool canReset = context.m_field != nullptr;
+                if (context.m_readOnly || (!canReset && !isErasable))
                     return;
 
-                m_edit.m_size = type.m_size;
-                memcpy(m_edit.m_value, copy, type.m_size);
+                if (ImGui::IsItemClicked(ImGuiMouseButton_Right))
+                    ImGui::OpenPopup("##RowMenu");
+
+                if (!ImGui::BeginPopup("##RowMenu"))
+                    return;
+
+                if (canReset && ImGui::MenuItem("Reset to Default"))
+                    BeginEdit(InspectorEdit::Kind::kResetToDefault);
+
+                if (isErasable)
+                    DrawElementMenu();
+
+                ImGui::EndPopup();
             }
 
-            void DrawShape(const char* label, const Rtti::Type& type, const void* value)
+            //! Element rows are drawn after pushing their element step, so the sequence is one step up.
+            void DrawElementMenu()
             {
-                switch (type.m_shape)
+                const uint32_t index = m_path.back().m_index;
+                const uint32_t sequenceLength = m_path.size() - 1;
+                if (ImGui::MenuItem(FE_ICON_ADD " Insert Above")
+                    && BeginEdit(InspectorEdit::Kind::kInsertElement, sequenceLength))
+                    m_edit.m_index = index;
+
+                if (ImGui::MenuItem(FE_ICON_REMOVE " Remove") && BeginEdit(InspectorEdit::Kind::kEraseElement, sequenceLength))
+                    m_edit.m_index = index;
+            }
+
+            //! Start a row that holds a tree node in the label column; the cursor stays in the label column.
+            bool BeginTreeRow(const char* label, const PropertyContext& context)
+            {
+                ImGui::TableNextRow();
+                ImGui::TableNextColumn();
+                if (m_context.m_expandAll)
+                    ImGui::SetNextItemOpen(true);
+
+                const bool isModified = IsModified(context);
+                if (isModified)
+                    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_CheckMark));
+
+                const bool open = ImGui::TreeNodeEx(label, ImGuiTreeNodeFlags_SpanLabelWidth);
+                if (isModified)
+                    ImGui::PopStyleColor();
+
+                DrawRowMenu(context);
+                return open;
+            }
+
+            void DrawValue(const char* label, const Rtti::FieldInfo* field, const Rtti::Type& type, const void* value,
+                           const bool readOnly, const bool isInline)
+            {
+                PropertyContext context;
+                context.m_label = label;
+                context.m_type = &type;
+                context.m_value = value;
+                context.m_field = field;
+                context.m_readOnly = readOnly || context.FindAttribute<ReadOnly>() != nullptr;
+                context.m_rows = this;
+
+                const PropertyDrawer* drawer = FindPropertyDrawer(type, field);
+                if (drawer == nullptr)
+                {
+                    DrawShape(context, isInline);
+                    return;
+                }
+
+                if (!drawer->m_isMultiRow)
+                {
+                    BeginRow(label, context);
+                    drawer->m_draw(context);
+                    EndRow();
+                    return;
+                }
+
+                // Inlined rows share the parent level, where a modified marker on every row would be misleading.
+                if (isInline)
+                {
+                    m_rowDefault = nullptr;
+                    drawer->m_draw(context);
+                    return;
+                }
+
+                const bool open = BeginTreeRow(label, context);
+                ImGui::TableNextColumn();
+                if (open)
+                {
+                    drawer->m_draw(context);
+                    ImGui::TreePop();
+                }
+            }
+
+            void DrawShape(const PropertyContext& context, const bool isInline)
+            {
+                switch (context.m_type->m_shape)
                 {
                 case Rtti::TypeShape::kStruct:
-                    if (BeginTree(label))
-                    {
-                        DrawStruct(type, value, nullptr, true);
-                        ImGui::TreePop();
-                    }
+                    DrawStructValue(context, isInline);
+                    break;
+
+                case Rtti::TypeShape::kScalar:
+                    DrawScalar(context);
                     break;
 
                 case Rtti::TypeShape::kEnum:
-                    DrawEnum(label, type, value);
+                    DrawEnum(context);
                     break;
 
                 case Rtti::TypeShape::kString:
-                    DrawString(label, *type.TryGetShape<Rtti::StringShape>(), value);
+                    DrawString(context);
                     break;
 
                 case Rtti::TypeShape::kHandle:
-                    DrawHandle(label, type, value);
+                    DrawHandle(context);
                     break;
 
                 case Rtti::TypeShape::kFixedArray:
                 case Rtti::TypeShape::kSequence:
-                    DrawElements(label, type, value);
+                    DrawElements(context);
                     break;
 
                 case Rtti::TypeShape::kVariant:
-                    DrawVariant(label, *type.TryGetShape<Rtti::VariantShape>(), value);
+                    DrawVariant(context);
                     break;
 
                 case Rtti::TypeShape::kDynamic:
-                    DrawDynamic(label, *type.TryGetShape<Rtti::DynamicShape>(), value);
+                    DrawDynamic(context);
                     break;
 
-                default:
-                    ImGui::TextDisabled("%s (unsupported type)", label);
+                case Rtti::TypeShape::kOpaque:
+                    DrawOpaque(context);
                     break;
                 }
             }
 
+            void DrawStructValue(const PropertyContext& context, const bool isInline)
+            {
+                if (isInline)
+                {
+                    m_rowDefault = nullptr;
+                    DrawFields(*context.m_type, context.m_value, nullptr, true, context.m_readOnly);
+                    return;
+                }
+
+                const bool open = BeginTreeRow(context.m_label, context);
+                ImGui::TableNextColumn();
+                ImGui::TextDisabled("%s", GetDisplayName(*context.m_type).c_str());
+                if (!open)
+                    return;
+
+                DrawFields(*context.m_type, context.m_value, nullptr, true, context.m_readOnly);
+                ImGui::TreePop();
+            }
+
             //! Bases are flattened into the most derived type, so a base is drawn with its own fields only.
-            void DrawStruct(const Rtti::Type& type, const void* value, const void* runtimeValue, const bool includeBases)
+            void DrawFields(const Rtti::Type& type, const void* value, const void* runtimeValue, const bool includeBases,
+                            const bool readOnly = false)
             {
                 if (includeBases)
                 {
                     for (uint32_t baseIndex = 0; baseIndex < type.m_baseTypes.size(); ++baseIndex)
-                        DrawBase(type, baseIndex, value);
+                        DrawBase(type, baseIndex, value, readOnly);
                 }
 
+                uint32_t visibleCount = 0;
+                for (const Rtti::FieldInfo& field : type.m_fields)
+                    visibleCount += IsVisibleField(field);
+
+                const void* defaults = GetDefaultInstance(type);
                 for (uint32_t fieldIndex = 0; fieldIndex < type.m_fields.size(); ++fieldIndex)
                 {
                     const Rtti::FieldInfo& field = type.m_fields[fieldIndex];
-                    if (field.TryGetAttribute<Rtti::Hidden>())
-                        continue;
-
-                    if (!Bit::AnySet(field.m_flags, Rtti::FieldFlags::kInstance))
+                    if (!IsVisibleField(field))
                         continue;
 
                     // Runtime state is shown from the live value and cannot be edited.
                     const bool isTransient = Bit::AnySet(field.m_flags, Rtti::FieldFlags::kTransient);
                     const void* storage = isTransient && runtimeValue ? runtimeValue : value;
-                    const festd::inline_string label(GetFieldLabel(field));
+                    festd::inline_string label;
+                    FormatFieldLabel(field, label);
 
                     PushStep(Rtti::PathStep::Kind::kField, fieldIndex);
                     if (Bit::AnySet(field.m_flags, Rtti::FieldFlags::kPointer))
-                        ImGui::TextDisabled("%s (pointer)", label.c_str());
+                    {
+                        DrawPointer(label.c_str(), field);
+                    }
                     else
-                        DrawValue(label.c_str(), *field.m_type, field.GetAddress(storage), isTransient);
+                    {
+                        m_rowDefault = defaults && !isTransient ? field.GetAddress(defaults) : nullptr;
+                        const bool isInline = IsInline(&field, *field.m_type, visibleCount == 1);
+                        DrawValue(label.c_str(),
+                                  &field,
+                                  *field.m_type,
+                                  field.GetAddress(storage),
+                                  readOnly || isTransient,
+                                  isInline);
+                    }
 
                     PopStep();
                 }
             }
 
-            void DrawBase(const Rtti::Type& type, const uint32_t baseIndex, const void* value)
+            void DrawPointer(const char* label, const Rtti::FieldInfo& field)
+            {
+                PropertyContext context;
+                context.m_label = label;
+                context.m_type = field.m_type;
+                context.m_field = &field;
+                context.m_readOnly = true;
+                context.m_rows = this;
+
+                BeginRow(label, context);
+                ImGui::TextDisabled("Pointer");
+                EndRow();
+            }
+
+            void DrawBase(const Rtti::Type& type, const uint32_t baseIndex, const void* value, const bool readOnly)
             {
                 const Rtti::PathStep step{ Rtti::PathStep::Kind::kBase, baseIndex };
                 const Rtti::ValueRef base = Rtti::ResolveStep(type, const_cast<void*>(value), step);
                 if (!base || base.m_type->m_fields.empty())
                     return;
 
+                PropertyContext context;
+                context.m_type = base.m_type;
+                context.m_value = base.m_value;
+                context.m_readOnly = readOnly;
+                context.m_rows = this;
+
                 PushStep(step.m_kind, step.m_index);
-                if (BeginTree(festd::inline_string(GetDisplayName(*base.m_type)).c_str()))
+                const festd::inline_string label = GetDisplayName(*base.m_type);
+                if (BeginTreeRow(label.c_str(), context))
                 {
-                    DrawStruct(*base.m_type, base.m_value, nullptr, false);
+                    DrawFields(*base.m_type, base.m_value, nullptr, false, readOnly);
                     ImGui::TreePop();
                 }
 
                 PopStep();
             }
 
-            void DrawEnum(const char* label, const Rtti::Type& type, const void* value)
+            void DrawScalar(const PropertyContext& context)
             {
-                const int64_t current = type.TryGetShape<Rtti::EnumShape>()->m_get(value);
+                const ImGuiDataType dataType = GetScalarDataType(*context.m_type);
+                if (dataType == ImGuiDataType_COUNT)
+                {
+                    DrawOpaque(context);
+                    return;
+                }
+
+                BeginRow(context.m_label, context);
+                alignas(8) std::byte candidate[8];
+                memcpy(candidate, context.m_value, context.m_type->m_size);
+                if (dataType == ImGuiDataType_Bool)
+                {
+                    if (ImGui::Checkbox("##value", reinterpret_cast<bool*>(candidate)))
+                        context.Assign(candidate);
+                }
+                else
+                {
+                    double magnitude = 0;
+                    if (dataType == ImGuiDataType_Float)
+                        magnitude = *static_cast<const float*>(context.m_value);
+                    else if (dataType == ImGuiDataType_Double)
+                        magnitude = *static_cast<const double*>(context.m_value);
+
+                    const Widgets::NumberFormat format = Widgets::GetNumberFormat(context, dataType, magnitude);
+                    if (Widgets::DragNumber("##value", dataType, candidate, format))
+                        context.Assign(candidate);
+                }
+
+                EndRow();
+            }
+
+            void DrawEnum(const PropertyContext& context)
+            {
+                const Rtti::Type& type = *context.m_type;
+                const auto* shape = type.TryGetShape<Rtti::EnumShape>();
+                const int64_t current = shape->m_get(context.m_value);
+
+                BeginRow(context.m_label, context);
                 if (type.m_enumValues.empty())
                 {
                     int64_t candidate = current;
-                    if (ImGui::InputScalar(label, ImGuiDataType_S64, &candidate) && candidate != current)
-                        AssignEnum(type, value, candidate);
+                    if (ImGui::InputScalar("##value", ImGuiDataType_S64, &candidate) && candidate != current)
+                        AssignEnum(context, candidate);
 
+                    EndRow();
                     return;
                 }
 
-                const char* currentName = GetEnumName(type, current);
-                const festd::fixed_string unknown = Fmt::FixedFormat("{}", current);
-                if (!ImGui::BeginCombo(label, currentName ? currentName : unknown.c_str()))
-                    return;
-
-                for (const int64_t option : type.m_enumValues)
+                if (ImGui::BeginCombo("##value", GetEnumLabel(type, current).c_str()))
                 {
-                    if (ImGui::Selectable(GetEnumName(type, option), option == current) && option != current)
-                        AssignEnum(type, value, option);
+                    festd::inline_string optionName;
+                    for (const int64_t option : type.m_enumValues)
+                    {
+                        FormatEnumLabel(type, option, optionName);
+                        ImGui::PushID(static_cast<int>(option));
+                        if (ImGui::Selectable(optionName.c_str(), option == current) && option != current)
+                            AssignEnum(context, option);
+
+                        ImGui::PopID();
+                    }
+
+                    ImGui::EndCombo();
                 }
 
-                ImGui::EndCombo();
+                EndRow();
             }
 
-            void AssignEnum(const Rtti::Type& type, const void* value, const int64_t underlying)
+            void AssignEnum(const PropertyContext& context, const int64_t underlying)
             {
-                if (!BeginEdit(InspectorEdit::Kind::kAssign))
-                    return;
-
-                m_edit.m_size = type.m_size;
-                memcpy(m_edit.m_value, value, type.m_size);
-                type.TryGetShape<Rtti::EnumShape>()->m_set(m_edit.m_value, underlying);
+                alignas(16) std::byte candidate[InspectorEdit::kMaxSize];
+                memcpy(candidate, context.m_value, context.m_type->m_size);
+                context.m_type->TryGetShape<Rtti::EnumShape>()->m_set(candidate, underlying);
+                context.Assign(candidate);
             }
 
-            void DrawString(const char* label, const Rtti::StringShape& shape, const void* value)
+            void DrawString(const PropertyContext& context)
             {
-                const std::string_view text = shape.m_get(value);
+                const auto& shape = *context.m_type->TryGetShape<Rtti::StringShape>();
+                const std::string_view text = shape.m_get(context.m_value);
                 char input[256];
                 const size_t size = Math::Min(text.size(), sizeof(input) - 1);
                 memcpy(input, text.data(), size);
                 input[size] = '\0';
 
+                BeginRow(context.m_label, context);
                 const ImGuiInputTextFlags flags = shape.m_set ? ImGuiInputTextFlags_None : ImGuiInputTextFlags_ReadOnly;
-                if (!ImGui::InputText(label, input, sizeof(input), flags) || !BeginEdit(InspectorEdit::Kind::kSetString))
-                    return;
+                if (ImGui::InputText("##value", input, sizeof(input), flags) && BeginEdit(InspectorEdit::Kind::kSetString))
+                    m_edit.m_text = festd::fixed_string{ input, static_cast<uint32_t>(strlen(input)) };
 
-                m_edit.m_text = festd::fixed_string{ input, static_cast<uint32_t>(strlen(input)) };
+                EndRow();
             }
 
-            void DrawHandle(const char* label, const Rtti::Type& type, const void* value)
+            void DrawHandle(const PropertyContext& context)
             {
-                const Uuid current = type.TryGetShape<Rtti::HandleShape>()->m_get(value);
-                if (const auto* reference = type.TryGetAttribute<IO::AssetReference>())
+                const Uuid current = context.m_type->TryGetShape<Rtti::HandleShape>()->m_get(context.m_value);
+                BeginRow(context.m_label, context);
+                if (const auto* reference = context.m_type->TryGetAttribute<IO::AssetReference>())
                 {
-                    DrawAssetPicker(label, reference->m_getAssetType(), current);
+                    DrawAssetPicker(reference->m_getAssetType(), current);
+                    EndRow();
                     return;
                 }
 
@@ -519,11 +790,13 @@ namespace FE::Editor
                 input[text.size()] = '\0';
 
                 const ImGuiInputTextFlags flags = ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CharsNoBlank;
-                if (ImGui::InputTextWithHint(label, "None", input, sizeof(input), flags))
+                if (ImGui::InputTextWithHint("##value", "None", input, sizeof(input), flags))
                     SetHandle(Uuid::Parse(festd::ascii_view{ input, static_cast<uint32_t>(strlen(input)) }), current);
+
+                EndRow();
             }
 
-            void DrawAssetPicker(const char* label, const Rtti::TypeID assetType, const Uuid current)
+            void DrawAssetPicker(const Rtti::TypeID assetType, const Uuid current)
             {
                 const AssetEntry* selected = nullptr;
                 for (const AssetEntry& asset : m_context.m_assets)
@@ -535,7 +808,7 @@ namespace FE::Editor
                 // References to assets outside the browsed directory still show their identity.
                 const festd::fixed_string missing = Fmt::FixedFormat("{}", current);
                 const char* preview = selected ? selected->m_name.c_str() : (current.IsValid() ? missing.c_str() : "None");
-                if (!ImGui::BeginCombo(label, preview))
+                if (!ImGui::BeginCombo("##value", preview))
                     return;
 
                 if (ImGui::Selectable("None", !current.IsValid()))
@@ -563,58 +836,69 @@ namespace FE::Editor
                     m_edit.m_handle = handle;
             }
 
-            void DrawElements(const char* label, const Rtti::Type& type, const void* value)
+            void DrawElements(const PropertyContext& context)
             {
+                const Rtti::Type& type = *context.m_type;
                 const auto* sequence = type.TryGetShape<Rtti::SequenceShape>();
-                const uint32_t count = sequence ? sequence->m_size(value) : type.TryGetShape<Rtti::FixedArrayShape>()->m_count;
-                const festd::fixed_string header = Fmt::FixedFormat("{} [{}]###{}", label, count, label);
-                if (!BeginTree(header.c_str()))
+                const uint32_t count =
+                    sequence ? sequence->m_size(context.m_value) : type.TryGetShape<Rtti::FixedArrayShape>()->m_count;
+                const bool canInsert = sequence && sequence->m_insert && !context.m_readOnly;
+                const bool canErase = sequence && sequence->m_erase && !context.m_readOnly;
+
+                const bool open = BeginTreeRow(context.m_label, context);
+                ImGui::TableNextColumn();
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextDisabled("%u items", count);
+                if (canInsert)
+                {
+                    ImGui::SameLine();
+                    if (ImGui::SmallButton(FE_ICON_ADD) && BeginEdit(InspectorEdit::Kind::kInsertElement))
+                        m_edit.m_index = count;
+
+                    ImGui::SetItemTooltip("Add an element");
+                }
+
+                if (!open)
                     return;
 
                 const Rtti::Type& elementType = *Rtti::GetElementType(type);
                 for (uint32_t index = 0; index < count; ++index)
                 {
                     const Rtti::PathStep step{ Rtti::PathStep::Kind::kElement, index };
-                    const Rtti::ValueRef element = Rtti::ResolveStep(type, const_cast<void*>(value), step);
-
-                    if (sequence && sequence->m_erase)
-                        DrawEraseButton(index);
+                    const Rtti::ValueRef element = Rtti::ResolveStep(type, const_cast<void*>(context.m_value), step);
 
                     PushStep(step.m_kind, step.m_index);
-                    DrawValue(Fmt::FixedFormat("[{}]", index).c_str(), elementType, element.m_value, false);
+                    m_isNextRowErasable = canErase;
+                    DrawValue(Fmt::FixedFormat("[{}]", index).c_str(),
+                              nullptr,
+                              elementType,
+                              element.m_value,
+                              context.m_readOnly,
+                              false);
+                    m_isNextRowErasable = false;
                     PopStep();
                 }
-
-                const bool canInsert = sequence && sequence->m_insert;
-                if (canInsert && ImGui::SmallButton(FE_ICON_ADD " Add") && BeginEdit(InspectorEdit::Kind::kInsertElement))
-                    m_edit.m_index = count;
 
                 ImGui::TreePop();
             }
 
-            void DrawEraseButton(const uint32_t index)
+            void DrawVariant(const PropertyContext& context)
             {
-                ImGui::PushID(static_cast<int>(index));
-                if (ImGui::SmallButton(FE_ICON_REMOVE) && BeginEdit(InspectorEdit::Kind::kEraseElement))
-                    m_edit.m_index = index;
+                const auto& shape = *context.m_type->TryGetShape<Rtti::VariantShape>();
+                const uint32_t current = shape.m_index(context.m_value);
+                const bool isValid = current < shape.m_alternatives.size();
+                const char* preview = isValid ? shape.m_alternatives[current]->m_name.data() : "";
 
-                ImGui::SetItemTooltip("Remove");
-                ImGui::PopID();
-                ImGui::SameLine();
-            }
-
-            void DrawVariant(const char* label, const Rtti::VariantShape& shape, const void* value)
-            {
-                const uint32_t current = shape.m_index(value);
-                const char* preview = current < shape.m_alternatives.size() ? shape.m_alternatives[current]->m_name.data() : "";
-                if (ImGui::BeginCombo(label, preview))
+                BeginRow(context.m_label, context);
+                if (ImGui::BeginCombo("##value", preview))
                 {
                     for (uint32_t index = 0; index < shape.m_alternatives.size(); ++index)
                     {
                         ImGui::PushID(static_cast<int>(index));
                         const bool isSelected = index == current;
-                        if (ImGui::Selectable(shape.m_alternatives[index]->m_name.data(), isSelected) && !isSelected)
-                            SetAlternative(index);
+                        const bool picked = ImGui::Selectable(shape.m_alternatives[index]->m_name.data(), isSelected);
+                        if (picked && !isSelected && BeginEdit(InspectorEdit::Kind::kSetAlternative))
+                            m_edit.m_index = index;
 
                         ImGui::PopID();
                     }
@@ -622,27 +906,25 @@ namespace FE::Editor
                     ImGui::EndCombo();
                 }
 
-                if (current >= shape.m_alternatives.size())
+                EndRow();
+                if (!isValid)
                     return;
 
-                ImGui::Indent();
                 PushStep(Rtti::PathStep::Kind::kAlternative, current);
-                DrawValue("Value", *shape.m_alternatives[current], shape.m_get(const_cast<void*>(value)), false);
+                DrawNestedValue(*shape.m_alternatives[current],
+                                shape.m_get(const_cast<void*>(context.m_value)),
+                                context.m_readOnly);
                 PopStep();
-                ImGui::Unindent();
             }
 
-            void SetAlternative(const uint32_t index)
+            void DrawDynamic(const PropertyContext& context)
             {
-                if (BeginEdit(InspectorEdit::Kind::kSetAlternative))
-                    m_edit.m_index = index;
-            }
+                const auto& shape = *context.m_type->TryGetShape<Rtti::DynamicShape>();
+                const Rtti::Type* current = shape.m_type(context.m_value);
+                const festd::inline_string preview = current ? GetDisplayName(*current) : festd::inline_string("None");
 
-            void DrawDynamic(const char* label, const Rtti::DynamicShape& shape, const void* value)
-            {
-                const Rtti::Type* current = shape.m_type(value);
-                const festd::inline_string preview(current ? GetDisplayName(*current) : festd::ascii_view{ "None" });
-                if (ImGui::BeginCombo(label, preview.c_str()))
+                BeginRow(context.m_label, context);
+                if (ImGui::BeginCombo("##value", preview.c_str()))
                 {
                     if (ImGui::Selectable("None", current == nullptr) && current != nullptr)
                         SetDynamicType(nullptr);
@@ -654,7 +936,7 @@ namespace FE::Editor
 
                         ImGui::PushID(&candidate);
                         const bool isSelected = &candidate == current;
-                        if (ImGui::Selectable(festd::inline_string(GetDisplayName(candidate)).c_str(), isSelected) && !isSelected)
+                        if (ImGui::Selectable(GetDisplayName(candidate).c_str(), isSelected) && !isSelected)
                             SetDynamicType(&candidate);
 
                         ImGui::PopID();
@@ -663,19 +945,13 @@ namespace FE::Editor
                     ImGui::EndCombo();
                 }
 
+                EndRow();
                 if (current == nullptr)
                     return;
 
-                void* heldValue = shape.m_value(const_cast<void*>(value));
-                ImGui::Indent();
                 PushStep(Rtti::PathStep::Kind::kDynamic, 0);
-                if (current->m_shape == Rtti::TypeShape::kStruct)
-                    DrawStruct(*current, heldValue, nullptr, true);
-                else
-                    DrawValue("Value", *current, heldValue, false);
-
+                DrawNestedValue(*current, shape.m_value(const_cast<void*>(context.m_value)), context.m_readOnly);
                 PopStep();
-                ImGui::Unindent();
             }
 
             void SetDynamicType(const Rtti::Type* type)
@@ -683,12 +959,57 @@ namespace FE::Editor
                 if (BeginEdit(InspectorEdit::Kind::kSetDynamicType))
                     m_edit.m_dynamicType = type;
             }
+
+            //! Draw the value held by a variant or dynamic value one level deeper than the row that chose its type.
+            void DrawNestedValue(const Rtti::Type& type, const void* value, const bool readOnly)
+            {
+                ImGui::TreePush("##held");
+                if (type.m_shape == Rtti::TypeShape::kStruct && FindPropertyDrawer(type) == nullptr)
+                    DrawFields(type, value, nullptr, true, readOnly);
+                else
+                    DrawValue("Value", nullptr, type, value, readOnly, true);
+
+                ImGui::TreePop();
+            }
+
+            void DrawOpaque(const PropertyContext& context)
+            {
+                // Read-only values, such as runtime handles, are shown by type name without a warning.
+                if (!context.m_readOnly)
+                    ReportMissingControl(*context.m_type);
+
+                BeginRow(context.m_label, context);
+                ImGui::TextDisabled("%s", GetDisplayName(*context.m_type).c_str());
+                ImGui::SetItemTooltip("No property drawer is registered for this type");
+                EndRow();
+            }
         };
     } // namespace
 
 
     bool InspectorEdit::Apply(const Rtti::Type& type, void* value) const
     {
+        if (m_kind == Kind::kResetToDefault)
+        {
+            if (m_path.empty())
+            {
+                Rtti::Any defaults;
+                return defaults.Emplace(type) && Rtti::CopyValue(type, defaults.GetValue(), value);
+            }
+
+            const Rtti::PathStep last = m_path.back();
+            const Rtti::ValueRef parent = Rtti::ResolvePath(type, value, { m_path.data(), m_path.size() - 1 });
+            if (!parent || last.m_kind != Rtti::PathStep::Kind::kField || last.m_index >= parent.m_type->m_fields.size())
+                return false;
+
+            Rtti::Any defaults;
+            if (!defaults.Emplace(*parent.m_type))
+                return false;
+
+            const Rtti::FieldInfo& field = parent.m_type->m_fields[last.m_index];
+            return Rtti::CopyValue(*field.m_type, field.GetAddress(defaults.GetValue()), field.GetAddress(parent.m_value));
+        }
+
         const Rtti::ValueRef target = Rtti::ResolvePath(type, value, m_path);
         if (!target)
             return false;
@@ -765,11 +1086,54 @@ namespace FE::Editor
     }
 
 
+    bool InspectorEdit::ApplyValid(const Rtti::Type& type, void* value) const
+    {
+        const auto isValid = [&type, value] {
+            return !type.m_validate || type.m_validate(value);
+        };
+
+        double previous = 0;
+        const bool isFloatAssign = m_kind == Kind::kAssign && ReadFloat(Rtti::ResolvePath(type, value, m_path), previous);
+        if (!Apply(type, value))
+            return false;
+
+        if (isValid())
+            return true;
+
+        // Clamping searches between a valid previous value and the rejected one.
+        const Rtti::ValueRef leaf = Rtti::ResolvePath(type, value, m_path);
+        double rejected = 0;
+        if (!isFloatAssign || !ReadFloat(leaf, rejected))
+            return false;
+
+        WriteFloat(leaf, previous);
+        if (!isValid())
+            return false;
+
+        double accepted = previous;
+        for (uint32_t iteration = 0; iteration < kClampIterations; ++iteration)
+        {
+            const double middle = (accepted + rejected) * 0.5;
+            WriteFloat(leaf, middle);
+            if (isValid())
+                accepted = middle;
+            else
+                rejected = middle;
+        }
+
+        // The stored precision decides whether anything changed; a float may round the clamped value back to the previous one.
+        WriteFloat(leaf, accepted);
+        double stored = accepted;
+        ReadFloat(leaf, stored);
+        return stored != previous;
+    }
+
+
     bool DrawReflectedValue(const Rtti::Type& type, const void* value, InspectorEdit& edit, const InspectorContext& context,
                             const bool readOnly, const void* runtimeValue)
     {
         edit = {};
-        Inspector inspector{ edit, context, {} };
+        Inspector inspector{ edit, context };
         ImGui::BeginDisabled(readOnly);
         inspector.DrawRoot(type, value, runtimeValue);
         ImGui::EndDisabled();
@@ -777,12 +1141,30 @@ namespace FE::Editor
     }
 
 
-    festd::ascii_view GetDisplayName(const Rtti::Type& type)
+    const Rtti::Type* FindMissingPropertyControl(const Rtti::Type& type)
+    {
+        return FindMissingControl(type, 0);
+    }
+
+
+    festd::inline_string GetEnumLabel(const Rtti::Type& type, const int64_t value)
+    {
+        festd::inline_string result;
+        if (!FormatEnumLabel(type, value, result))
+            result = festd::inline_string(Fmt::FixedFormat("{}", value).c_str());
+
+        return result;
+    }
+
+
+    festd::inline_string GetDisplayName(const Rtti::Type& type)
     {
         if (const auto* display = type.TryGetAttribute<Rtti::DisplayName>())
-            return display->m_name;
+            return festd::inline_string(display->m_name);
 
-        return type.m_name;
+        festd::inline_string result;
+        FormatIdentifier(type.m_name, result);
+        return result;
     }
 
 

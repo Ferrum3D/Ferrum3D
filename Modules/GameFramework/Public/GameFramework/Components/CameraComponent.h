@@ -1,4 +1,5 @@
 #pragma once
+#include <Core/RTTI/EditorAttributes.h>
 #include <Framework/Entities/EntityComponentRegistry.h>
 #include <Graphics/Scene/View.h>
 
@@ -16,12 +17,15 @@ namespace FE::GameFramework
         FE_SKIP_SERIALIZING WorldGraphicsSceneService* m_scene = nullptr;
 
         //! @brief Vertical field of view in radians.
+        FE_META(Editor::Degrees{} + Editor::Range(0.0175, 3.124))
         float m_fovY = Constants::kPI * 0.3f;
         //! @brief Projection width divided by height.
         float m_aspectRatio = 16.0f / 9.0f;
         //! @brief Positive near clip distance.
+        FE_META(Editor::Range(1e-4, 1e6) + Editor::Units("m"))
         float m_nearPlane = 0.01f;
         //! @brief Far clip distance, greater than the near plane.
+        FE_META(Editor::Range(1e-4, 1e7) + Editor::Units("m"))
         float m_farPlane = 1000.0f;
 
         CameraComponent() = default;

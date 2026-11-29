@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include <Core/RTTI/EditorAttributes.h>
 #include <Graphics/Scene/Scene.h>
 #include <Graphics/Tables/LocalLightTable.h>
 #include <Shaders/Lighting/LocalLighting.h>
@@ -27,14 +28,19 @@ namespace FE::Graphics
 
         LightUnit m_unit = LightUnit::kLumen;
         LightColorMode m_colorMode = LightColorMode::kTemperature;
+        FE_META(Editor::Range(0.0, 1e9))
         float m_intensity = 1500.0f;
+        FE_META(Editor::Range(1000.0, 40000.0) + Editor::Units("K"))
         float m_temperature = 6500.0f;
+        FE_META(Editor::Color{})
         PackedVector3F m_color{ 1.0f, 1.0f, 1.0f };
+        FE_META(Editor::Range(1e-3, 1e6) + Editor::Units("m"))
         float m_range = 10.0f;
         //! Opt-in, since every shadowed light takes shadow map pages and rendering time; see LocalShadows::kMaxMapCount.
         bool m_castsShadows = false;
         //! Light size: radius of the emitting sphere in world units. Larger lights cast softer shadows, which still harden
         //! towards the contact points of their occluders.
+        FE_META(Editor::Range(0.0, 100.0) + Editor::Units("m"))
         float m_size = 0.05f;
 
         [[nodiscard]] bool Validate() const;

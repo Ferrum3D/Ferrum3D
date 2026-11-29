@@ -437,11 +437,9 @@ namespace FE::Editor
         if (!DrawReflectedValue(type, value, edit, context, readOnly, live))
             return;
 
+        // Edits past a validation limit are clamped to it; invalid results that cannot be clamped are dropped.
         Commands::SetComponentCommand command;
-        if (!Commands::CopyAuthored(type, value, command.m_value) || !edit.Apply(type, command.m_value.GetValue()))
-            return;
-
-        if (type.m_validate && !type.m_validate(command.m_value.GetValue()))
+        if (!Commands::CopyAuthored(type, value, command.m_value) || !edit.ApplyValid(type, command.m_value.GetValue()))
             return;
 
         if (!m_inspectorInteraction.IsValid())
@@ -484,9 +482,7 @@ namespace FE::Editor
                         const InspectorContext context{ m_assets.GetAssets() };
                         if (DrawReflectedValue(configurationType, settings.GetValue(), edit, context, readOnly) && !readOnly)
                         {
-                            const bool applied = edit.Apply(configurationType, settings.GetValue());
-                            const bool valid = !configurationType.m_validate || configurationType.m_validate(settings.GetValue());
-                            if (applied && valid)
+                            if (edit.ApplyValid(configurationType, settings.GetValue()))
                             {
                                 if (!m_inspectorInteraction.IsValid())
                                     m_inspectorInteraction = m_commands.BeginInteraction();
@@ -497,8 +493,9 @@ namespace FE::Editor
                                 m_commands.Enqueue(std::move(command), { Commands::Source::kUi, m_inspectorInteraction });
                                 m_serviceSettingsError.clear();
                             }
-                            else
+                            else if (configurationType.m_validate && !configurationType.m_validate(settings.GetValue()))
                             {
+                                // A drag that stays at a clamped limit changes nothing and is not an error.
                                 m_serviceSettingsError = "Settings were rejected. Check the parameter ranges.";
                             }
                         }

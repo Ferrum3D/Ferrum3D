@@ -239,6 +239,40 @@ namespace FE
         }
 
 
+        //! @brief Rotation by Euler angles in radians, applied about Z (roll), then X (pitch), then Y (yaw).
+        FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Quaternion FE_VECTORCALL FromEulerYXZ(const Vector3 angles)
+        {
+            return Quaternion::RotationY(angles.y) * Quaternion::RotationX(angles.x) * Quaternion::RotationZ(angles.z);
+        }
+
+
+        //! @brief Euler angles in radians of a unit rotation, the inverse of FromEulerYXZ.
+        //!
+        //! Pitch is in [-pi/2, pi/2]. At a pitch of +-pi/2 yaw and roll rotate about the same axis, and roll is reported as zero.
+        FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3 FE_VECTORCALL ToEulerYXZ(const Quaternion quat)
+        {
+            const float x = quat.x;
+            const float y = quat.y;
+            const float z = quat.z;
+            const float w = quat.w;
+
+            const float m02 = 2.0f * (x * z + w * y);
+            const float m10 = 2.0f * (x * y + w * z);
+            const float m11 = 1.0f - 2.0f * (x * x + z * z);
+            const float m12 = 2.0f * (y * z - w * x);
+            const float m00 = 1.0f - 2.0f * (y * y + z * z);
+            const float m20 = 2.0f * (x * z - w * y);
+            const float m22 = 1.0f - 2.0f * (x * x + y * y);
+
+            // asin(-m12) loses precision near +-pi/2, where gimbal lock makes yaw and roll sensitive to pitch errors.
+            const float pitch = Atan2(-m12, Sqrt(m10 * m10 + m11 * m11));
+            if (Abs(m12) > 0.99999f)
+                return Vector3{ pitch, Atan2(-m20, m00), 0.0f };
+
+            return Vector3{ pitch, Atan2(m02, m22), Atan2(m10, m11) };
+        }
+
+
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE uint32_t FE_VECTORCALL CmpEqualMask(const Quaternion lhs, const Quaternion rhs)
         {
             return _mm_movemask_ps(_mm_cmpeq_ps(lhs.m_simdVector, rhs.m_simdVector));

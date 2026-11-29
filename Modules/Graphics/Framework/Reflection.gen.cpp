@@ -451,8 +451,8 @@ namespace FE::Rtti
         };
 
         static constexpr festd::array<festd::ascii_view, 2> kEnumDisplayNames = {
-            "kRGB",
-            "kTemperature",
+            "",
+            "",
         };
 
         static constexpr festd::array<int64_t, 2> kEnumValues = {
@@ -6861,8 +6861,8 @@ namespace FE::Rtti
         };
 
         static constexpr festd::array<festd::ascii_view, 2> kEnumDisplayNames = {
-            "kCandela",
-            "kLumen",
+            "",
+            "",
         };
 
         static constexpr festd::array<int64_t, 2> kEnumValues = {
@@ -10231,17 +10231,22 @@ namespace FE::Graphics
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_colorMode = {};
 
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_intensity = {};
+        static constexpr auto kAttributeValues_m_intensity = Editor::Range(0.0, 1e9);
+        static constexpr auto kAttributes_m_intensity = Rtti::DescribeAttributes(kAttributeValues_m_intensity);
 
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_temperature = {};
+        static constexpr auto kAttributeValues_m_temperature = Editor::Range(1000.0, 40000.0) + Editor::Units("K");
+        static constexpr auto kAttributes_m_temperature = Rtti::DescribeAttributes(kAttributeValues_m_temperature);
 
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_color = {};
+        static constexpr auto kAttributeValues_m_color = Editor::Color{};
+        static constexpr auto kAttributes_m_color = Rtti::DescribeAttributes(kAttributeValues_m_color);
 
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_range = {};
+        static constexpr auto kAttributeValues_m_range = Editor::Range(1e-3, 1e6) + Editor::Units("m");
+        static constexpr auto kAttributes_m_range = Rtti::DescribeAttributes(kAttributeValues_m_range);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_castsShadows = {};
 
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_size = {};
+        static constexpr auto kAttributeValues_m_size = Editor::Range(0.0, 100.0) + Editor::Units("m");
+        static constexpr auto kAttributes_m_size = Rtti::DescribeAttributes(kAttributeValues_m_size);
 
         static const festd::array<Rtti::FieldInfo, 8> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_unit",

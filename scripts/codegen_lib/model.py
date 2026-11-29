@@ -42,7 +42,8 @@ class FieldInfo:
         self.flags = flags | (FieldFlags.TRANSIENT if "SkipSerializing" in codegen_attributes else FieldFlags.NONE)
         self.enum_value = enum_value
         self.is_bitfield = is_bitfield
-        self.display_name = codegen_attributes.get("EnumName", name)
+        # Empty unless FE_ENUMNAME sets one; tools derive readable names from the enumerator name.
+        self.display_name = codegen_attributes.get("EnumName", "")
 
     @property
     def skip_serializing(self) -> bool:

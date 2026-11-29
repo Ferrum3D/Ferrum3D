@@ -12,16 +12,18 @@ and call `Run()` and `Shutdown()` as for the game application. Override
 
 The dock layout contains World, Entity, Asset Browser, and Main Viewport. World visits
 root entities through `TraverseRoots` and follows child links only for expanded nodes.
-Entity draws the selected entity's components from their reflected type shapes (see
-`Core/RTTI/Traversal.h`). Primitive and math types use dedicated controls found by type ID;
-structs and bases are tree nodes; arrays and sequences list their elements, and sequences
-can add and remove them; enums use their reflected names; strings are text fields; asset
-references pick from the Asset Browser's assets of the referenced type; variants and
-dynamic values (`Rc`, `Rtti::Any`) choose their alternative or type, then show its value.
+Entity draws the selected entity's components as two-column property tables from their reflected type shapes (see
+`Core/RTTI/Traversal.h`). Property drawers (`Editor/PropertyDrawers.h`) draw vectors with axis-colored fields, colors,
+rotations as Euler angles in degrees (yaw-pitch-roll, `Math::ToEulerYXZ`), transforms, matrices and bounds; a game registers
+its own with `RegisterPropertyDrawer`. A field's `Editor::Drawer("Quaternion")` attribute picks a named drawer, here the raw
+components. Other values follow their shape: scalars with ranges, units and degrees from `Core/RTTI/EditorAttributes.h`,
+enums, strings, handles and asset pickers, sequences with add, insert and remove, variants and dynamic values. The only
+visible field of a struct is drawn at its parent's level, so `TransformComponent` shows Translation, Rotation and Scale
+directly; `Editor::Inline` and `Editor::NoInline` override that. Labels of values that differ from their field's default are
+highlighted, and right-clicking a label resets it. Types without a control show their name and log a warning once.
 An edit is a value path plus an operation applied to a copy of the component's authored value,
 enqueued as a `component.set` command (see `Modules/DevTools/README.md`). Edits of one control,
-gizmo drag or services setting merge into one undo step. Runtime fields are read-only. Component
-types have no dedicated inspector controls. Edit > Undo (Ctrl+Z), Redo (Ctrl+Y or Ctrl+Shift+Z)
+gizmo drag or services setting merge into one undo step. Runtime fields are read-only. Edit > Undo (Ctrl+Z), Redo (Ctrl+Y or Ctrl+Shift+Z)
 and History list the recorded transactions. The World window's context menus create and destroy
 entities, and the Entity window renames and activates the selected entity.
 

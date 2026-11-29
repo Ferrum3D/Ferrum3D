@@ -1,6 +1,7 @@
 #pragma once
 #include <Core/RTTI/Traversal.h>
 #include <Editor/AssetBrowser.h>
+#include <Editor/PropertyDrawers.h>
 #include <festd/string.h>
 
 namespace FE::Editor
@@ -22,6 +23,9 @@ namespace FE::Editor
             kSetAlternative,
             //! Replace the dynamic value at m_path with a default instance of m_dynamicType, or clear it.
             kSetDynamicType,
+            //! Copy the default of the field at m_path from a default-constructed instance of its struct; an empty path
+            //! resets the whole value.
+            kResetToDefault,
         };
 
         //! Controls exist only for trivially copyable types up to this size.
@@ -39,6 +43,13 @@ namespace FE::Editor
 
         //! @brief Apply to a value of the drawn type; fails when it no longer has the edited structure.
         bool Apply(const Rtti::Type& type, void* value) const;
+
+        //! @brief Apply to a valid value and keep the result valid according to the type's validation.
+        //!
+        //! A float edit that the validation rejects is clamped to the valid value closest to it between the previous and the
+        //! edited value, so dragging past a limit, including limits that depend on other fields, stops at the limit.
+        //! @return False when the result is invalid or the edit no longer applies.
+        bool ApplyValid(const Rtti::Type& type, void* value) const;
     };
 
 
@@ -58,6 +69,13 @@ namespace FE::Editor
     bool DrawReflectedValue(const Rtti::Type& type, const void* value, InspectorEdit& edit, const InspectorContext& context,
                             bool readOnly = false, const void* runtimeValue = nullptr);
 
-    festd::ascii_view GetDisplayName(const Rtti::Type& type);
+    //! @brief A type reachable through authored fields that the inspector shows with the opaque fallback, or null.
+    [[nodiscard]] const Rtti::Type* FindMissingPropertyControl(const Rtti::Type& type);
+
+    //! @brief The type's DisplayName, otherwise its name split into words, e.g. "Local Light Parameters".
+    [[nodiscard]] festd::inline_string GetDisplayName(const Rtti::Type& type);
+
+    //! @brief An enumerator's display name, otherwise its name without the "k" prefix split into words; the number if unknown.
+    [[nodiscard]] festd::inline_string GetEnumLabel(const Rtti::Type& type, int64_t value);
     festd::ascii_view GetIcon(const Rtti::Type* type);
 } // namespace FE::Editor

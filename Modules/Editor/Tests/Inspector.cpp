@@ -3,6 +3,8 @@
 #include <Core/RTTI/ReflectionContext.h>
 #include <Editor/Controls.h>
 #include <Framework/Entities/EntityWorldAsset.h>
+#include <GameFramework/Components/CameraComponent.h>
+#include <GameFramework/Components/LightComponents.h>
 #include <GameFramework/Components/TransformComponents.h>
 #include <GameFramework/Reflection.gen.h>
 #include <Graphics/Reflection.gen.h>
@@ -159,4 +161,169 @@ TEST(EditorInspector, DrawsAuthoredWorldDefinitionWithoutEditing)
         ImGui::End();
         ImGui::EndFrame();
     }
+}
+
+
+TEST(EditorInspector, ResetRestoresTheFieldDefault)
+{
+    CallLinkerAnchor_GameFramework();
+
+    const Rtti::Type& type = Rtti::GetType<GameFramework::CameraComponent>();
+    GameFramework::CameraComponent camera;
+    const float defaultFov = camera.m_fovY;
+    camera.m_fovY = 0.5f;
+    camera.m_nearPlane = 2.0f;
+
+    const Rtti::FieldInfo& fov = FindField(type, "m_fovY");
+    const uint32_t fieldIndex = static_cast<uint32_t>(&fov - type.m_fields.data());
+    ASSERT_TRUE(MakeEdit(Editor::InspectorEdit::Kind::kResetToDefault, { { Rtti::PathStep::Kind::kField, fieldIndex } })
+                    .Apply(type, &camera));
+    EXPECT_EQ(camera.m_fovY, defaultFov);
+    EXPECT_EQ(camera.m_nearPlane, 2.0f);
+
+    // An edit of the whole value resets every field.
+    ASSERT_TRUE(MakeEdit(Editor::InspectorEdit::Kind::kResetToDefault, {}).Apply(type, &camera));
+    EXPECT_EQ(camera.m_nearPlane, GameFramework::CameraComponent{}.m_nearPlane);
+}
+
+
+TEST(EditorInspector, DrawersResolveByAttributeAndType)
+{
+    const Rtti::Type& quaternion = Rtti::GetType<Quaternion>();
+    const Editor::PropertyDrawer* euler = Editor::FindPropertyDrawer(quaternion);
+    ASSERT_NE(euler, nullptr);
+    EXPECT_FALSE(euler->m_isMultiRow);
+
+    const Editor::PropertyDrawer* transform = Editor::FindPropertyDrawer(Rtti::GetType<Transform>());
+    ASSERT_NE(transform, nullptr);
+    EXPECT_TRUE(transform->m_isMultiRow);
+
+    // Games replace drawers by type; later registrations win.
+    static bool s_drawn = false;
+    Editor::PropertyDrawer custom;
+    custom.m_type = quaternion.m_id;
+    custom.m_draw = [](const Editor::PropertyContext&) {
+        s_drawn = true;
+    };
+    const Editor::PropertyDrawer original = *euler;
+    Editor::RegisterPropertyDrawer(custom);
+    EXPECT_EQ(Editor::FindPropertyDrawer(quaternion)->m_draw, custom.m_draw);
+    Editor::RegisterPropertyDrawer(original);
+    EXPECT_EQ(Editor::FindPropertyDrawer(quaternion)->m_draw, original.m_draw);
+    EXPECT_FALSE(s_drawn);
+}
+
+
+TEST(EditorInspector, EveryEngineComponentHasControls)
+{
+    CallLinkerAnchor_GameFramework();
+    CallLinkerAnchor_Graphics();
+
+    uint32_t components = 0;
+    for (const Rtti::Type& type : Rtti::TypeRegistry::GetTypes())
+    {
+        const bool isGameFramework = type.m_qualifiedName.starts_with("FE::GameFramework::");
+        if (!isGameFramework || !type.m_name.ends_with("Component"))
+            continue;
+
+        ++components;
+        const Rtti::Type* missing = Editor::FindMissingPropertyControl(type);
+        const std::string_view missingName = missing ? missing->m_qualifiedName : std::string_view{};
+        EXPECT_EQ(missing, nullptr) << std::string(type.m_qualifiedName) << " shows " << std::string(missingName);
+    }
+
+    EXPECT_GE(components, 8u);
+}
+
+
+TEST(EditorInspector, DrawsInlinedTransformsAndAttributeControlsWithoutEditing)
+{
+    CallLinkerAnchor_GameFramework();
+
+    ImGui::SetAllocatorFunctions(
+        [](const size_t size, void*) {
+            return Memory::DefaultAllocate(size);
+        },
+        [](void* pointer, void*) {
+            Memory::DefaultFree(pointer);
+        });
+    ImGuiContext* context = ImGui::CreateContext();
+    const auto destroy = festd::defer([context] {
+        ImGui::DestroyContext(context);
+    });
+
+    ImGuiIO& io = ImGui::GetIO();
+    io.IniFilename = nullptr;
+    io.DisplaySize = ImVec2(800, 600);
+    io.DeltaTime = 1.0f / 60.0f;
+    io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
+
+    const GameFramework::TransformComponent transform{ Transform::Create(Vector3(1, 2, 3), Quaternion::RotationY(0.5f), 2.0f) };
+    const GameFramework::CameraComponent camera;
+    for (uint32_t frame = 0; frame < 2; ++frame)
+    {
+        ImGui::NewFrame();
+        ImGui::Begin("Inspector");
+
+        Editor::InspectorContext inspector;
+        inspector.m_expandAll = true;
+        Editor::InspectorEdit edit;
+        EXPECT_FALSE(Editor::DrawReflectedValue(Rtti::GetType<GameFramework::TransformComponent>(), &transform, edit, inspector));
+        EXPECT_FALSE(Editor::DrawReflectedValue(Rtti::GetType<GameFramework::CameraComponent>(), &camera, edit, inspector));
+
+        ImGui::End();
+        ImGui::EndFrame();
+    }
+}
+
+
+TEST(EditorInspector, RejectedFloatEditsClampToTheValidationLimit)
+{
+    CallLinkerAnchor_GameFramework();
+
+    const Rtti::Type& type = Rtti::GetType<GameFramework::SpotLightComponent>();
+    ASSERT_NE(type.m_validate, nullptr);
+
+    GameFramework::SpotLightComponent light;
+    light.m_innerAngle = 0.2f;
+    light.m_outerAngle = 0.5f;
+    ASSERT_TRUE(light.Validate());
+
+    // The inner angle cannot exceed the outer one, a limit that depends on another field.
+    const Rtti::FieldInfo& inner = FindField(type, "m_innerAngle");
+    const uint32_t fieldIndex = static_cast<uint32_t>(&inner - type.m_fields.data());
+    Editor::InspectorEdit edit = MakeEdit(Editor::InspectorEdit::Kind::kAssign, { { Rtti::PathStep::Kind::kField, fieldIndex } });
+    const float requested = 1.0f;
+    edit.m_size = sizeof(float);
+    memcpy(edit.m_value, &requested, sizeof(float));
+
+    ASSERT_TRUE(edit.ApplyValid(type, &light));
+    EXPECT_TRUE(light.Validate());
+    EXPECT_NEAR(light.m_innerAngle, light.m_outerAngle, 1e-5f);
+
+    // At the limit, a further drag changes nothing.
+    EXPECT_FALSE(edit.ApplyValid(type, &light));
+    EXPECT_NEAR(light.m_innerAngle, light.m_outerAngle, 1e-5f);
+
+    const float allowed = 0.3f;
+    memcpy(edit.m_value, &allowed, sizeof(float));
+    ASSERT_TRUE(edit.ApplyValid(type, &light));
+    EXPECT_EQ(light.m_innerAngle, allowed);
+}
+
+
+TEST(EditorInspector, NamesAreSplitIntoWords)
+{
+    CallLinkerAnchor_Graphics();
+
+    EXPECT_EQ(Editor::GetDisplayName(Rtti::GetType<Graphics::LocalLightParameters>()), "Local Light Parameters");
+    EXPECT_EQ(Editor::GetDisplayName(Rtti::GetType<GameFramework::TransformComponent>()), "Transform Component");
+
+    const Rtti::Type& unit = Rtti::ResolveType<Graphics::LightUnit>();
+    EXPECT_EQ(Editor::GetEnumLabel(unit, static_cast<int64_t>(Graphics::LightUnit::kLumen)), "Lumen");
+    EXPECT_EQ(Editor::GetEnumLabel(unit, static_cast<int64_t>(Graphics::LightUnit::kCandela)), "Candela");
+
+    const Rtti::Type& colorMode = Rtti::ResolveType<Graphics::LightColorMode>();
+    EXPECT_EQ(Editor::GetEnumLabel(colorMode, static_cast<int64_t>(Graphics::LightColorMode::kRGB)), "RGB");
+    EXPECT_EQ(Editor::GetEnumLabel(unit, 12345), "12345");
 }

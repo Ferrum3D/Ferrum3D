@@ -63,7 +63,7 @@ namespace FE::Editor
             if (Serialization::LoadDocument(**file, record) == Serialization::ResultCode::kSuccess)
             {
                 const auto* type = Rtti::TypeRegistry::FindType(record.m_assetTypeId);
-                const auto name = type ? GetDisplayName(*type) : festd::ascii_view{};
+                const festd::inline_string name = type ? GetDisplayName(*type) : festd::inline_string{};
                 AddEntry(m_assets, record.m_assetId, record.m_assetTypeId, name, path);
             }
 

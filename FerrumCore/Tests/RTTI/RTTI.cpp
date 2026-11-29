@@ -75,7 +75,7 @@ TEST(RTTI, Enum)
     EXPECT_EQ(type.m_enumNames[2], "kZstd");
     EXPECT_EQ(type.m_enumNames[3], "kInvalid");
 
-    EXPECT_EQ(type.m_enumDisplayNames[0], "kNone");
+    EXPECT_TRUE(type.m_enumDisplayNames[0].empty());
     EXPECT_EQ(type.m_enumDisplayNames[1], "Deflate");
     EXPECT_EQ(type.m_enumDisplayNames[2], "Zstd");
     EXPECT_EQ(type.m_enumDisplayNames[3], "Invalid");

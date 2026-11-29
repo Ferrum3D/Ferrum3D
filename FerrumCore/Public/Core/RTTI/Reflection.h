@@ -317,6 +317,7 @@ namespace FE::Rtti
         festd::span<const Attribute> m_attributes;
         festd::span<const FieldInfo> m_fields;
         festd::span<const festd::ascii_view> m_enumNames;
+        //! Names set with FE_ENUMNAME; empty for enumerators without one.
         festd::span<const festd::ascii_view> m_enumDisplayNames;
         festd::span<const int64_t> m_enumValues;
         uint32_t m_size = 0;

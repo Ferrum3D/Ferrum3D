@@ -120,3 +120,29 @@ TEST(Transform, DecomposeTransform)
     EXPECT_TRUE(Math::CmpEqual(actualShear, Vector3::kZero, 1e-5f));
     ExpectSameRotation(actualRotation, rotation);
 }
+
+
+TEST(Quaternion, EulerAnglesRoundTrip)
+{
+    const Vector3 angles[] = {
+        Vector3(0.3f, -1.2f, 2.5f),
+        Vector3(-1.0f, 3.0f, -0.4f),
+        Vector3(0.0f, 0.0f, 0.0f),
+        Vector3(Constants::kPI / 2.0f, 0.7f, 0.0f),
+        Vector3(-Constants::kPI / 2.0f, -0.2f, 0.0f),
+    };
+
+    for (const Vector3 expected : angles)
+    {
+        const Quaternion rotation = Math::FromEulerYXZ(expected);
+        const Vector3 decoded = Math::ToEulerYXZ(rotation);
+        ExpectSameRotation(Math::FromEulerYXZ(decoded), rotation);
+    }
+
+    // Each axis follows the engine's single-axis rotations.
+    ExpectSameRotation(Math::FromEulerYXZ(Vector3(0.5f, 0, 0)), Quaternion::RotationX(0.5f));
+    ExpectSameRotation(Math::FromEulerYXZ(Vector3(0, 0.5f, 0)), Quaternion::RotationY(0.5f));
+    ExpectSameRotation(Math::FromEulerYXZ(Vector3(0, 0, 0.5f)), Quaternion::RotationZ(0.5f));
+    EXPECT_NEAR(Math::ToEulerYXZ(Quaternion::RotationY(0.5f)).y, 0.5f, 1e-5f);
+    EXPECT_NEAR(Math::ToEulerYXZ(Quaternion::RotationX(-0.25f)).x, -0.25f, 1e-5f);
+}

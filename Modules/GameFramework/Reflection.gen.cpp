@@ -753,13 +753,16 @@ namespace FE::GameFramework
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_scene = {};
 
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_fovY = {};
+        static constexpr auto kAttributeValues_m_fovY = Editor::Degrees{} + Editor::Range(0.0175, 3.124);
+        static constexpr auto kAttributes_m_fovY = Rtti::DescribeAttributes(kAttributeValues_m_fovY);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_aspectRatio = {};
 
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_nearPlane = {};
+        static constexpr auto kAttributeValues_m_nearPlane = Editor::Range(1e-4, 1e6) + Editor::Units("m");
+        static constexpr auto kAttributes_m_nearPlane = Rtti::DescribeAttributes(kAttributeValues_m_nearPlane);
 
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_farPlane = {};
+        static constexpr auto kAttributeValues_m_farPlane = Editor::Range(1e-4, 1e7) + Editor::Units("m");
+        static constexpr auto kAttributes_m_farPlane = Rtti::DescribeAttributes(kAttributeValues_m_farPlane);
 
         static const festd::array<Rtti::FieldInfo, 6> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_view",
@@ -1354,9 +1357,11 @@ namespace FE::GameFramework
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_light = {};
 
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_innerAngle = {};
+        static constexpr auto kAttributeValues_m_innerAngle = Editor::Degrees{} + Editor::Range(0.0, 1.57);
+        static constexpr auto kAttributes_m_innerAngle = Rtti::DescribeAttributes(kAttributeValues_m_innerAngle);
 
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_outerAngle = {};
+        static constexpr auto kAttributeValues_m_outerAngle = Editor::Degrees{} + Editor::Range(1e-3, 1.57);
+        static constexpr auto kAttributes_m_outerAngle = Rtti::DescribeAttributes(kAttributeValues_m_outerAngle);
 
         static const festd::array<Rtti::FieldInfo, 3> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_light",
