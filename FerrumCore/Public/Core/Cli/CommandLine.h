@@ -53,6 +53,18 @@ namespace FE::Cli
     };
 
 
+    //! @brief Adds the options of a Cli::Extension to the named command type and to every command type derived from it.
+    struct Extends final : public Rtti::MetaAttributeBase
+    {
+        constexpr explicit Extends(const festd::ascii_view value)
+            : m_value(value)
+        {
+        }
+
+        festd::ascii_view m_value;
+    };
+
+
     struct ValueName final : public Rtti::MetaAttributeBase
     {
         constexpr explicit ValueName(const festd::ascii_view value)
@@ -108,6 +120,19 @@ namespace FE::Cli
             return Rtti::Cast<const T*>(m_subcommand);
         }
 
+        //! @brief Options of an extension of this command; every extension of a parsed command exists.
+        template<class T>
+        [[nodiscard]] const T* GetExtension() const
+        {
+            for (const Command* extension = m_extension; extension != nullptr; extension = extension->m_extension)
+            {
+                if (const T* result = Rtti::Cast<const T*>(extension))
+                    return result;
+            }
+
+            return nullptr;
+        }
+
         [[nodiscard]] const Rtti::Type& GetCliType() const
         {
             FE_Assert(m_cliType != nullptr);
@@ -120,13 +145,24 @@ namespace FE::Cli
 
     private:
         friend Internal::ParserState;
+        friend festd::pmr::string BuildHelp(std::pmr::memory_resource*, festd::string_view, const Command&);
         const Rtti::Type* m_cliType = nullptr;
+        //! The first extension of a command, or the next extension of the same command.
+        Command* m_extension = nullptr;
     };
 
 
     struct Subcommand : public Command
     {
         FE_RTTI("0F01E827-C9D9-43F0-8969-47BF6D035B82");
+        FE_RTTI_Reflect();
+    };
+
+
+    //! @brief Options that several commands share, or that a project adds to an engine command; see Cli::Extends.
+    struct Extension : public Command
+    {
+        FE_RTTI("B21FB13E-51AE-4894-95B8-2D570BF1F8E3");
         FE_RTTI_Reflect();
     };
 

@@ -1,23 +1,25 @@
 # GameSample
 
-The sample is split into `GameSample_Lib` (all game and game-specific editor code),
-`GameSample` (the game launcher), and `GameSample_Editor` (the editor launcher).
-Each launcher has exactly one `main.cpp`; `fe_add_game_project()` creates all three targets
-in one call. Both executables use the existing `Assets` catalog.
+The sample is split into `GameSample_Lib` (the game, shared with the editor), `GameSample_Editor` (the sample's editor
+application, a library that only development builds have) and `main.cpp`, the entry point of the `GameSample` target.
+`fe_add_game_project()` creates all three in one call. The target builds the sample's own `ferrum.exe` into
+`cmake-build/<preset>/GameSample/<config>`: `ferrum` runs the game, `ferrum editor` opens the editor, and development builds
+also have the asset commands of the engine's `ferrum` (`build`, `serve`, `import`, ...). `ferrum --help` and
+`ferrum run --help` list the commands and options. Both the game and the editor use the existing `Assets` catalog.
 
-Run `cmake-build/windows-debug-msvc/Debug/GameSample_Editor.exe` for the paused editor.
+Run `cmake-build/windows-debug-msvc/GameSample/Debug/ferrum.exe editor` for the paused editor.
 Its dock layout provides an World and Entity windows with RTTI component inspection and transform
 controls, an asset grid, and a scene viewport. Double-click a world asset or use File > Open
 (Ctrl+O) to load it. Click geometry to select, drag axis handles to translate, and hold RMB
 with WASD/QE to fly the editor camera (Shift speeds up movement). The camera is transient
 and the authored world remains paused without physics simulation.
 
-`GameSample_Editor.exe --smoke` renders eight ready frames and exercises selection
-outline and pixel picking. The regular `GameSample.exe --smoke` remains available.
+`ferrum editor --smoke` renders eight ready frames and exercises selection outline and pixel picking; `ferrum --smoke`
+does the same for the game.
 
 Visibility rasterization, GBuffer evaluation and deferred compute shading are the default pipeline. Each stage has its own view module and exchanges targets through the FrameGraph blackboard. Transparent materials use a clustered forward pass after deferred lighting and before tonemapping. See [Stage 5 notes](../../VISIBILITY_BUFFER_STAGE5.md).
 
-For repeatable GPU measurements, `--gpu-timings [frames]` logs the average and maximum time of every GPU profiler zone over windows of frames (120 by default). `--optimized-shaders` compiles shaders with optimizations in debug builds, which otherwise use unoptimized shaders. `--window 1920x1080`, `--camera x,y,z,pitch,yaw` (angles in degrees), `--paused` and `--frames N` fix the window size, the camera and the world, and exit after N frames. `--shadow-rays rays,samples` sets the shadow rays per pixel and the samples along each, and `--shadow-upscale-bias b` the shadow levels added beyond the output resolution when the view upscales; the Rendering window exposes both, along with the shadow kernel radius, the largest distance in meters around a receiver that its shadow rays cross, which `--shadow-kernel r` sets.
+For repeatable GPU measurements, `--gpu-timings` logs the average and maximum time of every GPU profiler zone over windows of `--gpu-timing-frames N` frames (120 by default). `--optimized-shaders` compiles shaders with optimizations in debug builds, which otherwise use unoptimized shaders. `--window 1920x1080`, `--camera x,y,z,pitch,yaw` (angles in degrees), `--paused` and `--frames N` fix the window size, the camera and the world, and exit after N frames. `--shadow-rays rays,samples` sets the shadow rays per pixel and the samples along each, and `--shadow-upscale-bias b` the shadow levels added beyond the output resolution when the view upscales; the Rendering window exposes both, along with the shadow kernel radius, the largest distance in meters around a receiver that its shadow rays cross, which `--shadow-kernel r` sets.
 
 Validation is disabled by default. Add `--ecs-validation` to check ECS schedules. Add `--api-validation` for Vulkan API checks, or `--gpu-validation` for GPU-assisted checks (which also enables API validation). Leave validation disabled for performance measurements and Nsight captures. The former `--no-api-validation` flag only hid validation messages and did not disable validation.
 
@@ -32,7 +34,7 @@ for Native AA, or deactivate the module for native rendering. Debug visualizatio
 write an additional `R8_UNORM` reactive render target with max blending; `Fsr3::Masks` accepts a separate optional
 transparency/composition texture for effects that need it. The upscaler runs before tonemapping and UI, without frame generation.
 
-Build the `GameSample` and `FerrumCli` executables. GameSample owns its asset catalog with the same layout as Renderer:
+Build the `GameSample` target. GameSample owns its asset catalog with the same layout as Renderer:
 
 - `Assets/source/Helmet/`: model, textures, and material source files, copied from Renderer.
 - `Assets/Helmet/`: the corresponding authored `.asset` definitions.
@@ -46,10 +48,10 @@ Build the `GameSample` and `FerrumCli` executables. GameSample owns its asset ca
 The catalog is built from three depots: the sample's own and the two engine module depots. From the repository root:
 
 ```powershell
-$cli = "cmake-build/windows-debug-msvc/Debug/ferrum.exe"
+$cli = "cmake-build/windows-debug-msvc/GameSample/Debug/ferrum.exe"
 $depots = "Samples/GameSample/Assets;Modules/GameFramework/Assets;Modules/Graphics/Framework/Assets"
 & $cli build --all --depot $depots --output Samples/GameSample/Assets
-cmake-build/windows-debug-msvc/Debug/GameSample.exe
+& $cli
 ```
 
 `build --all` finds every `.asset` file, builds definitions in dependency order and runs independent builds in parallel.
@@ -69,7 +71,7 @@ Move with WASD or arrows, elevate with E/Q, and hold RMB while moving the mouse 
 
 The shared application ticks assets, commits entity changes, evaluates transforms, extracts camera and mesh membership on the main thread, extracts mesh transforms in parallel, then renders outside entity scheduling after the world update completes. Mesh and camera components own scene membership through non-serialized runtime fields; world teardown removes membership before releasing residency. PhysicsSystem advances rigid bodies during fixed updates. PostProcessComponent supplies the camera stack; PostProcessVolumeComponent owns a scene box through its activation lifecycle.
 
-GameSample only supplies the world/catalog settings and selects normal or smoke execution. `GameSample.exe --smoke` renders eight frames after world readiness and exits. World loading advances during normal frames; until a camera is ready, the renderer presents a cleared background.
+GameSample only supplies the world/catalog settings and its own options; `FerrumCli::Main` selects normal or smoke execution. `ferrum --smoke` renders eight frames after world readiness and exits. World loading advances during normal frames; until a camera is ready, the renderer presents a cleared background.
 
 Application opens a shared materialization budget once per rendered frame: 32 construction/loading entity steps and 32 entities admitted to initialization/activation. Large worlds therefore become ready across several frames. Repeated commits or fixed updates in that frame share the quota. Octree culling combines small subtrees into batches targeting 64 entries; the profiler zone text reports the number of ranges and entries in each batch.
 

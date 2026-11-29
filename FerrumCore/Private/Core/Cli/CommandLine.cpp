@@ -1,6 +1,7 @@
 #include <Core/CLI/CommandLine.h>
 #include <Core/Strings/Encoding.h>
 #include <Core/Strings/Format.h>
+#include <festd/vector.h>
 
 namespace FE::Cli
 {
@@ -31,7 +32,14 @@ namespace FE::Cli
         }
 
 
-        void AppendInferredName(festd::pmr::string& result, festd::string_view name, const bool stripMemberPrefix)
+        //! Commands listed by a help message.
+        constexpr uint32_t kMaxHelpCommands = 64;
+        //! Labels longer than this put their description on the next line.
+        constexpr uint32_t kMaxHelpLabelWidth = 30;
+
+
+        template<class TString>
+        void AppendInferredName(TString& result, festd::string_view name, const bool stripMemberPrefix)
         {
             if (stripMemberPrefix && name.starts_with("m_"))
                 name = name.substr(2);
@@ -52,7 +60,8 @@ namespace FE::Cli
         }
 
 
-        void AppendCommandName(festd::pmr::string& result, const Rtti::Type& type)
+        template<class TString>
+        void AppendCommandName(TString& result, const Rtti::Type& type)
         {
             const festd::string_view explicitName = GetAttribute<Name>(type.m_attributes);
             if (!explicitName.empty())
@@ -62,7 +71,8 @@ namespace FE::Cli
         }
 
 
-        void AppendOptionName(festd::pmr::string& result, const Rtti::FieldInfo& field)
+        template<class TString>
+        void AppendOptionName(TString& result, const Rtti::FieldInfo& field)
         {
             const festd::string_view explicitName = GetAttribute<Name>(field.m_attributes);
             if (!explicitName.empty())
@@ -126,27 +136,108 @@ namespace FE::Cli
         }
 
 
-        [[nodiscard]] const Rtti::Type* FindParentType(const Rtti::Type& type)
+        [[nodiscard]] const Rtti::Type* FindTypeByName(const festd::string_view name)
         {
-            const festd::string_view parentName = GetAttribute<Parent>(type.m_attributes);
-            if (parentName.empty())
+            if (name.empty())
                 return nullptr;
 
-            if (const Rtti::Type* typeByName =
-                    Rtti::TypeRegistry::FindType(festd::ascii_view{ parentName.data(), parentName.size() }))
+            if (const Rtti::Type* typeByName = Rtti::TypeRegistry::FindType(festd::ascii_view{ name.data(), name.size() }))
                 return typeByName;
 
             const Rtti::Type* result = nullptr;
             for (const Rtti::Type& candidate : Rtti::TypeRegistry::GetTypes())
             {
-                if (candidate.m_name != parentName)
+                if (candidate.m_name != name)
                     continue;
 
-                FE_Assert(result == nullptr, "Ambiguous Cli::Parent type name");
+                FE_Assert(result == nullptr, "Ambiguous CLI command type name");
                 result = &candidate;
             }
 
             return result;
+        }
+
+
+        [[nodiscard]] const Rtti::Type* FindParentType(const Rtti::Type& type)
+        {
+            return FindTypeByName(GetAttribute<Parent>(type.m_attributes));
+        }
+
+
+        [[nodiscard]] bool IsOptionField(const Rtti::FieldInfo& field)
+        {
+            return field.m_type->m_id == Rtti::GetTypeID<Flag>() || field.m_type->m_id == Rtti::GetTypeID<Option>();
+        }
+
+
+        [[nodiscard]] bool IsCommandNameLess(const Rtti::Type& lhs, const Rtti::Type& rhs)
+        {
+            festd::fixed_string lhsName;
+            festd::fixed_string rhsName;
+            AppendCommandName(lhsName, lhs);
+            AppendCommandName(rhsName, rhs);
+            return lhsName < rhsName;
+        }
+
+
+        //! "--name <value>" for an option, "--name" for a flag.
+        void AppendOptionLabel(festd::fixed_string& result, const Rtti::FieldInfo& field)
+        {
+            result.append("--");
+            AppendOptionName(result, field);
+            if (field.m_type->m_id != Rtti::GetTypeID<Option>())
+                return;
+
+            const festd::string_view valueName = GetAttribute<ValueName>(field.m_attributes);
+            result.append(" <");
+            result.append(valueName.empty() ? festd::string_view{ "value" } : valueName);
+            result += '>';
+        }
+
+
+        //! Aligns descriptions after the widest label, up to a limit.
+        void AppendHelpRow(festd::pmr::string& result, const festd::string_view label, const uint32_t labelWidth,
+                           const festd::string_view description)
+        {
+            const uint32_t column = Math::Min(labelWidth, kMaxHelpLabelWidth) + 2;
+            result.append("  ");
+            result.append(label);
+            if (label.size() + 2 > column)
+            {
+                result += '\n';
+                result.append(column + 2, ' ');
+            }
+            else
+            {
+                result.append(column - label.size(), ' ');
+            }
+
+            result.append(description);
+            result += '\n';
+        }
+
+
+        void AppendOptionRows(festd::pmr::string& result, const Rtti::Type& type, const uint32_t labelWidth)
+        {
+            for (const Rtti::FieldInfo& field : type.m_fields)
+            {
+                if (!IsOptionField(field))
+                    continue;
+
+                festd::fixed_string label;
+                AppendOptionLabel(label, field);
+                AppendHelpRow(result, label, labelWidth, GetAttribute<Description>(field.m_attributes));
+            }
+        }
+
+
+        [[nodiscard]] bool IsExtensionOf(const Rtti::Type& extension, const Rtti::Type& command)
+        {
+            if (!IsDerivedFrom(extension, Extension::TypeID))
+                return false;
+
+            const Rtti::Type* extendedType = FindTypeByName(GetAttribute<Extends>(extension.m_attributes));
+            return extendedType != nullptr && IsDerivedFrom(command, extendedType->m_id);
         }
 
 
@@ -183,6 +274,7 @@ namespace FE::Cli
 
                 m_currentCommand = static_cast<Command*>(parser);
                 m_currentCommand->m_cliType = &parserType;
+                CreateExtensions(*m_currentCommand);
             }
 
             void SetError(const festd::string_view error)
@@ -199,19 +291,45 @@ namespace FE::Cli
                 SetError(error);
             }
 
-            [[nodiscard]] const Rtti::FieldInfo* FindOption(const festd::string_view name) const
+            [[nodiscard]] Command* Construct(const Rtti::Type& type) const
+            {
+                FE_Assert(type.m_defaultConstructor != nullptr, "CLI commands must be default constructible");
+                void* storage = m_allocator->allocate(type.m_size, type.m_alignment);
+                type.m_defaultConstructor(storage);
+
+                auto* command = static_cast<Command*>(storage);
+                command->m_cliType = &type;
+                return command;
+            }
+
+            void CreateExtensions(Command& command) const
+            {
+                Command* last = &command;
+                for (const Rtti::Type& type : Rtti::TypeRegistry::GetTypes())
+                {
+                    if (!IsExtensionOf(type, command.GetCliType()))
+                        continue;
+
+                    last->m_extension = Construct(type);
+                    last = last->m_extension;
+                }
+            }
+
+            //! Finds an option of the current command or of one of its extensions, and the object that stores it.
+            [[nodiscard]] const Rtti::FieldInfo* FindOption(const festd::string_view name, Command*& owner) const
             {
                 const Rtti::FieldInfo* result = nullptr;
-                for (const Rtti::FieldInfo& field : m_currentCommand->GetCliType().m_fields)
+                for (Command* command = m_currentCommand; command != nullptr; command = command->m_extension)
                 {
-                    if ((field.m_type->m_id != Rtti::GetTypeID<Flag>() && field.m_type->m_id != Rtti::GetTypeID<Option>())
-                        || !NameMatches(name, field))
+                    for (const Rtti::FieldInfo& field : command->GetCliType().m_fields)
                     {
-                        continue;
-                    }
+                        if (!IsOptionField(field) || !NameMatches(name, field))
+                            continue;
 
-                    FE_Assert(result == nullptr, "Duplicate CLI option name");
-                    result = &field;
+                        FE_Assert(result == nullptr, "Duplicate CLI option name");
+                        result = &field;
+                        owner = command;
+                    }
                 }
 
                 return result;
@@ -233,7 +351,8 @@ namespace FE::Cli
                 const uint32_t nameSize =
                     separator ? static_cast<uint32_t>(separator - argument.data()) - 2 : argument.size() - 2;
                 const festd::string_view name{ argument.data() + 2, nameSize };
-                const Rtti::FieldInfo* field = FindOption(name);
+                Command* owner = nullptr;
+                const Rtti::FieldInfo* field = FindOption(name, owner);
                 if (field == nullptr)
                 {
                     const festd::fixed_string error = Fmt::FixedFormat("Unknown option '--{}'", name);
@@ -250,7 +369,7 @@ namespace FE::Cli
                         return false;
                     }
 
-                    auto value = field->Get<Flag>(m_currentCommand);
+                    auto value = field->Get<Flag>(owner);
                     if (value.m_value)
                     {
                         const festd::fixed_string error = Fmt::FixedFormat("Option '--{}' was specified more than once", name);
@@ -259,11 +378,11 @@ namespace FE::Cli
                     }
 
                     value.m_value = true;
-                    field->Set(m_currentCommand, value);
+                    field->Set(owner, value);
                     return true;
                 }
 
-                auto value = field->Get<Option>(m_currentCommand);
+                auto value = field->Get<Option>(owner);
                 if (value.m_hasValue)
                 {
                     const festd::fixed_string error = Fmt::FixedFormat("Option '--{}' was specified more than once", name);
@@ -288,7 +407,7 @@ namespace FE::Cli
                 }
 
                 value.m_hasValue = true;
-                field->Set(m_currentCommand, value);
+                field->Set(owner, value);
                 return true;
             }
 
@@ -301,12 +420,8 @@ namespace FE::Cli
                     return false;
                 }
 
-                FE_Assert(type->m_defaultConstructor != nullptr, "CLI subcommands must be default constructible");
-                void* storage = m_allocator->allocate(type->m_size, type->m_alignment);
-                type->m_defaultConstructor(storage);
-
-                auto* command = static_cast<Command*>(storage);
-                command->m_cliType = type;
+                Command* command = Construct(*type);
+                CreateExtensions(*command);
                 m_currentCommand->m_subcommand = command;
                 m_currentCommand = command;
                 return true;
@@ -415,64 +530,87 @@ namespace FE::Cli
             AppendCommandName(result, *commandPath[--commandPathSize]);
         }
 
-        bool hasSubcommands = false;
+        festd::fixed_vector<const Rtti::Type*, kMaxHelpCommands> subcommands;
         for (const Rtti::Type& type : Rtti::TypeRegistry::GetTypes())
         {
             if (IsDerivedFrom(type, Subcommand::TypeID) && HasParent(type, command.GetCliType()))
+                subcommands.push_back(&type);
+        }
+
+        // Commands are listed by name; there are few of them.
+        for (uint32_t index = 1; index < subcommands.size(); ++index)
+        {
+            for (uint32_t current = index; current > 0 && IsCommandNameLess(*subcommands[current], *subcommands[current - 1]);
+                 --current)
             {
-                hasSubcommands = true;
-                break;
+                const Rtti::Type* previous = subcommands[current - 1];
+                subcommands[current - 1] = subcommands[current];
+                subcommands[current] = previous;
             }
         }
 
-        if (hasSubcommands)
+        bool hasOptions = false;
+        uint32_t optionWidth = 0;
+        for (const Command* current = &command; current != nullptr; current = current->m_extension)
+        {
+            for (const Rtti::FieldInfo& field : current->GetCliType().m_fields)
+            {
+                if (!IsOptionField(field))
+                    continue;
+
+                festd::fixed_string label;
+                AppendOptionLabel(label, field);
+                optionWidth = Math::Max(optionWidth, label.size());
+                hasOptions = true;
+            }
+        }
+
+        if (!subcommands.empty())
             result.append(" [command]");
-        if (!command.GetCliType().m_fields.empty())
+        if (hasOptions)
             result.append(" [options]");
         result.append("\n");
 
-        if (hasSubcommands)
+        if (!subcommands.empty())
         {
-            result.append("\nCommands:\n");
-            for (const Rtti::Type& type : Rtti::TypeRegistry::GetTypes())
+            uint32_t commandWidth = 0;
+            for (const Rtti::Type* type : subcommands)
             {
-                if (!IsDerivedFrom(type, Subcommand::TypeID) || !HasParent(type, command.GetCliType()))
-                    continue;
+                festd::fixed_string name;
+                AppendCommandName(name, *type);
+                commandWidth = Math::Max(commandWidth, name.size());
+            }
 
-                result.append("  ");
-                const uint32_t nameBegin = result.size();
-                AppendCommandName(result, type);
-                const uint32_t nameSize = result.size() - nameBegin;
-                result.append(nameSize < 14 ? 14 - nameSize : 1, ' ');
-                result.append(GetAttribute<Description>(type.m_attributes));
-                result += '\n';
+            result.append("\nCommands:\n");
+            for (const Rtti::Type* type : subcommands)
+            {
+                festd::fixed_string name;
+                AppendCommandName(name, *type);
+                AppendHelpRow(result, name, commandWidth, GetAttribute<Description>(type->m_attributes));
             }
         }
 
-        if (!command.GetCliType().m_fields.empty())
+        if (!hasOptions)
+            return result;
+
+        // Options of the command and of extensions without a description come first; a described extension is a section.
+        result.append("\nOptions:\n");
+        for (const Command* current = &command; current != nullptr; current = current->m_extension)
         {
-            result.append("\nOptions:\n");
-            for (const Rtti::FieldInfo& field : command.GetCliType().m_fields)
-            {
-                if (field.m_type->m_id != Rtti::GetTypeID<Flag>() && field.m_type->m_id != Rtti::GetTypeID<Option>())
-                    continue;
+            if (current == &command || GetAttribute<Description>(current->GetCliType().m_attributes).empty())
+                AppendOptionRows(result, current->GetCliType(), optionWidth);
+        }
 
-                result.append("  --");
-                const uint32_t nameBegin = result.size();
-                AppendOptionName(result, field);
-                if (field.m_type->m_id == Rtti::GetTypeID<Option>())
-                {
-                    result.append(" <");
-                    const festd::string_view valueName = GetAttribute<ValueName>(field.m_attributes);
-                    result.append(valueName.empty() ? festd::string_view{ "value" } : valueName);
-                    result += '>';
-                }
+        for (const Command* current = command.m_extension; current != nullptr; current = current->m_extension)
+        {
+            const festd::string_view section = GetAttribute<Description>(current->GetCliType().m_attributes);
+            if (section.empty())
+                continue;
 
-                const uint32_t nameSize = result.size() - nameBegin;
-                result.append(nameSize < 18 ? 18 - nameSize : 1, ' ');
-                result.append(GetAttribute<Description>(field.m_attributes));
-                result += '\n';
-            }
+            result.append("\n");
+            result.append(section);
+            result.append(":\n");
+            AppendOptionRows(result, current->GetCliType(), optionWidth);
         }
 
         return result;

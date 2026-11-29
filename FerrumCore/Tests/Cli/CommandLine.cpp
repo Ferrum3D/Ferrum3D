@@ -64,6 +64,33 @@ TEST(Cli, TerminatesOptions)
     EXPECT_TRUE(Parse(args).IsValid());
 }
 
+TEST(Cli, ParsesExtensionOptions)
+{
+    const festd::string_view args[] = { "build", "--verbose", "--asset=input.glb", "--jobs", "4" };
+    const auto parser = Parse(args);
+    ASSERT_TRUE(parser.IsValid()) << parser.GetError().data();
+    EXPECT_EQ(parser.GetExtension<Cli::Tests::BuildExtension>(), nullptr);
+
+    const auto* build = parser.GetSubcommand<Cli::Tests::Build>();
+    ASSERT_NE(build, nullptr);
+    EXPECT_EQ(build->m_asset.Get(), "input.glb");
+
+    const auto* extension = build->GetExtension<Cli::Tests::BuildExtension>();
+    ASSERT_NE(extension, nullptr);
+    EXPECT_TRUE(extension->m_verbose);
+    EXPECT_EQ(extension->m_jobs.Get(), "4");
+
+    const festd::string_view unextended[] = { "build" };
+    const auto defaults = Parse(unextended);
+    ASSERT_NE(defaults.GetSubcommand<Cli::Tests::Build>(), nullptr);
+    const auto* defaultExtension = defaults.GetSubcommand<Cli::Tests::Build>()->GetExtension<Cli::Tests::BuildExtension>();
+    ASSERT_NE(defaultExtension, nullptr);
+    EXPECT_FALSE(defaultExtension->m_verbose);
+
+    const festd::string_view rootOption[] = { "--verbose" };
+    EXPECT_FALSE(Parse(rootOption).IsValid());
+}
+
 TEST(Cli, BuildsHelpFromReflection)
 {
     const festd::string_view args[] = { "build" };
@@ -79,4 +106,6 @@ TEST(Cli, BuildsHelpFromReflection)
     const auto buildHelp = Cli::BuildHelp(&allocator, "ferrum", *parser.GetSubcommand<Cli::Tests::Build>());
     EXPECT_NE(buildHelp.find("Usage: ferrum build"), buildHelp.end());
     EXPECT_NE(buildHelp.find("--asset <path>"), buildHelp.end());
+    EXPECT_NE(buildHelp.find("--jobs <count>"), buildHelp.end());
+    EXPECT_EQ(rootHelp.find("--verbose"), rootHelp.end());
 }

@@ -16,7 +16,7 @@ namespace FE::Graphics::Vulkan
         if (!Cli::Check("--gpu-timings"))
             return;
 
-        if (const auto value = Cli::GetValue("--gpu-timings"))
+        if (const auto value = Cli::GetValue("--gpu-timing-frames"))
         {
             uint32_t frames = 0;
             const auto [end, error] = std::from_chars(value->data(), value->data() + value->size(), frames);

@@ -5,118 +5,13 @@
 
 #include <Core/RTTI/ReflectionContext.h>
 
-#include <FerrumCli/CommandLine.h>
+#include <FerrumCliTools/Commands.h>
 
 
 namespace FE
 {
-    void CallLinkerAnchor_FerrumCli() {}
+    void CallLinkerAnchor_FerrumCliTools() {}
 } // namespace FE
-
-
-namespace FE::FerrumCli
-{
-    const Rtti::TypeID CommandLineParser::TypeID = Rtti::TypeID{
-        0x2b, 0x40, 0x9c, 0xcd, 0x3c, 0xa4, 0x46, 0xa0, 0xba, 0x21, 0x48, 0xb1, 0xd9, 0x2a, 0xed, 0x2b,
-    };
-
-    namespace
-    {
-        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_2b409ccd3ca446a0ba2148b1d92aed2b(CommandLineParser* thisPtr,
-                                                                                              const Rtti::TypeID typeID)
-        {
-            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[3 * sizeof(Rtti::TypeID)] = {
-                0x2b, 0x40, 0x9c, 0xcd, 0x3c, 0xa4, 0x46, 0xa0,
-                0xba, 0x21, 0x48, 0xb1, 0xd9, 0x2a, 0xed, 0x2b, // FE::FerrumCli::CommandLineParser (this type)
-                0xc3, 0xc4, 0x96, 0x54, 0xfe, 0x98, 0x4c, 0xe6,
-                0xb7, 0x59, 0x06, 0xd7, 0xef, 0x4e, 0xaa, 0x0f, // FE::Cli::Parser
-                0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4,
-                0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
-            };
-
-            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
-            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
-            if (_mm_movemask_epi8(mask) == 0xffff)
-                return thisPtr;
-            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 1 * sizeof(Rtti::TypeID)));
-            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
-            if (_mm_movemask_epi8(mask) == 0xffff)
-                return static_cast<FE::Cli::Parser*>(thisPtr);
-            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 2 * sizeof(Rtti::TypeID)));
-            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
-            if (_mm_movemask_epi8(mask) == 0xffff)
-                return static_cast<FE::Cli::Command*>(thisPtr);
-
-            return nullptr;
-        }
-
-        Rtti::Type& RTTI_GetMutableType_2b409ccd3ca446a0ba2148b1d92aed2b()
-        {
-            static Rtti::Type typeInstance;
-            return typeInstance;
-        }
-    } // namespace
-
-    const Rtti::Type& CommandLineParser::RTTI_GetType()
-    {
-        return RTTI_GetMutableType_2b409ccd3ca446a0ba2148b1d92aed2b();
-    }
-
-    void* FE_VECTORCALL CommandLineParser::RTTI_TryCast(const Rtti::TypeID typeID)
-    {
-        return RTTI_TryCastImpl_2b409ccd3ca446a0ba2148b1d92aed2b(this, typeID);
-    }
-
-    const void* FE_VECTORCALL CommandLineParser::RTTI_TryCast(const Rtti::TypeID typeID) const
-    {
-        return RTTI_TryCastImpl_2b409ccd3ca446a0ba2148b1d92aed2b(const_cast<CommandLineParser*>(this), typeID);
-    }
-    void CommandLineParser::Reflect(Rtti::ReflectionContext& context)
-    {
-        Rtti::Type& typeInstance = RTTI_GetMutableType_2b409ccd3ca446a0ba2148b1d92aed2b();
-
-        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
-            0x2b, 0x40, 0x9c, 0xcd, 0x3c, 0xa4, 0x46, 0xa0,
-            0xba, 0x21, 0x48, 0xb1, 0xd9, 0x2a, 0xed, 0x2b, // FE::FerrumCli::CommandLineParser
-        };
-
-        static constexpr alignas(16) festd::array<uint8_t, 2 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
-            0xc3, 0xc4, 0x96, 0x54, 0xfe, 0x98, 0x4c, 0xe6, 0xb7, 0x59, 0x06, 0xd7, 0xef, 0x4e, 0xaa, 0x0f, // FE::Cli::Parser
-            0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4, 0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
-        };
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
-
-        static constexpr auto kAttributeValues_m_help = Cli::Description("Print this help message");
-        static constexpr auto kAttributes_m_help = Rtti::DescribeAttributes(kAttributeValues_m_help);
-
-        static constexpr auto kAttributeValues_m_version = Cli::Description("Print version");
-        static constexpr auto kAttributes_m_version = Rtti::DescribeAttributes(kAttributeValues_m_version);
-
-        static const festd::array<Rtti::FieldInfo, 2> kFields = {
-            Rtti::ReflectionContext::CreateFieldInfo("m_help",
-                                                     &CommandLineParser::m_help,
-                                                     kAttributes_m_help,
-                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
-            Rtti::ReflectionContext::CreateFieldInfo("m_version",
-                                                     &CommandLineParser::m_version,
-                                                     kAttributes_m_version,
-                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
-        };
-
-        context.ReflectClass<CommandLineParser>(typeInstance,
-                                                Rtti::TypeID::LoadAligned(kTypeIDBytes),
-                                                "FE::FerrumCli::CommandLineParser",
-                                                kBaseClassTypeIDs,
-                                                kAttributes,
-                                                kFields,
-                                                Rtti::TypeFlags::kNone);
-        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
-            return static_cast<CommandLineParser*>(instance)->RTTI_TryCast(target);
-        };
-    }
-
-    static Rtti::TypeRegistrar GTypeRegistrar_2b409ccd3ca446a0ba2148b1d92aed2b(&CommandLineParser::Reflect);
-} // namespace FE::FerrumCli
 
 
 namespace FE::FerrumCli
@@ -130,9 +25,11 @@ namespace FE::FerrumCli
         FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_3f4138aa84a94c02889b0e2b090be723(Import* thisPtr,
                                                                                               const Rtti::TypeID typeID)
         {
-            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[3 * sizeof(Rtti::TypeID)] = {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[4 * sizeof(Rtti::TypeID)] = {
                 0x3f, 0x41, 0x38, 0xaa, 0x84, 0xa9, 0x4c, 0x02,
                 0x88, 0x9b, 0x0e, 0x2b, 0x09, 0x0b, 0xe7, 0x23, // FE::FerrumCli::Import (this type)
+                0xe2, 0xf3, 0x60, 0x93, 0x0c, 0xbb, 0x44, 0xff,
+                0xab, 0x78, 0xfa, 0x80, 0xb2, 0xb5, 0xc7, 0x7b, // FE::FerrumCli::Command
                 0x0f, 0x01, 0xe8, 0x27, 0xc9, 0xd9, 0x43, 0xf0,
                 0x89, 0x69, 0x47, 0xbf, 0x6d, 0x03, 0x5b, 0x82, // FE::Cli::Subcommand
                 0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4,
@@ -146,8 +43,12 @@ namespace FE::FerrumCli
             id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 1 * sizeof(Rtti::TypeID)));
             mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
             if (_mm_movemask_epi8(mask) == 0xffff)
-                return static_cast<FE::Cli::Subcommand*>(thisPtr);
+                return static_cast<FE::FerrumCli::Command*>(thisPtr);
             id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 2 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::Cli::Subcommand*>(thisPtr);
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 3 * sizeof(Rtti::TypeID)));
             mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
             if (_mm_movemask_epi8(mask) == 0xffff)
                 return static_cast<FE::Cli::Command*>(thisPtr);
@@ -185,16 +86,17 @@ namespace FE::FerrumCli
             0x88, 0x9b, 0x0e, 0x2b, 0x09, 0x0b, 0xe7, 0x23, // FE::FerrumCli::Import
         };
 
-        static constexpr alignas(16) festd::array<uint8_t, 2 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
-            0x0f, 0x01, 0xe8, 0x27, 0xc9, 0xd9, 0x43, 0xf0, 0x89, 0x69, 0x47, 0xbf, 0x6d, 0x03, 0x5b, 0x82, // FE::Cli::Subcommand
-            0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4, 0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
+        static constexpr alignas(16) festd::array<uint8_t, 3 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
+            0xe2, 0xf3, 0x60, 0x93, 0x0c, 0xbb, 0x44, 0xff,
+            0xab, 0x78, 0xfa, 0x80, 0xb2, 0xb5, 0xc7, 0x7b, // FE::FerrumCli::Command
+            0x0f, 0x01, 0xe8, 0x27, 0xc9, 0xd9, 0x43, 0xf0,
+            0x89, 0x69, 0x47, 0xbf, 0x6d, 0x03, 0x5b, 0x82, // FE::Cli::Subcommand
+            0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4,
+            0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
         };
         static constexpr auto kAttributeValues =
-            Cli::Parent("FE::FerrumCli::CommandLineParser") + Cli::Description("Import source assets");
+            Cli::Parent("FE::FerrumCli::CommandLine") + Cli::Description("Import source assets");
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
-
-        static constexpr auto kAttributeValues_m_help = Cli::Description("Print this help message");
-        static constexpr auto kAttributes_m_help = Rtti::DescribeAttributes(kAttributeValues_m_help);
 
         static constexpr auto kAttributeValues_m_asset = Cli::Description("Source asset to import") + Cli::ValueName("path");
         static constexpr auto kAttributes_m_asset = Rtti::DescribeAttributes(kAttributeValues_m_asset);
@@ -206,11 +108,7 @@ namespace FE::FerrumCli
         static constexpr auto kAttributeValues_m_output = Cli::Description("Generated .asset file") + Cli::ValueName("path");
         static constexpr auto kAttributes_m_output = Rtti::DescribeAttributes(kAttributeValues_m_output);
 
-        static const festd::array<Rtti::FieldInfo, 4> kFields = {
-            Rtti::ReflectionContext::CreateFieldInfo("m_help",
-                                                     &Import::m_help,
-                                                     kAttributes_m_help,
-                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        static const festd::array<Rtti::FieldInfo, 3> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_asset",
                                                      &Import::m_asset,
                                                      kAttributes_m_asset,
@@ -252,9 +150,11 @@ namespace FE::FerrumCli
         FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_4d105b8d0e84460b98bc8a4c3710a193(Build* thisPtr,
                                                                                               const Rtti::TypeID typeID)
         {
-            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[3 * sizeof(Rtti::TypeID)] = {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[4 * sizeof(Rtti::TypeID)] = {
                 0x4d, 0x10, 0x5b, 0x8d, 0x0e, 0x84, 0x46, 0x0b,
                 0x98, 0xbc, 0x8a, 0x4c, 0x37, 0x10, 0xa1, 0x93, // FE::FerrumCli::Build (this type)
+                0xe2, 0xf3, 0x60, 0x93, 0x0c, 0xbb, 0x44, 0xff,
+                0xab, 0x78, 0xfa, 0x80, 0xb2, 0xb5, 0xc7, 0x7b, // FE::FerrumCli::Command
                 0x0f, 0x01, 0xe8, 0x27, 0xc9, 0xd9, 0x43, 0xf0,
                 0x89, 0x69, 0x47, 0xbf, 0x6d, 0x03, 0x5b, 0x82, // FE::Cli::Subcommand
                 0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4,
@@ -268,8 +168,12 @@ namespace FE::FerrumCli
             id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 1 * sizeof(Rtti::TypeID)));
             mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
             if (_mm_movemask_epi8(mask) == 0xffff)
-                return static_cast<FE::Cli::Subcommand*>(thisPtr);
+                return static_cast<FE::FerrumCli::Command*>(thisPtr);
             id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 2 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::Cli::Subcommand*>(thisPtr);
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 3 * sizeof(Rtti::TypeID)));
             mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
             if (_mm_movemask_epi8(mask) == 0xffff)
                 return static_cast<FE::Cli::Command*>(thisPtr);
@@ -307,16 +211,17 @@ namespace FE::FerrumCli
             0x98, 0xbc, 0x8a, 0x4c, 0x37, 0x10, 0xa1, 0x93, // FE::FerrumCli::Build
         };
 
-        static constexpr alignas(16) festd::array<uint8_t, 2 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
-            0x0f, 0x01, 0xe8, 0x27, 0xc9, 0xd9, 0x43, 0xf0, 0x89, 0x69, 0x47, 0xbf, 0x6d, 0x03, 0x5b, 0x82, // FE::Cli::Subcommand
-            0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4, 0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
+        static constexpr alignas(16) festd::array<uint8_t, 3 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
+            0xe2, 0xf3, 0x60, 0x93, 0x0c, 0xbb, 0x44, 0xff,
+            0xab, 0x78, 0xfa, 0x80, 0xb2, 0xb5, 0xc7, 0x7b, // FE::FerrumCli::Command
+            0x0f, 0x01, 0xe8, 0x27, 0xc9, 0xd9, 0x43, 0xf0,
+            0x89, 0x69, 0x47, 0xbf, 0x6d, 0x03, 0x5b, 0x82, // FE::Cli::Subcommand
+            0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4,
+            0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
         };
         static constexpr auto kAttributeValues =
-            Cli::Parent("FE::FerrumCli::CommandLineParser") + Cli::Description("Build an asset graph");
+            Cli::Parent("FE::FerrumCli::CommandLine") + Cli::Description("Build an asset graph");
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
-
-        static constexpr auto kAttributeValues_m_help = Cli::Description("Print this help message");
-        static constexpr auto kAttributes_m_help = Rtti::DescribeAttributes(kAttributeValues_m_help);
 
         static constexpr auto kAttributeValues_m_asset = Cli::Description(".asset file to build") + Cli::ValueName("path");
         static constexpr auto kAttributes_m_asset = Rtti::DescribeAttributes(kAttributeValues_m_asset);
@@ -337,11 +242,7 @@ namespace FE::FerrumCli
             Cli::Description("Artifact output directory") + Cli::ValueName("directory");
         static constexpr auto kAttributes_m_output = Rtti::DescribeAttributes(kAttributeValues_m_output);
 
-        static const festd::array<Rtti::FieldInfo, 6> kFields = {
-            Rtti::ReflectionContext::CreateFieldInfo("m_help",
-                                                     &Build::m_help,
-                                                     kAttributes_m_help,
-                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        static const festd::array<Rtti::FieldInfo, 5> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_asset",
                                                      &Build::m_asset,
                                                      kAttributes_m_asset,
@@ -382,18 +283,22 @@ namespace FE::FerrumCli
 
 namespace FE::FerrumCli
 {
-    const Rtti::TypeID BuildShaderCache::TypeID = Rtti::TypeID{
-        0xb3, 0xea, 0xb5, 0x19, 0x1b, 0x54, 0x45, 0x8b, 0x8d, 0x47, 0x74, 0x16, 0x9a, 0x92, 0x5f, 0x52,
+    const Rtti::TypeID EditorCommand::TypeID = Rtti::TypeID{
+        0x6a, 0x59, 0x07, 0x72, 0xfe, 0x3b, 0x40, 0x80, 0xa7, 0x9c, 0x85, 0x7b, 0x64, 0x61, 0x13, 0x09,
     };
 
     namespace
     {
-        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_b3eab5191b54458b8d4774169a925f52(BuildShaderCache* thisPtr,
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_6a590772fe3b4080a79c857b64611309(EditorCommand* thisPtr,
                                                                                               const Rtti::TypeID typeID)
         {
-            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[3 * sizeof(Rtti::TypeID)] = {
-                0xb3, 0xea, 0xb5, 0x19, 0x1b, 0x54, 0x45, 0x8b,
-                0x8d, 0x47, 0x74, 0x16, 0x9a, 0x92, 0x5f, 0x52, // FE::FerrumCli::BuildShaderCache (this type)
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[5 * sizeof(Rtti::TypeID)] = {
+                0x6a, 0x59, 0x07, 0x72, 0xfe, 0x3b, 0x40, 0x80,
+                0xa7, 0x9c, 0x85, 0x7b, 0x64, 0x61, 0x13, 0x09, // FE::FerrumCli::EditorCommand (this type)
+                0x7f, 0xda, 0xd6, 0x56, 0xf0, 0xc5, 0x45, 0x22,
+                0xa5, 0x28, 0xa6, 0x43, 0xb7, 0x3e, 0x05, 0x09, // FE::FerrumCli::Launch
+                0xe2, 0xf3, 0x60, 0x93, 0x0c, 0xbb, 0x44, 0xff,
+                0xab, 0x78, 0xfa, 0x80, 0xb2, 0xb5, 0xc7, 0x7b, // FE::FerrumCli::Command
                 0x0f, 0x01, 0xe8, 0x27, 0xc9, 0xd9, 0x43, 0xf0,
                 0x89, 0x69, 0x47, 0xbf, 0x6d, 0x03, 0x5b, 0x82, // FE::Cli::Subcommand
                 0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4,
@@ -407,8 +312,120 @@ namespace FE::FerrumCli
             id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 1 * sizeof(Rtti::TypeID)));
             mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
             if (_mm_movemask_epi8(mask) == 0xffff)
-                return static_cast<FE::Cli::Subcommand*>(thisPtr);
+                return static_cast<FE::FerrumCli::Launch*>(thisPtr);
             id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 2 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::FerrumCli::Command*>(thisPtr);
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 3 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::Cli::Subcommand*>(thisPtr);
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 4 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::Cli::Command*>(thisPtr);
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_6a590772fe3b4080a79c857b64611309()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& EditorCommand::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_6a590772fe3b4080a79c857b64611309();
+    }
+
+    void* FE_VECTORCALL EditorCommand::RTTI_TryCast(const Rtti::TypeID typeID)
+    {
+        return RTTI_TryCastImpl_6a590772fe3b4080a79c857b64611309(this, typeID);
+    }
+
+    const void* FE_VECTORCALL EditorCommand::RTTI_TryCast(const Rtti::TypeID typeID) const
+    {
+        return RTTI_TryCastImpl_6a590772fe3b4080a79c857b64611309(const_cast<EditorCommand*>(this), typeID);
+    }
+    void EditorCommand::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_6a590772fe3b4080a79c857b64611309();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0x6a, 0x59, 0x07, 0x72, 0xfe, 0x3b, 0x40, 0x80,
+            0xa7, 0x9c, 0x85, 0x7b, 0x64, 0x61, 0x13, 0x09, // FE::FerrumCli::EditorCommand
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 4 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
+            0x7f, 0xda, 0xd6, 0x56, 0xf0, 0xc5, 0x45, 0x22,
+            0xa5, 0x28, 0xa6, 0x43, 0xb7, 0x3e, 0x05, 0x09, // FE::FerrumCli::Launch
+            0xe2, 0xf3, 0x60, 0x93, 0x0c, 0xbb, 0x44, 0xff,
+            0xab, 0x78, 0xfa, 0x80, 0xb2, 0xb5, 0xc7, 0x7b, // FE::FerrumCli::Command
+            0x0f, 0x01, 0xe8, 0x27, 0xc9, 0xd9, 0x43, 0xf0,
+            0x89, 0x69, 0x47, 0xbf, 0x6d, 0x03, 0x5b, 0x82, // FE::Cli::Subcommand
+            0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4,
+            0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
+        };
+        static constexpr auto kAttributeValues =
+            Cli::Parent("FE::FerrumCli::CommandLine") + Cli::Name("editor") + Cli::Description("Open the editor");
+        static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
+
+        static const festd::array<Rtti::FieldInfo, 0> kFields = {};
+
+        context.ReflectClass<EditorCommand>(typeInstance,
+                                            Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                            "FE::FerrumCli::EditorCommand",
+                                            kBaseClassTypeIDs,
+                                            kAttributes,
+                                            kFields,
+                                            Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return static_cast<EditorCommand*>(instance)->RTTI_TryCast(target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_6a590772fe3b4080a79c857b64611309(&EditorCommand::Reflect);
+} // namespace FE::FerrumCli
+
+
+namespace FE::FerrumCli
+{
+    const Rtti::TypeID BuildShaderCache::TypeID = Rtti::TypeID{
+        0xb3, 0xea, 0xb5, 0x19, 0x1b, 0x54, 0x45, 0x8b, 0x8d, 0x47, 0x74, 0x16, 0x9a, 0x92, 0x5f, 0x52,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_b3eab5191b54458b8d4774169a925f52(BuildShaderCache* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[4 * sizeof(Rtti::TypeID)] = {
+                0xb3, 0xea, 0xb5, 0x19, 0x1b, 0x54, 0x45, 0x8b,
+                0x8d, 0x47, 0x74, 0x16, 0x9a, 0x92, 0x5f, 0x52, // FE::FerrumCli::BuildShaderCache (this type)
+                0xe2, 0xf3, 0x60, 0x93, 0x0c, 0xbb, 0x44, 0xff,
+                0xab, 0x78, 0xfa, 0x80, 0xb2, 0xb5, 0xc7, 0x7b, // FE::FerrumCli::Command
+                0x0f, 0x01, 0xe8, 0x27, 0xc9, 0xd9, 0x43, 0xf0,
+                0x89, 0x69, 0x47, 0xbf, 0x6d, 0x03, 0x5b, 0x82, // FE::Cli::Subcommand
+                0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4,
+                0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 1 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::FerrumCli::Command*>(thisPtr);
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 2 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::Cli::Subcommand*>(thisPtr);
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 3 * sizeof(Rtti::TypeID)));
             mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
             if (_mm_movemask_epi8(mask) == 0xffff)
                 return static_cast<FE::Cli::Command*>(thisPtr);
@@ -446,16 +463,17 @@ namespace FE::FerrumCli
             0x8d, 0x47, 0x74, 0x16, 0x9a, 0x92, 0x5f, 0x52, // FE::FerrumCli::BuildShaderCache
         };
 
-        static constexpr alignas(16) festd::array<uint8_t, 2 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
-            0x0f, 0x01, 0xe8, 0x27, 0xc9, 0xd9, 0x43, 0xf0, 0x89, 0x69, 0x47, 0xbf, 0x6d, 0x03, 0x5b, 0x82, // FE::Cli::Subcommand
-            0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4, 0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
+        static constexpr alignas(16) festd::array<uint8_t, 3 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
+            0xe2, 0xf3, 0x60, 0x93, 0x0c, 0xbb, 0x44, 0xff,
+            0xab, 0x78, 0xfa, 0x80, 0xb2, 0xb5, 0xc7, 0x7b, // FE::FerrumCli::Command
+            0x0f, 0x01, 0xe8, 0x27, 0xc9, 0xd9, 0x43, 0xf0,
+            0x89, 0x69, 0x47, 0xbf, 0x6d, 0x03, 0x5b, 0x82, // FE::Cli::Subcommand
+            0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4,
+            0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
         };
-        static constexpr auto kAttributeValues = Cli::Parent("FE::FerrumCli::CommandLineParser")
+        static constexpr auto kAttributeValues = Cli::Parent("FE::FerrumCli::CommandLine")
             + Cli::Description("Compile the shader permutation manifest of a catalog into its precompiled shaders");
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
-
-        static constexpr auto kAttributeValues_m_help = Cli::Description("Print this help message");
-        static constexpr auto kAttributes_m_help = Rtti::DescribeAttributes(kAttributeValues_m_help);
 
         static constexpr auto kAttributeValues_m_depot =
             Cli::Description("Depot directories with the shader packages, separated by ';'") + Cli::ValueName("directories");
@@ -473,11 +491,7 @@ namespace FE::FerrumCli
             Cli::Description("Compile unoptimized shaders with debug information instead of optimized ones");
         static constexpr auto kAttributes_m_debug = Rtti::DescribeAttributes(kAttributeValues_m_debug);
 
-        static const festd::array<Rtti::FieldInfo, 5> kFields = {
-            Rtti::ReflectionContext::CreateFieldInfo("m_help",
-                                                     &BuildShaderCache::m_help,
-                                                     kAttributes_m_help,
-                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        static const festd::array<Rtti::FieldInfo, 4> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_depot",
                                                      &BuildShaderCache::m_depot,
                                                      kAttributes_m_depot,
@@ -523,9 +537,11 @@ namespace FE::FerrumCli
         FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_cdedacc0892143bcab3378f82828cce5(Status* thisPtr,
                                                                                               const Rtti::TypeID typeID)
         {
-            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[3 * sizeof(Rtti::TypeID)] = {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[4 * sizeof(Rtti::TypeID)] = {
                 0xcd, 0xed, 0xac, 0xc0, 0x89, 0x21, 0x43, 0xbc,
                 0xab, 0x33, 0x78, 0xf8, 0x28, 0x28, 0xcc, 0xe5, // FE::FerrumCli::Status (this type)
+                0xe2, 0xf3, 0x60, 0x93, 0x0c, 0xbb, 0x44, 0xff,
+                0xab, 0x78, 0xfa, 0x80, 0xb2, 0xb5, 0xc7, 0x7b, // FE::FerrumCli::Command
                 0x0f, 0x01, 0xe8, 0x27, 0xc9, 0xd9, 0x43, 0xf0,
                 0x89, 0x69, 0x47, 0xbf, 0x6d, 0x03, 0x5b, 0x82, // FE::Cli::Subcommand
                 0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4,
@@ -539,8 +555,12 @@ namespace FE::FerrumCli
             id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 1 * sizeof(Rtti::TypeID)));
             mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
             if (_mm_movemask_epi8(mask) == 0xffff)
-                return static_cast<FE::Cli::Subcommand*>(thisPtr);
+                return static_cast<FE::FerrumCli::Command*>(thisPtr);
             id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 2 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::Cli::Subcommand*>(thisPtr);
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 3 * sizeof(Rtti::TypeID)));
             mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
             if (_mm_movemask_epi8(mask) == 0xffff)
                 return static_cast<FE::Cli::Command*>(thisPtr);
@@ -578,26 +598,23 @@ namespace FE::FerrumCli
             0xab, 0x33, 0x78, 0xf8, 0x28, 0x28, 0xcc, 0xe5, // FE::FerrumCli::Status
         };
 
-        static constexpr alignas(16) festd::array<uint8_t, 2 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
-            0x0f, 0x01, 0xe8, 0x27, 0xc9, 0xd9, 0x43, 0xf0, 0x89, 0x69, 0x47, 0xbf, 0x6d, 0x03, 0x5b, 0x82, // FE::Cli::Subcommand
-            0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4, 0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
+        static constexpr alignas(16) festd::array<uint8_t, 3 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
+            0xe2, 0xf3, 0x60, 0x93, 0x0c, 0xbb, 0x44, 0xff,
+            0xab, 0x78, 0xfa, 0x80, 0xb2, 0xb5, 0xc7, 0x7b, // FE::FerrumCli::Command
+            0x0f, 0x01, 0xe8, 0x27, 0xc9, 0xd9, 0x43, 0xf0,
+            0x89, 0x69, 0x47, 0xbf, 0x6d, 0x03, 0x5b, 0x82, // FE::Cli::Subcommand
+            0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4,
+            0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
         };
         static constexpr auto kAttributeValues =
-            Cli::Parent("FE::FerrumCli::CommandLineParser") + Cli::Description("Print the status of a running asset server");
+            Cli::Parent("FE::FerrumCli::CommandLine") + Cli::Description("Print the status of a running asset server");
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
-
-        static constexpr auto kAttributeValues_m_help = Cli::Description("Print this help message");
-        static constexpr auto kAttributes_m_help = Rtti::DescribeAttributes(kAttributeValues_m_help);
 
         static constexpr auto kAttributeValues_m_output =
             Cli::Description("Artifact output directory of the server") + Cli::ValueName("directory");
         static constexpr auto kAttributes_m_output = Rtti::DescribeAttributes(kAttributeValues_m_output);
 
-        static const festd::array<Rtti::FieldInfo, 2> kFields = {
-            Rtti::ReflectionContext::CreateFieldInfo("m_help",
-                                                     &Status::m_help,
-                                                     kAttributes_m_help,
-                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        static const festd::array<Rtti::FieldInfo, 1> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_output",
                                                      &Status::m_output,
                                                      kAttributes_m_output,
@@ -631,9 +648,11 @@ namespace FE::FerrumCli
         FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_f282375c2c984cffb467d05fd38283dd(Serve* thisPtr,
                                                                                               const Rtti::TypeID typeID)
         {
-            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[3 * sizeof(Rtti::TypeID)] = {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[4 * sizeof(Rtti::TypeID)] = {
                 0xf2, 0x82, 0x37, 0x5c, 0x2c, 0x98, 0x4c, 0xff,
                 0xb4, 0x67, 0xd0, 0x5f, 0xd3, 0x82, 0x83, 0xdd, // FE::FerrumCli::Serve (this type)
+                0xe2, 0xf3, 0x60, 0x93, 0x0c, 0xbb, 0x44, 0xff,
+                0xab, 0x78, 0xfa, 0x80, 0xb2, 0xb5, 0xc7, 0x7b, // FE::FerrumCli::Command
                 0x0f, 0x01, 0xe8, 0x27, 0xc9, 0xd9, 0x43, 0xf0,
                 0x89, 0x69, 0x47, 0xbf, 0x6d, 0x03, 0x5b, 0x82, // FE::Cli::Subcommand
                 0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4,
@@ -647,8 +666,12 @@ namespace FE::FerrumCli
             id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 1 * sizeof(Rtti::TypeID)));
             mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
             if (_mm_movemask_epi8(mask) == 0xffff)
-                return static_cast<FE::Cli::Subcommand*>(thisPtr);
+                return static_cast<FE::FerrumCli::Command*>(thisPtr);
             id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 2 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::Cli::Subcommand*>(thisPtr);
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 3 * sizeof(Rtti::TypeID)));
             mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
             if (_mm_movemask_epi8(mask) == 0xffff)
                 return static_cast<FE::Cli::Command*>(thisPtr);
@@ -686,16 +709,17 @@ namespace FE::FerrumCli
             0xb4, 0x67, 0xd0, 0x5f, 0xd3, 0x82, 0x83, 0xdd, // FE::FerrumCli::Serve
         };
 
-        static constexpr alignas(16) festd::array<uint8_t, 2 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
-            0x0f, 0x01, 0xe8, 0x27, 0xc9, 0xd9, 0x43, 0xf0, 0x89, 0x69, 0x47, 0xbf, 0x6d, 0x03, 0x5b, 0x82, // FE::Cli::Subcommand
-            0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4, 0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
+        static constexpr alignas(16) festd::array<uint8_t, 3 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
+            0xe2, 0xf3, 0x60, 0x93, 0x0c, 0xbb, 0x44, 0xff,
+            0xab, 0x78, 0xfa, 0x80, 0xb2, 0xb5, 0xc7, 0x7b, // FE::FerrumCli::Command
+            0x0f, 0x01, 0xe8, 0x27, 0xc9, 0xd9, 0x43, 0xf0,
+            0x89, 0x69, 0x47, 0xbf, 0x6d, 0x03, 0x5b, 0x82, // FE::Cli::Subcommand
+            0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4,
+            0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
         };
-        static constexpr auto kAttributeValues = Cli::Parent("FE::FerrumCli::CommandLineParser")
-            + Cli::Description("Keep the artifacts of depots up to date while running");
+        static constexpr auto kAttributeValues =
+            Cli::Parent("FE::FerrumCli::CommandLine") + Cli::Description("Keep the artifacts of depots up to date while running");
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
-
-        static constexpr auto kAttributeValues_m_help = Cli::Description("Print this help message");
-        static constexpr auto kAttributes_m_help = Rtti::DescribeAttributes(kAttributeValues_m_help);
 
         static constexpr auto kAttributeValues_m_depot =
             Cli::Description("Depot directories searched for .asset files, separated by ';'") + Cli::ValueName("directories");
@@ -717,11 +741,7 @@ namespace FE::FerrumCli
             Cli::Description("Watch directories instead of reading the volume change journal");
         static constexpr auto kAttributes_m_noJournal = Rtti::DescribeAttributes(kAttributeValues_m_noJournal);
 
-        static const festd::array<Rtti::FieldInfo, 6> kFields = {
-            Rtti::ReflectionContext::CreateFieldInfo("m_help",
-                                                     &Serve::m_help,
-                                                     kAttributes_m_help,
-                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        static const festd::array<Rtti::FieldInfo, 5> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_depot",
                                                      &Serve::m_depot,
                                                      kAttributes_m_depot,

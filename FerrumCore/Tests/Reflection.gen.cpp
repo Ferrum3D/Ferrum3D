@@ -478,6 +478,112 @@ namespace FE::Serialization::Tests
 } // namespace FE::Serialization::Tests
 
 
+namespace FE::Cli::Tests
+{
+    const Rtti::TypeID BuildExtension::TypeID = Rtti::TypeID{
+        0xbd, 0x9e, 0xa6, 0x44, 0xfc, 0x72, 0x48, 0x21, 0xb1, 0x58, 0xdc, 0xe8, 0x1d, 0xe5, 0x2a, 0x96,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_bd9ea644fc724821b158dce81de52a96(BuildExtension* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[3 * sizeof(Rtti::TypeID)] = {
+                0xbd, 0x9e, 0xa6, 0x44, 0xfc, 0x72, 0x48, 0x21,
+                0xb1, 0x58, 0xdc, 0xe8, 0x1d, 0xe5, 0x2a, 0x96, // FE::Cli::Tests::BuildExtension (this type)
+                0xb2, 0x1f, 0xb1, 0x3e, 0x51, 0xae, 0x48, 0x94,
+                0x95, 0xb8, 0x2d, 0x57, 0x0b, 0xf1, 0xf8, 0xe3, // FE::Cli::Extension
+                0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4,
+                0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 1 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::Cli::Extension*>(thisPtr);
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 2 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::Cli::Command*>(thisPtr);
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_bd9ea644fc724821b158dce81de52a96()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& BuildExtension::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_bd9ea644fc724821b158dce81de52a96();
+    }
+
+    void* FE_VECTORCALL BuildExtension::RTTI_TryCast(const Rtti::TypeID typeID)
+    {
+        return RTTI_TryCastImpl_bd9ea644fc724821b158dce81de52a96(this, typeID);
+    }
+
+    const void* FE_VECTORCALL BuildExtension::RTTI_TryCast(const Rtti::TypeID typeID) const
+    {
+        return RTTI_TryCastImpl_bd9ea644fc724821b158dce81de52a96(const_cast<BuildExtension*>(this), typeID);
+    }
+    void BuildExtension::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_bd9ea644fc724821b158dce81de52a96();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0xbd, 0x9e, 0xa6, 0x44, 0xfc, 0x72, 0x48, 0x21,
+            0xb1, 0x58, 0xdc, 0xe8, 0x1d, 0xe5, 0x2a, 0x96, // FE::Cli::Tests::BuildExtension
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 2 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
+            0xb2, 0x1f, 0xb1, 0x3e, 0x51, 0xae, 0x48, 0x94, 0x95, 0xb8, 0x2d, 0x57, 0x0b, 0xf1, 0xf8, 0xe3, // FE::Cli::Extension
+            0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4, 0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
+        };
+        static constexpr auto kAttributeValues = Cli::Extends("FE::Cli::Tests::Build");
+        static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
+
+        static constexpr auto kAttributeValues_m_verbose = Cli::Description("Print every built product");
+        static constexpr auto kAttributes_m_verbose = Rtti::DescribeAttributes(kAttributeValues_m_verbose);
+
+        static constexpr auto kAttributeValues_m_jobs = Cli::Description("Worker thread count") + Cli::ValueName("count");
+        static constexpr auto kAttributes_m_jobs = Rtti::DescribeAttributes(kAttributeValues_m_jobs);
+
+        static const festd::array<Rtti::FieldInfo, 2> kFields = {
+            Rtti::ReflectionContext::CreateFieldInfo("m_verbose",
+                                                     &BuildExtension::m_verbose,
+                                                     kAttributes_m_verbose,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_jobs",
+                                                     &BuildExtension::m_jobs,
+                                                     kAttributes_m_jobs,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        };
+
+        context.ReflectClass<BuildExtension>(typeInstance,
+                                             Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                             "FE::Cli::Tests::BuildExtension",
+                                             kBaseClassTypeIDs,
+                                             kAttributes,
+                                             kFields,
+                                             Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return static_cast<BuildExtension*>(instance)->RTTI_TryCast(target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_bd9ea644fc724821b158dce81de52a96(&BuildExtension::Reflect);
+} // namespace FE::Cli::Tests
+
+
 namespace FE::Serialization::Tests
 {
     const Rtti::TypeID IntermediateBase::TypeID = Rtti::TypeID{

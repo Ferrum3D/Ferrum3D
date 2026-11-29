@@ -41,7 +41,9 @@ REFLECTION_PROJECTS = [
     Project("Graphics", PROJECT_DIR / "Modules/Graphics/Framework", "Graphics"),
     Project("GraphicsTests", PROJECT_DIR / "Modules/Graphics/Framework/Tests"),
     Project("AssetBuilder", PROJECT_DIR / "Tools/AssetBuilder", "AssetBuilder"),
-    Project("FerrumCli", PROJECT_DIR / "Tools/FerrumCli", "FerrumCli"),
+    Project("FerrumCli", PROJECT_DIR / "Modules/FerrumCli", "FerrumCli"),
+    Project("FerrumCliTools", PROJECT_DIR / "Tools/FerrumCliTools", "FerrumCliTools"),
+    Project("GameSample", PROJECT_DIR / "Samples/GameSample/GameSample_Lib", "GameSample"),
 ]
 
 

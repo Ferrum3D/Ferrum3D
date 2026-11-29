@@ -1,0 +1,7 @@
+file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "*.cpp" "*.h")
+add_executable(FeCliTests ${SOURCES})
+fe_configure_target(FeCliTests)
+target_link_libraries(FeCliTests PRIVATE FeCli gtest gmock)
+set_target_properties(FeCliTests PROPERTIES FOLDER "Modules/FerrumCli")
+include(GoogleTest)
+gtest_discover_tests(FeCliTests)

@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <Core/IO/Assets.h>
 #include <Core/IO/Path.h>
 #include <Framework/Application/Application.h>
@@ -55,13 +55,17 @@ namespace FE::GameFramework
 
         //! @brief Run until the window closes, or for a bounded frame count after world readiness; loading frames still render.
         int32_t Run(uint32_t maxFrames = 0);
+
         [[nodiscard]] Framework::EntityWorld& GetWorld();
+
         //! Request a replacement world; the current world remains alive while its definition loads.
         bool OpenWorld(IO::AssetID world);
+
         [[nodiscard]] festd::string_view GetWorldLoadError() const
         {
             return m_worldLoadError;
         }
+
         [[nodiscard]] bool IsWorldLoading() const
         {
             return m_worldLoadPending;
@@ -82,21 +86,26 @@ namespace FE::GameFramework
         virtual void OnWorldLoaded() {}
         virtual void OnWorldUnloading() {}
         virtual void BeforeWorldUpdate() {}
+
         void AddImGuiViews(Graphics::RenderRequest& request);
+
         [[nodiscard]] Graphics::Core::Device* GetDevice() const
         {
             return m_device.Get();
         }
+
         [[nodiscard]] Graphics::Core::PipelineFactory* GetPipelineFactory() const
         {
             return m_pipelineFactory.Get();
         }
+
         //! @brief Order default transform/extraction phases; override to insert application phases or stages.
         virtual void ScheduleWorldUpdate(Framework::EntityWorld& world);
         //! @brief Order phases for each fixed step, independently of the per-frame schedule.
         virtual void ScheduleWorldFixedUpdate(Framework::EntityWorld& world);
         //! @brief Collect systems and execute the application's world schedule for one frame.
         Rc<WaitGroup> ScheduleUpdate() override;
+
         //! @brief Select the views rendered this frame and their targets.
         //!
         //! The default renders the world's camera views into the main viewport, followed by the ImGui viewports.
@@ -118,21 +127,26 @@ namespace FE::GameFramework
         Rc<Graphics::Core::Device> m_device;
         Rc<Graphics::Core::Viewport> m_viewport;
         Rc<Graphics::Core::PipelineFactory> m_pipelineFactory;
+
         festd::unique_ptr<Graphics::ImGuiRenderer> m_imguiRenderer;
         festd::unique_ptr<Framework::EntityWorldInstance> m_world;
+
         IO::AssetRequest m_worldRequest;
         IO::AssetID m_requestedWorld = IO::AssetID::kNull;
         IO::AssetID m_worldAsset = IO::AssetID::kNull;
         festd::inline_string m_worldLoadError;
+
         bool m_worldDefinitionLoaded = false;
         bool m_worldLoadPending = false;
         bool m_startPaused = false;
+
         uint64_t m_previousUpdateTicks = 0;
         Graphics::MaterialStreamer* m_materialStreamer = nullptr;
         Graphics::MeshStreamer* m_meshStreamer = nullptr;
         Graphics::TextureStreamer* m_textureStreamer = nullptr;
         Graphics::ShaderPackageStreamer* m_shaderPackageStreamer = nullptr;
         Graphics::ShaderCacheStreamer* m_shaderCacheStreamer = nullptr;
+
         festd::vector<IO::AssetRequest> m_shaderAssetRequests;
         festd::inline_vector<ApplicationExtension*, 4> m_extensions;
     };

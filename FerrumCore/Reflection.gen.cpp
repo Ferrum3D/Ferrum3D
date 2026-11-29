@@ -106,7 +106,9 @@ namespace FE::Cli
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_cliType = {};
 
-        static const festd::array<Rtti::FieldInfo, 2> kFields = {
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_extension = {};
+
+        static const festd::array<Rtti::FieldInfo, 3> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_subcommand",
                                                      &Command::m_subcommand,
                                                      kAttributes_m_subcommand,
@@ -114,6 +116,10 @@ namespace FE::Cli
             Rtti::ReflectionContext::CreateFieldInfo("m_cliType",
                                                      &Command::m_cliType,
                                                      kAttributes_m_cliType,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPrivate),
+            Rtti::ReflectionContext::CreateFieldInfo("m_extension",
+                                                     &Command::m_extension,
+                                                     kAttributes_m_extension,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPrivate),
         };
 
@@ -3688,6 +3694,88 @@ namespace FE::IO
     }
 
 } // namespace FE::IO
+
+
+namespace FE::Cli
+{
+    const Rtti::TypeID Extension::TypeID = Rtti::TypeID{
+        0xb2, 0x1f, 0xb1, 0x3e, 0x51, 0xae, 0x48, 0x94, 0x95, 0xb8, 0x2d, 0x57, 0x0b, 0xf1, 0xf8, 0xe3,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_b21fb13e51ae489495b82d570bf1f8e3(Extension* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[2 * sizeof(Rtti::TypeID)] = {
+                0xb2, 0x1f, 0xb1, 0x3e, 0x51, 0xae, 0x48, 0x94,
+                0x95, 0xb8, 0x2d, 0x57, 0x0b, 0xf1, 0xf8, 0xe3, // FE::Cli::Extension (this type)
+                0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4,
+                0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 1 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::Cli::Command*>(thisPtr);
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_b21fb13e51ae489495b82d570bf1f8e3()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& Extension::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_b21fb13e51ae489495b82d570bf1f8e3();
+    }
+
+    void* FE_VECTORCALL Extension::RTTI_TryCast(const Rtti::TypeID typeID)
+    {
+        return RTTI_TryCastImpl_b21fb13e51ae489495b82d570bf1f8e3(this, typeID);
+    }
+
+    const void* FE_VECTORCALL Extension::RTTI_TryCast(const Rtti::TypeID typeID) const
+    {
+        return RTTI_TryCastImpl_b21fb13e51ae489495b82d570bf1f8e3(const_cast<Extension*>(this), typeID);
+    }
+    void Extension::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_b21fb13e51ae489495b82d570bf1f8e3();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0xb2, 0x1f, 0xb1, 0x3e, 0x51, 0xae, 0x48, 0x94, 0x95, 0xb8, 0x2d, 0x57, 0x0b, 0xf1, 0xf8, 0xe3, // FE::Cli::Extension
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 1 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
+            0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4, 0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
+        };
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+
+        static const festd::array<Rtti::FieldInfo, 0> kFields = {};
+
+        context.ReflectClass<Extension>(typeInstance,
+                                        Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                        "FE::Cli::Extension",
+                                        kBaseClassTypeIDs,
+                                        kAttributes,
+                                        kFields,
+                                        Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return static_cast<Extension*>(instance)->RTTI_TryCast(target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_b21fb13e51ae489495b82d570bf1f8e3(&Extension::Reflect);
+} // namespace FE::Cli
 
 
 namespace FE::Memory

@@ -82,6 +82,13 @@ namespace FE::ASCII
     }
 
 
+    //! @brief Check if a character is a hexadecimal digit of either case.
+    [[nodiscard]] FE_FORCE_INLINE constexpr bool IsHexDigit(const char c)
+    {
+        return IsDigit(c) || static_cast<uint32_t>(c | 0x20) - 'a' < 6;
+    }
+
+
     //! @brief Check if a character is a letter.
     [[nodiscard]] FE_FORCE_INLINE constexpr bool IsLetter(const char c)
     {
