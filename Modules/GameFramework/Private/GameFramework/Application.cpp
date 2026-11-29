@@ -258,9 +258,28 @@ namespace FE::GameFramework
 
             if (maxFrames && worldReady && ++frames == maxFrames)
                 break;
+
+            if (m_isExitRequested)
+                return m_exitCode;
         }
 
         return 0;
+    }
+
+
+    bool Application::IsWorldReady() const
+    {
+        if (!m_world || !m_worldDefinitionLoaded || m_worldLoadPending)
+            return false;
+
+        return m_world->GetStatus().m_state == Framework::MaterializationState::kReady;
+    }
+
+
+    void Application::RequestExit(const int32_t exitCode)
+    {
+        m_isExitRequested = true;
+        m_exitCode = exitCode;
     }
 
 

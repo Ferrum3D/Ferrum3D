@@ -1,6 +1,8 @@
 #pragma once
 #include <Core/RTTI/Any.h>
 #include <DevTools/CommandHost.h>
+#include <DevTools/Console.h>
+#include <DevTools/ScriptHost.h>
 #include <Editor/AssetBrowser.h>
 #include <Editor/CameraMovementSystem.h>
 #include <Editor/Gizmos.h>
@@ -28,6 +30,17 @@ namespace FE::Editor
         {
             return m_commands;
         }
+
+        //! @brief Development scripts; exists after Initialize. "@project" names the asset directory.
+        [[nodiscard]] Commands::ScriptHost& GetScripts()
+        {
+            return *m_scripts;
+        }
+
+        //! @brief Run a script file once the first world is ready.
+        //!
+        //! With exitWhenDone the editor exits after the script, with code 0 when it finished and 1 when it failed.
+        void SetStartupScript(festd::string_view path, bool exitWhenDone);
 
         //! Queue a visibility-buffer pick at normalized viewport coordinates.
         bool Pick(Vector2 position);
@@ -57,7 +70,9 @@ namespace FE::Editor
         [[nodiscard]] bool CanSave() const;
         void EnqueueGizmoEdit(bool isDragging);
         void EndInspectorInteraction();
+        void UpdateStartupScript();
         void DrawEditMenu();
+        void DrawWindowMenu();
         void DrawHistoryWindow();
         void DrawEntityHeader(Framework::Entity& entity);
         void DrawWorldWindow();
@@ -70,6 +85,12 @@ namespace FE::Editor
 
         Commands::CommandHost m_commands;
         Commands::CommandHostExtension m_commandExtension{ m_commands };
+        Commands::ConsoleSink m_consoleSink;
+        festd::unique_ptr<Commands::ScriptHost> m_scripts;
+        festd::unique_ptr<Commands::ConsoleWindow> m_console;
+        festd::string m_startupScript;
+        Scripting::ScriptID m_startupScriptID;
+        bool m_exitAfterStartupScript = false;
         AssetPipelineService m_assetPipeline;
         //! The opened world's definition as stored in its asset, before the editor added its systems and services.
         Framework::EntityWorldAsset m_sourceDefinition;
@@ -95,6 +116,7 @@ namespace FE::Editor
         bool m_openWorldDialog = false;
         bool m_openFailed = false;
         bool m_historyVisible = false;
+        bool m_consoleVisible = true;
         char m_worldPath[1024]{};
         char m_entityName[256]{};
         Uuid m_entityNameOwner = Uuid::kNull;

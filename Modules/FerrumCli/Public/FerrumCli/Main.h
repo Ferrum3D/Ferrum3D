@@ -4,13 +4,35 @@
 
 namespace FE::FerrumCli
 {
+    struct ProjectDescriptor;
+
+
     //! @brief What an application factory reads and may change before the application initializes.
     struct LaunchContext final
     {
         //! The launch command; project options are its extensions.
         const Launch& m_command;
+        const ProjectDescriptor& m_project;
         GameFramework::ApplicationSettings& m_settings;
     };
+
+
+    //! @brief Optional layer attached to every launched application, e.g. the console of development game clients.
+    //!
+    //! Shipping executables register none; development tools register theirs from the entry point.
+    struct LaunchLayer
+    {
+        virtual ~LaunchLayer() = default;
+
+        //! @brief Add extensions before the application initializes.
+        virtual void Attach(GameFramework::Application& application, const LaunchContext& context) = 0;
+        //! @brief Remove them after it shut down.
+        virtual void Detach(GameFramework::Application& application) = 0;
+    };
+
+
+    //! @brief Borrow a layer for every later launch; layers attach in the order they were added.
+    void AddLaunchLayer(LaunchLayer& layer);
 
 
     using CreateApplicationFunc = GameFramework::Application* (*)(LaunchContext&);

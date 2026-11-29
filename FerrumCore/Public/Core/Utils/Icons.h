@@ -15,3 +15,4 @@
 #define FE_ICON_REDO "\xef\x80\x9e"
 #define FE_ICON_HISTORY "\xef\x87\x9a"
 #define FE_ICON_SAVE "\xef\x83\x87"
+#define FE_ICON_CONSOLE "\xef\x84\xa0"

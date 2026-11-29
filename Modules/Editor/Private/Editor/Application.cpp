@@ -99,6 +99,15 @@ namespace FE::Editor
         m_assetPipeline.m_outputDirectory = m_assetDirectory;
         m_commands.SetAssetBuildService(&m_assetPipeline);
 
+        // Scripts resume after the command host drained the requests of the frame.
+        const Scripting::ModuleAlias aliases[] = { { "project", m_assetDirectory } };
+        Commands::ScriptHostDesc scriptDesc;
+        scriptDesc.m_aliases = aliases;
+        m_scripts = festd::make_unique<Commands::ScriptHost>(m_commands, scriptDesc);
+        AddExtension(*m_scripts);
+        m_console = festd::make_unique<Commands::ConsoleWindow>(m_consoleSink, *m_scripts);
+        m_console->SetHistoryFile("editor-console-history.txt");
+
         auto editorSettings = settings;
         editorSettings.m_startPaused = true;
         if (!GameFramework::Application::Initialize(editorSettings))
@@ -278,8 +287,49 @@ namespace FE::Editor
     }
 
 
+    void Application::SetStartupScript(const festd::string_view path, const bool exitWhenDone)
+    {
+        m_startupScript = path;
+        m_exitAfterStartupScript = exitWhenDone;
+    }
+
+
+    void Application::UpdateStartupScript()
+    {
+        if (!m_startupScriptID.IsValid())
+        {
+            if (m_startupScript.empty() || !IsWorldReady())
+                return;
+
+            festd::string error;
+            m_startupScriptID = m_scripts->RunFile(m_startupScript, error);
+            m_startupScript.clear();
+            if (!m_startupScriptID.IsValid())
+            {
+                Logger::LogError("{}", error);
+                if (m_exitAfterStartupScript)
+                    RequestExit(1);
+
+                return;
+            }
+        }
+
+        const Commands::ScriptState state = m_scripts->GetState(m_startupScriptID);
+        if (state == Commands::ScriptState::kRunning)
+            return;
+
+        if (m_exitAfterStartupScript)
+            RequestExit(state == Commands::ScriptState::kFinished ? 0 : 1);
+
+        m_startupScriptID = {};
+        m_exitAfterStartupScript = false;
+    }
+
+
     void Application::BeforeWorldUpdate()
     {
+        UpdateStartupScript();
+
         // The frame loop already joined scene reads; view modules finished pass setup before the scene was released.
         auto* view = GetEditorView();
         if (!view)
@@ -663,6 +713,15 @@ namespace FE::Editor
     }
 
 
+    void Application::DrawWindowMenu()
+    {
+        if (ImGui::MenuItem(FE_ICON_CONSOLE " Console", nullptr, &m_consoleVisible) && m_consoleVisible)
+            m_console->FocusInput();
+
+        ImGui::MenuItem(FE_ICON_HISTORY " History", nullptr, &m_historyVisible);
+    }
+
+
     void Application::DrawHistoryWindow()
     {
         if (!m_historyVisible)
@@ -764,6 +823,12 @@ namespace FE::Editor
                 ImGui::EndMenu();
             }
 
+            if (ImGui::BeginMenu("Window"))
+            {
+                DrawWindowMenu();
+                ImGui::EndMenu();
+            }
+
             DrawGameEditorMenu();
             ImGui::EndMainMenuBar();
         }
@@ -797,6 +862,7 @@ namespace FE::Editor
             ImGui::DockBuilderDockWindow("Entity", inspector);
             ImGui::DockBuilderDockWindow("Services", inspector);
             ImGui::DockBuilderDockWindow("Asset Browser", bottom);
+            ImGui::DockBuilderDockWindow("Console", bottom);
             ImGui::DockBuilderDockWindow("Main Viewport", center);
             ImGui::DockBuilderFinish(dock);
         }
@@ -814,6 +880,9 @@ namespace FE::Editor
         DrawViewport();
         DrawOpenWorld();
         DrawHistoryWindow();
+        if (m_consoleVisible)
+            m_console->Draw("Console", &m_consoleVisible);
+
         DrawGameEditorWindows();
         EndInspectorInteraction();
 

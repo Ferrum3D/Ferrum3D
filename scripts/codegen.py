@@ -34,6 +34,7 @@ REFLECTION_PROJECTS = [
     Project("CoreTests", PROJECT_DIR / "FerrumCore/Tests"),
     Project("Framework", PROJECT_DIR / "Modules/Framework", "Framework"),
     Project("FrameworkTests", PROJECT_DIR / "Modules/Framework/Tests"),
+    Project("ScriptingTests", PROJECT_DIR / "Modules/Scripting/Tests"),
     Project("GameFramework", PROJECT_DIR / "Modules/GameFramework", "GameFramework"),
     Project("DevTools", PROJECT_DIR / "Modules/DevTools", "DevTools"),
     Project("Editor", PROJECT_DIR / "Modules/Editor", "Editor"),

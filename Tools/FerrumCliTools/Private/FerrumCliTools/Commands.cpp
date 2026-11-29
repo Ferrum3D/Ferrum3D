@@ -9,8 +9,11 @@
 #include <AssetBuilder/ShaderProcessor.h>
 #include <Core/Base/PlatformInclude.h>
 #include <Core/IO/BaseIO.h>
+#include <Core/IO/FileStream.h>
 #include <Core/Strings/Encoding.h>
 #include <Core/Threading/Thread.h>
+#include <DevTools/DevClient.h>
+#include <Editor/Application.h>
 
 namespace FE::FerrumCli
 {
@@ -89,6 +92,56 @@ namespace FE::FerrumCli
         }
 
 
+        //! @brief Console and scripts of development game clients; the editor has its own.
+        struct DevClientLayer final : public LaunchLayer
+        {
+            void Attach(GameFramework::Application& application, const LaunchContext& context) override
+            {
+                if (context.m_command.RTTI_GetDynamicType().m_id != Rtti::GetTypeID<RunCommand>())
+                    return;
+
+                const IO::Path assets = IO::GetAbsolutePath(context.m_settings.m_assetDirectory);
+                const Scripting::ModuleAlias aliases[] = { { "project", assets } };
+                Commands::ScriptHostDesc desc;
+                desc.m_aliases = aliases;
+                m_client = festd::make_unique<Commands::DevClientExtension>(desc);
+                application.AddExtension(*m_client);
+            }
+
+            void Detach(GameFramework::Application& application) override
+            {
+                if (!m_client)
+                    return;
+
+                application.RemoveExtension(*m_client);
+                m_client.reset();
+            }
+
+            festd::unique_ptr<Commands::DevClientExtension> m_client;
+        };
+
+
+        Env::ApplicationInfo GetEditorInfo(const ProjectDescriptor& project)
+        {
+            Env::ApplicationInfo info;
+            info.m_name = project.m_editorName != nullptr ? project.m_editorName : "Ferrum Editor";
+            info.m_domains = Env::DomainFlags::kRuntime | Env::DomainFlags::kEditor;
+            return info;
+        }
+
+
+        GameFramework::Application* CreateScriptEditor(LaunchContext& context)
+        {
+            GameFramework::Application* application = context.m_project.m_createEditor(context);
+            if (application == nullptr)
+                return nullptr;
+
+            const auto& command = static_cast<const ScriptRunCommand&>(context.m_command);
+            Rtti::AssertCast<Editor::Application*>(application)->SetStartupScript(command.m_file.Get(), !command.m_keepOpen);
+            return application;
+        }
+
+
         int32_t BuildAll(const Build& command)
         {
             if (command.m_asset)
@@ -118,10 +171,7 @@ namespace FE::FerrumCli
 
     Env::ApplicationInfo EditorCommand::GetApplicationInfo(const ProjectDescriptor& project) const
     {
-        Env::ApplicationInfo info;
-        info.m_name = project.m_editorName != nullptr ? project.m_editorName : "Ferrum Editor";
-        info.m_domains = Env::DomainFlags::kRuntime | Env::DomainFlags::kEditor;
-        return info;
+        return GetEditorInfo(project);
     }
 
 
@@ -294,9 +344,66 @@ namespace FE::FerrumCli
     }
 
 
+    Env::ApplicationInfo ScriptRunCommand::GetApplicationInfo(const ProjectDescriptor& project) const
+    {
+        return GetEditorInfo(project);
+    }
+
+
+    int32_t ScriptRunCommand::Execute(const ProjectDescriptor& project) const
+    {
+        if (!HasValue(m_file))
+        {
+            IO::EPrintLn("Error: Option '--file' is required");
+            PrintHelp(*this);
+            return 1;
+        }
+
+        if (project.m_createEditor == nullptr)
+        {
+            IO::EPrintLn("Error: Scripts run in the editor; run the ferrum executable of a project");
+            return 1;
+        }
+
+        return RunApplication(*this, project, &CreateScriptEditor);
+    }
+
+
+    int32_t ScriptApiCommand::Execute(const ProjectDescriptor&) const
+    {
+        if (!HasValue(m_output))
+        {
+            IO::EPrintLn("Error: Option '--output' is required");
+            PrintHelp(*this);
+            return 1;
+        }
+
+        // The registry holds the commands of every module whose reflection anchor the entry point called.
+        Commands::CommandHost host;
+        festd::string declarations;
+        Commands::ScriptHost::WriteDeclarations(host.GetRegistry(), declarations);
+
+        const IO::Path directory{ m_output.Get() };
+        IO::Directory::Create(directory);
+        const IO::Path path = directory / "ferrum.d.luau";
+        auto file = IO::FileStream::Open(path, IO::OpenMode::kCreate);
+        if (!file || (*file)->WriteFromBuffer(declarations.data(), declarations.size()) != declarations.size())
+        {
+            IO::EPrintLn("Error: Cannot write '{}'", Fmt::Format("{}", path));
+            return 1;
+        }
+
+        IO::PrintLn("Wrote {}", Fmt::Format("{}", path));
+        return 0;
+    }
+
+
     void LinkTools()
     {
         CallLinkerAnchor_FerrumCliTools();
         CallLinkerAnchor_AssetBuilder();
+
+        static DevClientLayer layer;
+        AddLaunchLayer(layer);
     }
 } // namespace FE::FerrumCli

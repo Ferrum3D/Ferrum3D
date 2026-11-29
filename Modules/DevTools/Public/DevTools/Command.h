@@ -116,6 +116,8 @@ namespace FE::Commands
     {
         Source m_source = Source::kUi;
         InteractionID m_interaction;
+        //! Scripts report failures as errors of their own instead.
+        bool m_logsFailure = true;
     };
 
 

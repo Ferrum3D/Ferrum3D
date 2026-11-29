@@ -5,7 +5,7 @@ add_library(FeDevTools STATIC ${PUBLIC_HEADERS} ${COMMON_SOURCES} ${GENERATED_SO
 fe_configure_target(FeDevTools)
 target_include_directories(FeDevTools PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Public")
 target_include_directories(FeDevTools PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/Private")
-target_link_libraries(FeDevTools PUBLIC FeGameFramework)
+target_link_libraries(FeDevTools PUBLIC FeGameFramework FeScripting)
 set_target_properties(FeDevTools PROPERTIES FOLDER "Modules/DevTools")
 get_property(TARGET_SOURCE_FILES TARGET FeDevTools PROPERTY SOURCES)
 source_group(TREE "${CMAKE_CURRENT_LIST_DIR}" FILES ${TARGET_SOURCE_FILES})

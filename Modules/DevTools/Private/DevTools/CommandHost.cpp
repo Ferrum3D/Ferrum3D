@@ -34,6 +34,7 @@ namespace FE::Commands
     void CommandHost::Detach()
     {
         CloseInteraction();
+        m_transaction = {};
         m_history.Clear();
         m_selection.Write({});
         m_world.Attach(nullptr);
@@ -71,11 +72,17 @@ namespace FE::Commands
         const Env::Name name = info ? info->m_name : Env::Name(type.m_name);
         const CommandFlags flags = info ? info->m_flags : CommandFlags::kNone;
         const bool records = !festd::to_underlying(flags & CommandFlags::kNoHistory);
-        const bool interactive = records && options.m_interaction.IsValid();
+        const bool isGrouped = records && m_transaction.m_isOpen;
+        const bool interactive = records && !isGrouped && options.m_interaction.IsValid();
 
         if (!records)
         {
             CloseInteraction();
+        }
+        else if (isGrouped)
+        {
+            if (!m_history.IsTransactionOpen())
+                m_history.BeginTransaction(m_transaction.m_source, m_transaction.m_label);
         }
         else if (!interactive || options.m_interaction != m_openInteraction || !m_history.IsTransactionOpen())
         {
@@ -99,10 +106,11 @@ namespace FE::Commands
                 m_history.RollBack(start);
 
             m_lastError = Fmt::Format("{}: {}", name, result.m_message);
-            Logger::LogError("{}", m_lastError);
+            if (options.m_logsFailure)
+                Logger::LogError("{}", m_lastError);
         }
 
-        if (records && !interactive)
+        if (records && !interactive && !isGrouped)
             CloseInteraction();
 
         return result;
@@ -156,6 +164,24 @@ namespace FE::Commands
 
         std::lock_guard lock{ m_lock };
         m_buffers[m_openBuffer].m_requests.push_back(request);
+    }
+
+
+    void CommandHost::BeginTransaction(const Source source, const Env::Name label)
+    {
+        FE_Assert(Threading::IsMainThread());
+
+        CloseInteraction();
+        m_transaction.m_source = source;
+        m_transaction.m_label = label;
+        m_transaction.m_isOpen = true;
+    }
+
+
+    void CommandHost::EndTransaction()
+    {
+        CloseInteraction();
+        m_transaction = {};
     }
 
 

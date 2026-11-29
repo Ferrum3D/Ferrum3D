@@ -106,6 +106,49 @@ namespace FE::FerrumCli
     };
 
 
-    //! @brief Register the development commands and the asset pipeline; call it from the entry point of dev builds.
+    struct FE_META(Cli::Parent("FE::FerrumCli::CommandLine") + Cli::Name("script")
+                   + Cli::Description("Run development scripts and write their declarations")) ScriptCommand final
+        : public Command
+    {
+        FE_RTTI("EDDC208C-17F5-480A-9878-51929CB9CAC0");
+        FE_RTTI_Reflect();
+    };
+
+
+    struct FE_META(Cli::Parent("FE::FerrumCli::ScriptCommand") + Cli::Name("run")
+                   + Cli::Description("Run a script in the editor once the world is ready, then exit with its result"))
+        ScriptRunCommand final : public Launch
+    {
+        FE_RTTI("73A23DCB-1432-4C20-9189-C6A083D78E34");
+        FE_RTTI_Reflect();
+
+        FE_META(Cli::Description("Script file: a path, or a module of the project such as @project/Scripts/scatter")
+                + Cli::ValueName("path"))
+        Cli::Option m_file;
+        FE_META(Cli::Description("Keep the editor open after the script finished"))
+        Cli::Flag m_keepOpen;
+
+        [[nodiscard]] Env::ApplicationInfo GetApplicationInfo(const ProjectDescriptor& project) const override;
+        [[nodiscard]] int32_t Execute(const ProjectDescriptor& project) const override;
+    };
+
+
+    struct FE_META(Cli::Parent("FE::FerrumCli::ScriptCommand") + Cli::Name("api")
+                   + Cli::Description("Write ferrum.d.luau, the Luau declarations of the development API, for luau-lsp"))
+        ScriptApiCommand final : public Command
+    {
+        FE_RTTI("52D34BF2-4068-4235-A3B6-F381B88825C9");
+        FE_RTTI_Reflect();
+
+        FE_META(Cli::Description("Directory that receives ferrum.d.luau") + Cli::ValueName("directory"))
+        Cli::Option m_output;
+
+        [[nodiscard]] int32_t Execute(const ProjectDescriptor& project) const override;
+    };
+
+
+    //! @brief Register the development commands, the asset pipeline and the console of development game clients.
+    //!
+    //! Call it from the entry point of development builds.
     void LinkTools();
 } // namespace FE::FerrumCli

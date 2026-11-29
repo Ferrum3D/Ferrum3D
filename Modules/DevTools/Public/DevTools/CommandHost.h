@@ -54,6 +54,18 @@ namespace FE::Commands
         //! @brief End a continuous edit after the commands enqueued before this call.
         void EndInteraction(InteractionID interaction);
 
+        //! @brief Record the commands executed until EndTransaction as one undo step, e.g. one resume of a script.
+        //!
+        //! Undo and redo inside the transaction close the steps recorded so far; later commands start another step with
+        //! the same label. Interactions do not merge while a transaction is open.
+        void BeginTransaction(Source source, Env::Name label);
+        void EndTransaction();
+
+        [[nodiscard]] bool IsTransactionOpen() const
+        {
+            return m_transaction.m_isOpen;
+        }
+
         Result Undo();
         Result Redo();
 
@@ -119,6 +131,13 @@ namespace FE::Commands
             bool m_endsInteraction = false;
         };
 
+        struct OpenTransaction final
+        {
+            Source m_source = Source::kUi;
+            Env::Name m_label;
+            bool m_isOpen = false;
+        };
+
         struct RequestBuffer final
         {
             Memory::LinearAllocator m_allocator;
@@ -140,6 +159,7 @@ namespace FE::Commands
         uint32_t m_openBuffer = 0;
         std::atomic<uint32_t> m_nextInteraction = 1;
         InteractionID m_openInteraction;
+        OpenTransaction m_transaction;
         festd::string m_lastError;
         AssetBuildService* m_assetBuildService = nullptr;
     };

@@ -71,6 +71,12 @@ namespace FE::GameFramework
             return m_worldLoadPending;
         }
 
+        //! @brief Whether the current world finished loading and no replacement is pending.
+        [[nodiscard]] bool IsWorldReady() const;
+
+        //! @brief Stop Run after the current frame; Run returns the exit code.
+        void RequestExit(int32_t exitCode);
+
         //! @brief Asset of the current world; null for the empty world created without one.
         [[nodiscard]] IO::AssetID GetWorldAsset() const
         {
@@ -139,6 +145,8 @@ namespace FE::GameFramework
         bool m_worldDefinitionLoaded = false;
         bool m_worldLoadPending = false;
         bool m_startPaused = false;
+        bool m_isExitRequested = false;
+        int32_t m_exitCode = 0;
 
         uint64_t m_previousUpdateTicks = 0;
         Graphics::MaterialStreamer* m_materialStreamer = nullptr;

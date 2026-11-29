@@ -29,6 +29,45 @@ struct FE_META(Commands::Name("entity.rename") + Commands::Description("Rename a
 `component.set` takes a textual field path such as `local` or `bindings[2].scale` (`DevTools/ValuePathText.h`). Text paths stay
 valid when fields are reordered, unlike `Rtti::ValuePath` indices.
 
+## Scripts and the console
+
+`ScriptHost` (`DevTools/ScriptHost.h`) is the development Luau environment over a command host, built on `FeScripting`. Every
+command is a function named like it, so `entity.create`, `component.set` or `world.save` are callable from scripts and the
+console. Arguments follow the order of the command's fields, or a single table names them:
+
+```lua
+local lamp = entity.create({ name = "Lamp" })
+component.add(lamp, "Transform")
+component.set(lamp, "Transform", "local", { translation = vec(0, 3, 0) })
+sel():set("Transform", "local.rotation", euler(0, 90, 0))
+for _, e in world.find({ with = { "Mesh" } }) do print(e.name) end
+undo()
+```
+
+- Values convert through `Scripting::Read` and `Scripting::Push`. `ArgumentHandler`s customize single arguments: component and
+  service arguments resolve names among the world's registered components and services (`"Transform"` is the
+  `TransformComponent`, not the math type), entity arguments also accept entity names, and the values of `component.add`,
+  `component.set` and `service.set` start from the current value at the path, so a table changes only the fields it names.
+- Entities are userdata with `uuid`, `name`, `active`, `parent`, `children`, `components` and one property per component (a
+  copy of its authored value), and the methods `get`, `has`, `set`, `add`, `remove`, `destroy`, `rename`, `setParent`,
+  `setActive` and `select`. `sel()` is the primary selection, `selection.get()` all of it, `world.entity(id or name)` and
+  `world.find(filter)` look entities up.
+- Each resume of a script is one undo step labeled with the script's name: `CommandHost::BeginTransaction` groups the commands
+  executed until `EndTransaction`. `wait(frames)` ends the step; `transaction(label, function)` records its commands as a step
+  of its own and forbids waiting inside it. `run(path, ...)` runs another file in the caller's step.
+- `Evaluate` runs console input. It first compiles `return <input>`, so expressions print their values, and shares globals
+  between inputs. `Submit` queues input for `Tick`, which the host runs at the world safe point after the command host drained.
+- `Complete` lists the names that complete a text and `DescribeCall` the signature of the command being called; the console
+  window uses them for Tab completion and the hint above its input line. `WriteDeclarations` writes the luau-lsp declarations
+  of `ferrum script api`.
+
+`ConsoleSink` is a log sink that keeps the newest messages in a ring; `ConsoleOriginScope` tags the messages of console input.
+`ConsoleWindow` shows them with severity, text and "console only" filters, collapses repeats, copies a message's source
+location on click, and has an input line with Tab completion and a persistent history (Up and Down). The editor docks it as
+the "Console" window. `DevClientExtension` gives development game clients a command host, scripts and the console as an
+overlay toggled with `` ` ``; it exposes only commands flagged `kRuntime`. `ferrum run` attaches it through the
+`FerrumCli::LaunchLayer` that `FerrumCli::LinkTools` registers.
+
 ## Execution
 
 `CommandHost` owns the history and the documents. Any thread may `Enqueue` a command; it is moved into a request buffer and runs

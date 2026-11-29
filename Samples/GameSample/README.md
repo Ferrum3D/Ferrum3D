@@ -17,6 +17,12 @@ and the authored world remains paused without physics simulation.
 `ferrum editor --smoke` renders eight ready frames and exercises selection outline and pixel picking; `ferrum --smoke`
 does the same for the game.
 
+The editor's "Console" window (Window > Console) and the game's console overlay (toggled with `` ` `` in development builds)
+evaluate Luau, where every editor command is a function, e.g. `entity.create("Lamp")` or
+`sel():set("Transform", "local.rotation", euler(0, 90, 0))`; see `Modules/DevTools/README.md`. `ferrum script run --file
+<path>` opens the editor, runs a script once the world is ready and exits with 0 when it finished or 1 when it failed;
+`@project/name` names `name.luau` in `Assets`. `ferrum script api --output <directory>` writes `ferrum.d.luau` for luau-lsp.
+
 Visibility rasterization, GBuffer evaluation and deferred compute shading are the default pipeline. Each stage has its own view module and exchanges targets through the FrameGraph blackboard. Transparent materials use a clustered forward pass after deferred lighting and before tonemapping. See [Stage 5 notes](../../VISIBILITY_BUFFER_STAGE5.md).
 
 For repeatable GPU measurements, `--gpu-timings` logs the average and maximum time of every GPU profiler zone over windows of `--gpu-timing-frames N` frames (120 by default). `--optimized-shaders` compiles shaders with optimizations in debug builds, which otherwise use unoptimized shaders. `--window 1920x1080`, `--camera x,y,z,pitch,yaw` (angles in degrees), `--paused` and `--frames N` fix the window size, the camera and the world, and exit after N frames. `--shadow-rays rays,samples` sets the shadow rays per pixel and the samples along each, and `--shadow-upscale-bias b` the shadow levels added beyond the output resolution when the view upscales; the Rendering window exposes both, along with the shadow kernel radius, the largest distance in meters around a receiver that its shadow rays cross, which `--shadow-kernel r` sets.

@@ -19,6 +19,8 @@ namespace FE::FerrumCli
 
         constexpr const char* kEngineName = "Ferrum";
 
+        festd::inline_vector<LaunchLayer*, 4> GLaunchLayers;
+
 
         [[nodiscard]] std::pmr::memory_resource* GetAllocator()
         {
@@ -259,10 +261,13 @@ namespace FE::FerrumCli
         if (project.m_runtimeDirectory != nullptr)
             IO::Directory::SetCurrentDirectory(project.m_runtimeDirectory);
 
-        LaunchContext context{ command, settings };
+        LaunchContext context{ command, project, settings };
         GameFramework::Application* application = create(context);
         if (application == nullptr)
             return 1;
+
+        for (LaunchLayer* layer : GLaunchLayers)
+            layer->Attach(*application, context);
 
         int32_t exitCode = 1;
         if (application->Initialize(settings))
@@ -275,8 +280,17 @@ namespace FE::FerrumCli
         }
 
         application->Shutdown();
+        for (LaunchLayer* layer : GLaunchLayers)
+            layer->Detach(*application);
+
         Memory::DefaultDelete(application);
         return exitCode;
+    }
+
+
+    void AddLaunchLayer(LaunchLayer& layer)
+    {
+        GLaunchLayers.push_back(&layer);
     }
 
 

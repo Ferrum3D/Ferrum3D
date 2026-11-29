@@ -7,7 +7,7 @@ add_library(FeCliTools STATIC ${PUBLIC_HEADERS} ${PRIVATE_SOURCES} ${GENERATED_S
 fe_configure_target(FeCliTools)
 target_include_directories(FeCliTools PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Public")
 target_include_directories(FeCliTools PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/Private")
-target_link_libraries(FeCliTools PUBLIC FeCli PRIVATE AssetBuilder)
+target_link_libraries(FeCliTools PUBLIC FeCli PRIVATE AssetBuilder FeEditor)
 set_target_properties(FeCliTools PROPERTIES FOLDER "Tools")
 get_property(TARGET_SOURCE_FILES TARGET FeCliTools PROPERTY SOURCES)
 source_group(TREE "${CMAKE_CURRENT_LIST_DIR}" FILES ${TARGET_SOURCE_FILES})

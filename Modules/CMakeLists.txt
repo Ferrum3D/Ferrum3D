@@ -1,4 +1,5 @@
 ﻿add_subdirectory(Framework)
+add_subdirectory(Scripting)
 add_subdirectory(Graphics)
 add_subdirectory(GameFramework)
 add_subdirectory(FerrumCli)
