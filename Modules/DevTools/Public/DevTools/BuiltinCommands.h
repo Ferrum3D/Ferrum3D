@@ -145,6 +145,19 @@ namespace FE::Commands
     };
 
 
+    struct FE_META(Commands::Name("world.save") + Commands::Description("Save the world into the asset it was loaded from")
+                   + Commands::Flags(Commands::CommandFlags::kNoHistory)) SaveWorldCommand final : public Command
+    {
+        FE_RTTI("2FD75A95-518F-4A43-B8DF-3C70C83A5D6B");
+        FE_RTTI_Reflect();
+
+        //! Build the saved asset's artifacts with the host's asset build service.
+        bool m_build = true;
+
+        Result Execute(Context& context) override;
+    };
+
+
     struct FE_META(Commands::Name("history.undo") + Commands::Description("Undo the last transaction")
                    + Commands::Flags(Commands::CommandFlags::kNoHistory | Commands::CommandFlags::kRuntime)) UndoCommand final
         : public Command

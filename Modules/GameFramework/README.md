@@ -33,6 +33,10 @@ so ImGui labels can concatenate them directly, for example `FE_ICON_OPEN " Open.
 The ImGui backend merges the bundled Nerd Font into
 its vector font. The editor uses TexPak's palette and DPI-scaled metrics.
 
+File > Save (Ctrl+S) writes the opened world back into its `.asset` file and rebuilds its artifact; the window title marks
+unsaved changes with `*`. Saving needs a world from the asset browser's directory and fails while assets of the world are
+still loading. Edits to entities of placed collections are not saved.
+
 Double-click a world tile or choose File > Open (Ctrl+O). The Open window accepts an
 asset-definition path relative to the game asset directory or absolute. Asset Browser
 uses Core's asset records and serialization APIs, supporting JSON, tagged binary, and

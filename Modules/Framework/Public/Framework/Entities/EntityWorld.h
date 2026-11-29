@@ -172,6 +172,8 @@ namespace FE::Framework
         EntityRegistry& CreateRegistry(Uuid key = Uuid::kNull);
         //! @brief Find a live ownership group by persistent key.
         [[nodiscard]] EntityRegistry* FindRegistry(Uuid key) const;
+        //! @brief Borrow the live ownership groups in creation order, including transient ones.
+        [[nodiscard]] festd::span<EntityRegistry* const> GetRegistries() const;
 
         //! @brief Load concrete entities without remapping UUIDs or creating an extra root.
         MaterializationToken LoadEntities(EntityRegistry& registry, const EntityCollection& entities);

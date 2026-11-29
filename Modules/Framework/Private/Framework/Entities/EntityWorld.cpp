@@ -741,6 +741,12 @@ namespace FE::Framework
     }
 
 
+    festd::span<EntityRegistry* const> EntityWorld::GetRegistries() const
+    {
+        return m_impl->m_storage.m_registries;
+    }
+
+
     void EntityWorld::Clear()
     {
         while (!m_impl->m_storage.m_registries.empty())

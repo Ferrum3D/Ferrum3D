@@ -141,6 +141,7 @@ namespace FE::GameFramework
             return false;
 
         m_worldRequest = IO::AssetManager::LoadAsset(IO::Link<Framework::EntityWorldAsset>(world));
+        m_requestedWorld = world;
         m_worldLoadError.clear();
         m_worldLoadPending = m_worldRequest.IsValid();
         return m_worldLoadPending;
@@ -186,6 +187,7 @@ namespace FE::GameFramework
         NotifyWorldUnloading();
         m_world = std::move(replacement);
         m_worldDefinitionLoaded = true;
+        m_worldAsset = m_requestedWorld;
         if (auto* time = GetWorld().FindService<Framework::WorldTimeService>())
             time->SetPaused(m_startPaused);
 

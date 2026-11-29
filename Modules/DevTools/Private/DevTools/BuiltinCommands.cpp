@@ -1,4 +1,6 @@
-﻿#include <Core/RTTI/ReflectionContext.h>
+﻿#include <Core/IO/AssetFile.h>
+#include <Core/Logging/Logger.h>
+#include <Core/RTTI/ReflectionContext.h>
 #include <Core/Strings/Format.h>
 #include <DevTools/BuiltinCommands.h>
 #include <DevTools/CommandHost.h>
@@ -7,6 +9,18 @@ namespace FE::Commands
 {
     namespace
     {
+        IO::AssetFileArtifact* FindArtifact(IO::AssetFile& file, const IO::AssetID asset)
+        {
+            for (IO::AssetFileArtifact& artifact : file.m_artifacts)
+            {
+                if (artifact.m_assetId == asset)
+                    return &artifact;
+            }
+
+            return nullptr;
+        }
+
+
         const Rtti::Type* FindComponentType(const Rtti::TypeID component, const Rtti::Any& value)
         {
             if (component != Rtti::TypeID::kNull)
@@ -110,6 +124,44 @@ namespace FE::Commands
     Result SetSelectionCommand::Execute(Context& context)
     {
         context.m_selection.Set(context, m_entities);
+        return Result::Success();
+    }
+
+
+    Result SaveWorldCommand::Execute(Context& context)
+    {
+        WorldDocument& world = context.m_world;
+        if (!world.HasSource())
+            return Result::Failure(ResultCode::kFailed, "The world was not loaded from an asset file");
+
+        Framework::EntityWorldAsset definition;
+        uint32_t skippedPlacements = 0;
+        if (!world.CaptureDefinition(definition, skippedPlacements))
+            return Result::Failure(ResultCode::kFailed, world.GetLastError());
+
+        IO::AssetFile file;
+        if (!IO::LoadAssetDefinition(world.GetSourcePath(), file))
+            return Result::Failure(ResultCode::kFailed, Fmt::Format("Cannot read {}", world.GetSourcePath()));
+
+        IO::AssetFileArtifact* artifact = FindArtifact(file, world.GetSourceAsset());
+        if (artifact == nullptr)
+            return Result::Failure(ResultCode::kNotFound,
+                                   Fmt::Format("{} has no world {}", world.GetSourcePath(), world.GetSourceAsset()));
+
+        artifact->m_buildSettings.Emplace<Framework::EntityWorldAsset>(std::move(definition));
+        if (!IO::SaveAssetDefinition(world.GetSourcePath(), file))
+            return Result::Failure(ResultCode::kFailed, Fmt::Format("Cannot write {}", world.GetSourcePath()));
+
+        context.m_host.GetHistory().MarkSaved();
+        if (skippedPlacements > 0)
+            Logger::LogWarning("Saved {} without edits to the entities of {} placed collections",
+                               world.GetSourcePath(),
+                               skippedPlacements);
+
+        AssetBuildService* builder = context.m_host.GetAssetBuildService();
+        if (m_build && builder && !builder->BuildAsset(world.GetSourcePath()))
+            return Result::Failure(ResultCode::kFailed, Fmt::Format("Saved {}, but building it failed", world.GetSourcePath()));
+
         return Result::Success();
     }
 

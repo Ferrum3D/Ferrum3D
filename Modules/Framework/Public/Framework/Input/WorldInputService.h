@@ -21,6 +21,7 @@ namespace FE::Input
 
         using Configuration = InputConfiguration;
         bool Configure(const Configuration& settings);
+        //! @brief Contexts from the configuration; contexts activated at runtime belong to their owners and are left out.
         Configuration CaptureConfiguration() const;
 
         void Init(Framework::EntityWorld& world) override;
@@ -31,6 +32,7 @@ namespace FE::Input
         [[nodiscard]] ContextHandle Activate(const IO::Link<MappingTable>& table, int32_t priority = 0, bool modal = false);
         void Deactivate(ContextHandle context);
 
+        //! @brief All active contexts, configured or activated at runtime.
         [[nodiscard]] festd::vector<ContextDefinition> GetContexts() const;
 
         [[nodiscard]] const InputFrame& GetFrame() const
@@ -51,6 +53,7 @@ namespace FE::Input
             ContextHandle m_handle;
             ContextDefinition m_definition;
             IO::AssetRequest m_residency;
+            bool m_isConfigured = false;
         };
 
         festd::unique_ptr<Core::Backend> m_backend;

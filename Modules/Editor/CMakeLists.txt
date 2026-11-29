@@ -6,6 +6,8 @@ fe_configure_target(FeEditor)
 target_include_directories(FeEditor PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Public")
 target_include_directories(FeEditor PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/Private")
 target_link_libraries(FeEditor PUBLIC FeGameFramework FeDevTools)
+# Saving rebuilds the saved assets in-process; the editor is not built for shipping.
+target_link_libraries(FeEditor PRIVATE AssetBuilder)
 set_target_properties(FeEditor PROPERTIES FOLDER "Modules/Editor")
 get_property(TARGET_SOURCE_FILES TARGET FeEditor PROPERTY SOURCES)
 source_group(TREE "${CMAKE_CURRENT_LIST_DIR}" FILES ${TARGET_SOURCE_FILES})

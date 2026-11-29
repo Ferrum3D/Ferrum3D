@@ -487,7 +487,13 @@ namespace FE::Input::Tests
             ASSERT_TRUE(WaitUntilLoaded(link));
             input->Update(instance.GetWorld());
             EXPECT_TRUE(input->GetFrame().Read(handle));
+
+            // Contexts activated at runtime are restored by their owners, not by the configuration.
+            const ContextHandle runtimeContext = input->Activate(link, 7);
+            EXPECT_EQ(input->GetContexts().size(), 2);
+            EXPECT_EQ(input->CaptureConfiguration().m_contexts.size(), 1);
             ASSERT_TRUE(instance.Capture(snapshot));
+            input->Deactivate(runtimeContext);
             const auto* capturedConfiguration = snapshot.m_services[1].m_configuration.TryGet<InputConfiguration>();
             ASSERT_NE(capturedConfiguration, nullptr);
             ASSERT_EQ(capturedConfiguration->m_contexts.size(), 1);

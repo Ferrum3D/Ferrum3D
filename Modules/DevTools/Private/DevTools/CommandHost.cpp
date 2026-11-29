@@ -37,6 +37,7 @@ namespace FE::Commands
         m_history.Clear();
         m_selection.Write({});
         m_world.Attach(nullptr);
+        m_world.ClearSource();
     }
 
 
@@ -222,12 +223,14 @@ namespace FE::Commands
     void CommandHostExtension::OnWorldLoaded(Framework::EntityWorld& world)
     {
         m_host->Attach(world);
+        m_isAttached = true;
     }
 
 
     void CommandHostExtension::OnWorldUnloading(Framework::EntityWorld&)
     {
         m_host->Detach();
+        m_isAttached = false;
     }
 
 

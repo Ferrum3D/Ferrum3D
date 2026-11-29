@@ -1,8 +1,10 @@
 #pragma once
+#include <Core/IO/Path.h>
 #include <DevTools/Command.h>
 #include <Framework/Entities/EntityCollection.h>
 #include <Framework/Entities/EntityCommandList.h>
 #include <Framework/Entities/EntityWorld.h>
+#include <Framework/Entities/EntityWorldAsset.h>
 
 namespace FE::Commands
 {
@@ -34,6 +36,34 @@ namespace FE::Commands
         {
             return m_world;
         }
+
+        //! @brief Remember the asset the world was loaded from; saving writes the authored state back into it.
+        //!
+        //! The definition is the one stored in the asset, before an application added its own systems and services.
+        void SetSource(const IO::Path& assetFile, IO::AssetID asset, const Framework::EntityWorldAsset& definition);
+        void ClearSource();
+
+        [[nodiscard]] bool HasSource() const
+        {
+            return m_sourceAsset.IsValid();
+        }
+
+        [[nodiscard]] const IO::Path& GetSourcePath() const
+        {
+            return m_sourcePath;
+        }
+
+        [[nodiscard]] IO::AssetID GetSourceAsset() const
+        {
+            return m_sourceAsset;
+        }
+
+        //! @brief The authored state as a definition: the source's systems, its services with their current settings, and
+        //! the entities of every persistent registry.
+        //!
+        //! Entities of placed collections are not written; their placements stay as they are in the source.
+        //! @param skippedPlacements Receives the number of placements whose entities were left out.
+        bool CaptureDefinition(Framework::EntityWorldAsset& result, uint32_t& skippedPlacements);
 
         //! @brief Find an entity, including inactive ones.
         [[nodiscard]] Framework::Entity* Find(Uuid entity) const;
@@ -76,11 +106,15 @@ namespace FE::Commands
 
     private:
         bool Apply(Framework::EntityCommandList&& commands);
+        void CaptureServiceSettings(festd::vector<Framework::WorldServiceDescriptor>& services) const;
         bool Fail(festd::string_view message);
         Framework::EntityRegistry* ResolveRegistry(Uuid key, const Framework::Entity* parent) const;
 
         Framework::EntityWorld* m_world = nullptr;
         festd::string m_error;
+        IO::Path m_sourcePath;
+        IO::AssetID m_sourceAsset = IO::AssetID::kNull;
+        Framework::EntityWorldAsset m_sourceDefinition;
     };
 
 

@@ -41,6 +41,31 @@ namespace FE::Commands
         {
             return Result::Failure(ResultCode::kNotFound, Fmt::Format("Entity {} does not exist", entity));
         }
+
+
+        const Framework::EntityWorldRegistryDefinition* FindRegistry(const Framework::EntityWorldAsset& definition,
+                                                                     const Uuid key)
+        {
+            for (const Framework::EntityWorldRegistryDefinition& registry : definition.m_registries)
+            {
+                if (registry.m_key == key)
+                    return &registry;
+            }
+
+            return nullptr;
+        }
+
+
+        bool IsPlacementMember(const Framework::EntityWorldRegistrySnapshot& group, const Uuid entity)
+        {
+            for (const Framework::EntityPlacementSnapshot& placement : group.m_placements)
+            {
+                if (festd::find(placement.m_members, entity) != placement.m_members.end())
+                    return true;
+            }
+
+            return false;
+        }
     } // namespace
 
 
@@ -57,6 +82,74 @@ namespace FE::Commands
         }
 
         return true;
+    }
+
+
+    void WorldDocument::SetSource(const IO::Path& assetFile, const IO::AssetID asset,
+                                  const Framework::EntityWorldAsset& definition)
+    {
+        m_sourcePath = assetFile;
+        m_sourceAsset = asset;
+        m_sourceDefinition = definition;
+    }
+
+
+    void WorldDocument::ClearSource()
+    {
+        m_sourcePath = {};
+        m_sourceAsset = IO::AssetID::kNull;
+        m_sourceDefinition = {};
+    }
+
+
+    bool WorldDocument::CaptureDefinition(Framework::EntityWorldAsset& result, uint32_t& skippedPlacements)
+    {
+        skippedPlacements = 0;
+        if (m_world == nullptr)
+            return Fail("No world is open");
+
+        Framework::EntityWorldSnapshotAsset snapshot;
+        if (!m_world->CaptureSnapshot(snapshot))
+            return Fail(m_world->GetLastError());
+
+        Framework::EntityWorldAsset definition;
+        definition.m_systems = m_sourceDefinition.m_systems;
+        definition.m_services = m_sourceDefinition.m_services;
+        CaptureServiceSettings(definition.m_services);
+
+        for (Framework::EntityWorldRegistrySnapshot& group : snapshot.m_registries)
+        {
+            Framework::EntityWorldRegistryDefinition& registry = definition.m_registries.emplace_back();
+            registry.m_key = group.m_key;
+            if (const auto* source = FindRegistry(m_sourceDefinition, group.m_key))
+                registry.m_placements = source->m_placements;
+
+            // Placed entities are recreated by their placements, so writing them here would duplicate them on load.
+            skippedPlacements += group.m_placements.size();
+            for (Framework::EntityRecord& record : group.m_entities.m_entities)
+            {
+                if (!IsPlacementMember(group, record.m_uuid))
+                    registry.m_entities.m_entities.push_back(std::move(record));
+            }
+        }
+
+        if (!definition.Validate())
+            return Fail("The captured world is not a valid definition");
+
+        result = std::move(definition);
+        return true;
+    }
+
+
+    void WorldDocument::CaptureServiceSettings(festd::vector<Framework::WorldServiceDescriptor>& services) const
+    {
+        for (Framework::WorldServiceDescriptor& descriptor : services)
+        {
+            Framework::WorldService* service = FindService(descriptor.m_type);
+            const Rtti::Type* type = service ? &service->RTTI_GetDynamicType() : nullptr;
+            if (type && type->m_captureConfiguration)
+                descriptor.m_configuration = type->m_captureConfiguration(service->RTTI_GetDynamicObject());
+        }
     }
 
 
@@ -562,15 +655,13 @@ namespace FE::Commands
         if (parent)
             return &parent->GetRegistry();
 
-        Framework::EntityRegistry* result = nullptr;
-        m_world->TraverseRoots([&result](Framework::Entity& entity) {
-            if (entity.GetRegistry().IsTransient())
-                return true;
+        // The first persistent registry, which may still be empty, owns new roots; transient ones hold tool state.
+        for (Framework::EntityRegistry* registry : m_world->GetRegistries())
+        {
+            if (!registry->IsTransient())
+                return registry;
+        }
 
-            result = &entity.GetRegistry();
-            return false;
-        });
-
-        return result ? result : &m_world->CreateRegistry(Uuid::Random());
+        return &m_world->CreateRegistry(Uuid::Random());
     }
 } // namespace FE::Commands

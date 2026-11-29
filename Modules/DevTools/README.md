@@ -24,7 +24,7 @@ struct FE_META(Commands::Name("entity.rename") + Commands::Description("Rename a
 `CommandRegistry` finds every reflected command by its `Commands::Name`. `Commands::Flags` marks commands that record no history
 (`kNoHistory`) or that development game clients may run (`kRuntime`). Built-in commands are in `DevTools/BuiltinCommands.h`:
 `entity.create`, `entity.destroy`, `entity.rename`, `entity.set_parent`, `entity.set_active`, `component.add`,
-`component.remove`, `component.set`, `service.set`, `selection.set`, `history.undo` and `history.redo`.
+`component.remove`, `component.set`, `service.set`, `selection.set`, `world.save`, `history.undo` and `history.redo`.
 
 `component.set` takes a textual field path such as `local` or `bindings[2].scale` (`DevTools/ValuePathText.h`). Text paths stay
 valid when fields are reordered, unlike `Rtti::ValuePath` indices.
@@ -41,6 +41,16 @@ Commands change state only through the documents in their `Context`:
 - `WorldDocument` addresses entities by UUID, applies each edit immediately with `EntityWorld::Apply`, and records an op.
   `GetAuthoredComponent` returns a replacement that waits for asset preparation, otherwise the live value.
 - `SelectionDocument` holds the selected UUIDs; its ops are soft and never make documents dirty.
+
+## Saving
+
+`WorldDocument::SetSource` records the `.asset` file and world artifact a world was loaded from, with its definition as
+authored, before an application added its own systems and services. `world.save` captures the world with
+`EntityWorld::CaptureSnapshot`, keeps the source's systems, writes the current settings of its services, and replaces the
+artifact's build settings with the captured registries. Entities of placed collections are left to their placements, and a
+warning reports how many placements were skipped. Saving marks the history as saved, so `History::IsDirty` reports later
+changes until they are undone. A host with an `AssetBuildService` also builds the saved asset; the editor provides one backed
+by `AssetBuilder::BuildAsset`.
 
 ## History
 

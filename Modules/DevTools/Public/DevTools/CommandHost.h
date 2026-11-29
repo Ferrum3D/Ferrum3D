@@ -1,6 +1,7 @@
 #pragma once
 #include <Core/Memory/LinearAllocator.h>
 #include <Core/Threading/SpinLock.h>
+#include <DevTools/AssetBuildService.h>
 #include <DevTools/CommandContext.h>
 #include <DevTools/CommandRegistry.h>
 #include <DevTools/SelectionDocument.h>
@@ -71,6 +72,11 @@ namespace FE::Commands
             return m_world;
         }
 
+        [[nodiscard]] const WorldDocument& GetWorld() const
+        {
+            return m_world;
+        }
+
         [[nodiscard]] SelectionDocument& GetSelection()
         {
             return m_selection;
@@ -84,6 +90,17 @@ namespace FE::Commands
         [[nodiscard]] OpRegistry& GetOps()
         {
             return m_ops;
+        }
+
+        //! @brief Borrow the service that builds changed asset files; null leaves them unbuilt.
+        void SetAssetBuildService(AssetBuildService* service)
+        {
+            m_assetBuildService = service;
+        }
+
+        [[nodiscard]] AssetBuildService* GetAssetBuildService() const
+        {
+            return m_assetBuildService;
         }
 
         //! @brief Message of the last failed command, also logged; cleared by the next successful one.
@@ -124,6 +141,7 @@ namespace FE::Commands
         std::atomic<uint32_t> m_nextInteraction = 1;
         InteractionID m_openInteraction;
         festd::string m_lastError;
+        AssetBuildService* m_assetBuildService = nullptr;
     };
 
 
@@ -139,8 +157,14 @@ namespace FE::Commands
         void OnWorldUnloading(Framework::EntityWorld& world) override;
         void BeforeWorldUpdate(Framework::EntityWorld& world) override;
 
+        [[nodiscard]] bool IsAttached() const
+        {
+            return m_isAttached;
+        }
+
     private:
         CommandHost* m_host = nullptr;
+        bool m_isAttached = false;
     };
 
 

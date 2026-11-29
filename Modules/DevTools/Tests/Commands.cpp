@@ -1,3 +1,5 @@
+#include <Core/IO/AssetFile.h>
+#include <Core/IO/BaseIO.h>
 #include <DevTools/BuiltinCommands.h>
 #include <DevTools/CommandHost.h>
 #include <DevTools/ValuePathText.h>
@@ -390,4 +392,86 @@ TEST_F(CommandFixture, ByteBudgetEvictsTheOldestTransactions)
     EXPECT_GT(undone, 0u);
     EXPECT_LT(undone, 34u);
     EXPECT_NE(GetTranslation(kRoot), Vector3(31, 0, 0));
+}
+
+
+namespace
+{
+    struct CountingBuilder final : public AssetBuildService
+    {
+        uint32_t m_builds = 0;
+        IO::Path m_lastAsset;
+
+        bool BuildAsset(const IO::Path& assetFile) override
+        {
+            ++m_builds;
+            m_lastAsset = assetFile;
+            return true;
+        }
+    };
+} // namespace
+
+
+TEST_F(CommandFixture, SaveWritesTheAuthoredWorldIntoItsAsset)
+{
+    Create(kRoot);
+    Create(kChild, kRoot);
+    ASSERT_TRUE(SetTranslation(kChild, Vector3(1, 2, 3)).IsSuccess());
+
+    const IO::Path directory = IO::Path(FE_DEVTOOLS_TEST_OUTPUT) / Fmt::Format("{}", Uuid::Random());
+    ASSERT_EQ(IO::Directory::Create(directory), IO::ResultCode::kSuccess);
+    const IO::Path path = directory / "World.asset";
+
+    Framework::EntityWorldAsset source;
+    source.m_systems.push_back(Uuid::Random());
+
+    IO::AssetFile file;
+    IO::AssetFileArtifact& artifact = file.m_artifacts.emplace_back();
+    artifact.m_name = "World";
+    artifact.m_assetId = Uuid::Random();
+    artifact.m_assetTypeId = Rtti::GetTypeID<Framework::EntityWorldAsset>();
+    artifact.m_buildSettings.Emplace<Framework::EntityWorldAsset>(source);
+    ASSERT_TRUE(IO::SaveAssetDefinition(path, file));
+
+    CountingBuilder builder;
+    m_host.SetAssetBuildService(&builder);
+    m_host.GetWorld().SetSource(path, artifact.m_assetId, source);
+    EXPECT_TRUE(m_host.GetHistory().IsDirty());
+
+    ASSERT_TRUE(Run(SaveWorldCommand{}).IsSuccess()) << m_host.GetLastError().data();
+    EXPECT_FALSE(m_host.GetHistory().IsDirty());
+    EXPECT_EQ(builder.m_builds, 1u);
+    EXPECT_EQ(builder.m_lastAsset, path);
+
+    IO::AssetFile saved;
+    ASSERT_TRUE(IO::LoadAssetDefinition(path, saved));
+    ASSERT_EQ(saved.m_artifacts.size(), 1u);
+    const auto* definition = saved.m_artifacts.front().m_buildSettings.TryGet<Framework::EntityWorldAsset>();
+    ASSERT_NE(definition, nullptr);
+    EXPECT_EQ(definition->m_systems, source.m_systems);
+    ASSERT_EQ(definition->m_registries.size(), 1u);
+    EXPECT_EQ(definition->m_registries.front().m_key, m_registry.GetKey());
+
+    const auto& entities = definition->m_registries.front().m_entities.m_entities;
+    ASSERT_EQ(entities.size(), 2u);
+    EXPECT_EQ(entities[0].m_uuid, kRoot);
+    EXPECT_EQ(entities[1].m_uuid, kChild);
+    EXPECT_EQ(entities[1].m_parentUuid, kRoot);
+    const auto* transform = entities[1].m_components.front().TryGet<TransformComponent>();
+    ASSERT_NE(transform, nullptr);
+    EXPECT_EQ(transform->m_local.Translation(), Vector3(1, 2, 3));
+
+    // Edits after saving make the world dirty until they are undone.
+    ASSERT_TRUE(SetTranslation(kChild, Vector3(4, 5, 6)).IsSuccess());
+    EXPECT_TRUE(m_host.GetHistory().IsDirty());
+    ASSERT_TRUE(m_host.Undo().IsSuccess());
+    EXPECT_FALSE(m_host.GetHistory().IsDirty());
+}
+
+
+TEST_F(CommandFixture, SaveRequiresASourceAsset)
+{
+    Create(kRoot);
+    EXPECT_FALSE(Run(SaveWorldCommand{}).IsSuccess());
+    EXPECT_TRUE(m_host.GetHistory().IsDirty());
 }

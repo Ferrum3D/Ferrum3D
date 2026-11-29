@@ -67,6 +67,12 @@ namespace FE::GameFramework
             return m_worldLoadPending;
         }
 
+        //! @brief Asset of the current world; null for the empty world created without one.
+        [[nodiscard]] IO::AssetID GetWorldAsset() const
+        {
+            return m_worldAsset;
+        }
+
         //! @brief Borrow an extension until it is removed; extensions attach before Run and detach after Shutdown.
         void AddExtension(ApplicationExtension& extension);
         void RemoveExtension(ApplicationExtension& extension);
@@ -115,6 +121,8 @@ namespace FE::GameFramework
         festd::unique_ptr<Graphics::ImGuiRenderer> m_imguiRenderer;
         festd::unique_ptr<Framework::EntityWorldInstance> m_world;
         IO::AssetRequest m_worldRequest;
+        IO::AssetID m_requestedWorld = IO::AssetID::kNull;
+        IO::AssetID m_worldAsset = IO::AssetID::kNull;
         festd::inline_string m_worldLoadError;
         bool m_worldDefinitionLoaded = false;
         bool m_worldLoadPending = false;

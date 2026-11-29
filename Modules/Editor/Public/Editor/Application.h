@@ -44,7 +44,17 @@ namespace FE::Editor
         virtual void DrawGameEditorWindows() {}
 
     private:
+        //! Builds saved assets into the editor's asset directory with the asset pipeline.
+        struct AssetPipelineService final : public Commands::AssetBuildService
+        {
+            IO::Path m_outputDirectory;
+
+            bool BuildAsset(const IO::Path& assetFile) override;
+        };
+
         Graphics::View* GetEditorView();
+        void UpdateWindowTitle();
+        [[nodiscard]] bool CanSave() const;
         void EnqueueGizmoEdit(bool isDragging);
         void EndInspectorInteraction();
         void DrawEditMenu();
@@ -60,6 +70,11 @@ namespace FE::Editor
 
         Commands::CommandHost m_commands;
         Commands::CommandHostExtension m_commandExtension{ m_commands };
+        AssetPipelineService m_assetPipeline;
+        //! The opened world's definition as stored in its asset, before the editor added its systems and services.
+        Framework::EntityWorldAsset m_sourceDefinition;
+        festd::string m_worldName;
+        festd::string m_windowTitle;
         Commands::InteractionID m_inspectorInteraction;
         Commands::InteractionID m_gizmoInteraction;
         AssetBrowser m_assets;

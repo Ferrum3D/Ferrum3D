@@ -208,6 +208,100 @@ namespace FE::Commands
 
 namespace FE::Commands
 {
+    const Rtti::TypeID SaveWorldCommand::TypeID = Rtti::TypeID{
+        0x2f, 0xd7, 0x5a, 0x95, 0x51, 0x8f, 0x4a, 0x43, 0xb8, 0xdf, 0x3c, 0x70, 0xc8, 0x3a, 0x5d, 0x6b,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_2fd75a95518f4a43b8df3c70c83a5d6b(SaveWorldCommand* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[2 * sizeof(Rtti::TypeID)] = {
+                0x2f, 0xd7, 0x5a, 0x95, 0x51, 0x8f, 0x4a, 0x43,
+                0xb8, 0xdf, 0x3c, 0x70, 0xc8, 0x3a, 0x5d, 0x6b, // FE::Commands::SaveWorldCommand (this type)
+                0x6b, 0xed, 0x98, 0x57, 0xb3, 0x51, 0x49, 0xaf,
+                0xaa, 0x4a, 0x09, 0x24, 0x0c, 0x83, 0xac, 0x56, // FE::Commands::Command
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 1 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::Commands::Command*>(thisPtr);
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_2fd75a95518f4a43b8df3c70c83a5d6b()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& SaveWorldCommand::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_2fd75a95518f4a43b8df3c70c83a5d6b();
+    }
+
+    void* FE_VECTORCALL SaveWorldCommand::RTTI_TryCast(const Rtti::TypeID typeID)
+    {
+        return RTTI_TryCastImpl_2fd75a95518f4a43b8df3c70c83a5d6b(this, typeID);
+    }
+
+    const void* FE_VECTORCALL SaveWorldCommand::RTTI_TryCast(const Rtti::TypeID typeID) const
+    {
+        return RTTI_TryCastImpl_2fd75a95518f4a43b8df3c70c83a5d6b(const_cast<SaveWorldCommand*>(this), typeID);
+    }
+    void SaveWorldCommand::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_2fd75a95518f4a43b8df3c70c83a5d6b();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0x2f, 0xd7, 0x5a, 0x95, 0x51, 0x8f, 0x4a, 0x43,
+            0xb8, 0xdf, 0x3c, 0x70, 0xc8, 0x3a, 0x5d, 0x6b, // FE::Commands::SaveWorldCommand
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 1 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
+            0x6b, 0xed, 0x98, 0x57, 0xb3, 0x51, 0x49, 0xaf,
+            0xaa, 0x4a, 0x09, 0x24, 0x0c, 0x83, 0xac, 0x56, // FE::Commands::Command
+        };
+        static constexpr auto kAttributeValues = Commands::Name("world.save")
+            + Commands::Description("Save the world into the asset it was loaded from")
+            + Commands::Flags(Commands::CommandFlags::kNoHistory);
+        static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_build = {};
+
+        static const festd::array<Rtti::FieldInfo, 1> kFields = {
+            Rtti::ReflectionContext::CreateFieldInfo("m_build",
+                                                     &SaveWorldCommand::m_build,
+                                                     kAttributes_m_build,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        };
+
+        context.ReflectClass<SaveWorldCommand>(typeInstance,
+                                               Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                               "FE::Commands::SaveWorldCommand",
+                                               kBaseClassTypeIDs,
+                                               kAttributes,
+                                               kFields,
+                                               Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return static_cast<SaveWorldCommand*>(instance)->RTTI_TryCast(target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_2fd75a95518f4a43b8df3c70c83a5d6b(&SaveWorldCommand::Reflect);
+} // namespace FE::Commands
+
+
+namespace FE::Commands
+{
     const Rtti::TypeID SetActiveCommand::TypeID = Rtti::TypeID{
         0x4a, 0x6b, 0x9e, 0x46, 0x6d, 0xf7, 0x44, 0x14, 0x9b, 0xf6, 0x39, 0x6b, 0xaf, 0xb7, 0x79, 0xcf,
     };

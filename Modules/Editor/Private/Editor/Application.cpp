@@ -1,4 +1,6 @@
-﻿#include <Core/IO/Artifact.h>
+﻿#include <AssetBuilder/AssetPipeline.h>
+#include <AssetBuilder/Reflection.gen.h>
+#include <Core/IO/Artifact.h>
 #include <Core/Utils/Icons.h>
 #include <DevTools/BuiltinCommands.h>
 #include <Editor/Application.h>
@@ -94,6 +96,8 @@ namespace FE::Editor
 
         // The extension attaches the host to every world this application opens and drains it before world updates.
         AddExtension(m_commandExtension);
+        m_assetPipeline.m_outputDirectory = m_assetDirectory;
+        m_commands.SetAssetBuildService(&m_assetPipeline);
 
         auto editorSettings = settings;
         editorSettings.m_startPaused = true;
@@ -111,8 +115,20 @@ namespace FE::Editor
     }
 
 
+    bool Application::AssetPipelineService::BuildAsset(const IO::Path& assetFile)
+    {
+        CallLinkerAnchor_AssetBuilder();
+
+        AssetBuilder::BuildAssetSettings settings;
+        settings.m_assetFile = assetFile;
+        settings.m_outputDirectory = m_outputDirectory;
+        return AssetBuilder::BuildAsset(settings);
+    }
+
+
     void Application::PrepareWorldDefinition(Framework::EntityWorldAsset& definition)
     {
+        m_sourceDefinition = definition;
         RequireService<Framework::WorldTimeService>(definition);
         RequireService<Input::WorldInputService>(definition);
         RequireService<GameFramework::WorldGraphicsSceneService>(definition);
@@ -175,6 +191,39 @@ namespace FE::Editor
 
         // Startup may still be waiting for world assets; normal paused updates continue its lifecycle.
         world.CommitBootstrap();
+
+        // Saving needs the asset file of the world, which the asset browser knows.
+        m_worldName.clear();
+        for (const AssetEntry& asset : m_assets.GetAssets())
+        {
+            if (asset.m_id != GetWorldAsset())
+                continue;
+
+            m_commands.GetWorld().SetSource(asset.m_path, asset.m_id, m_sourceDefinition);
+            m_worldName = asset.m_name;
+            Logger::LogInfo("Editing {}", asset.m_path);
+            break;
+        }
+    }
+
+
+    bool Application::CanSave() const
+    {
+        return m_commandExtension.IsAttached() && m_commands.GetWorld().HasSource();
+    }
+
+
+    void Application::UpdateWindowTitle()
+    {
+        const char* applicationName = Env::GetApplicationInfo().m_name;
+        const bool isDirty = CanSave() && m_commands.GetHistory().IsDirty();
+        festd::string title = m_worldName.empty() ? festd::string(applicationName)
+                                                  : Fmt::Format("{}{} - {}", m_worldName, isDirty ? "*" : "", applicationName);
+        if (title == m_windowTitle)
+            return;
+
+        m_windowTitle = std::move(title);
+        m_mainWindow->SetTitle(m_windowTitle);
     }
 
 
@@ -691,12 +740,17 @@ namespace FE::Editor
             ApplyTheme(m_uiScale);
         }
 
+        UpdateWindowTitle();
+
         if (ImGui::BeginMainMenuBar())
         {
             if (ImGui::BeginMenu("File"))
             {
                 if (ImGui::MenuItem(FE_ICON_OPEN " Open...", "Ctrl+O"))
                     m_openWorldDialog = true;
+
+                if (ImGui::MenuItem(FE_ICON_SAVE " Save", "Ctrl+S", false, CanSave()))
+                    m_commands.Enqueue(Commands::SaveWorldCommand{});
 
                 if (ImGui::MenuItem(FE_ICON_REFRESH " Refresh Assets"))
                     m_assets.Refresh(m_assetDirectory);
@@ -717,6 +771,9 @@ namespace FE::Editor
         // Routed shortcuts are not delivered while a text field owns the keyboard.
         if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_O, ImGuiInputFlags_RouteGlobal))
             m_openWorldDialog = true;
+
+        if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_S, ImGuiInputFlags_RouteGlobal) && CanSave())
+            m_commands.Enqueue(Commands::SaveWorldCommand{});
 
         if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Z, ImGuiInputFlags_RouteGlobal))
             m_commands.Enqueue(Commands::UndoCommand{});

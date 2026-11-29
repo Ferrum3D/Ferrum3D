@@ -33,6 +33,7 @@ namespace FE::Input
         {
             Context context;
             context.m_definition = definition;
+            context.m_isConfigured = true;
             m_contexts.push_back(std::move(context));
         }
 
@@ -42,7 +43,14 @@ namespace FE::Input
 
     WorldInputService::Configuration WorldInputService::CaptureConfiguration() const
     {
-        return { GetContexts() };
+        Configuration configuration;
+        for (const Context& context : m_contexts)
+        {
+            if (context.m_isConfigured)
+                configuration.m_contexts.push_back(context.m_definition);
+        }
+
+        return configuration;
     }
 
 
