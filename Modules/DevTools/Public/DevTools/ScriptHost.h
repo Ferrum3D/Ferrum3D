@@ -64,7 +64,11 @@ namespace FE::Commands
         void Evaluate(festd::string_view input);
 
         //! @brief Start a script now and run it until it first waits; the name labels its undo steps.
-        Scripting::ScriptID Run(festd::string_view name, festd::string_view source, festd::string& error);
+        Scripting::ScriptID Run(festd::string_view name, festd::string_view source, festd::string& error,
+                                Source origin = Source::kScript);
+
+        //! @brief Start a script that calls a function referenced with lua_ref, e.g. from a key binding file.
+        Scripting::ScriptID RunFunction(festd::string_view name, int32_t functionReference, Source origin, festd::string& error);
 
         //! @brief Start a script file, "@alias/name" or a path, with arguments passed as its "..." values.
         Scripting::ScriptID RunFile(festd::string_view path, festd::string& error);
@@ -140,6 +144,8 @@ namespace FE::Commands
 
         Scripting::ScriptID Start(festd::string_view name, festd::string_view source, Source origin, bool printsResults,
                                   int32_t argumentCount, festd::string& error, festd::span<const festd::string_view> arguments);
+        Scripting::ScriptID Launch(Scripting::ScriptID script, festd::string_view name, Source origin, bool printsResults,
+                                   festd::span<const festd::string_view> arguments, festd::string& error);
         void PrintResults(Scripting::ScriptID script);
         ScriptRecord* FindRecord(Scripting::ScriptID script);
         const ScriptRecord* FindRecord(Scripting::ScriptID script) const;

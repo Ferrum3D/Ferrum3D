@@ -287,6 +287,30 @@ namespace FE::Scripting
             return {};
         }
 
+        return AddScript(name, thread, reference);
+    }
+
+
+    ScriptID VM::StartFunction(const festd::string_view name, const int32_t functionReference, festd::string& error)
+    {
+        lua_State* thread = lua_newthread(m_state);
+        const int32_t reference = lua_ref(m_state, -1);
+        lua_pop(m_state, 1);
+
+        lua_getref(thread, functionReference);
+        if (!lua_isfunction(thread, -1))
+        {
+            lua_unref(m_state, reference);
+            error = "the reference does not name a function";
+            return {};
+        }
+
+        return AddScript(name, thread, reference);
+    }
+
+
+    ScriptID VM::AddScript(const festd::string_view name, lua_State* thread, const int32_t reference)
+    {
         Script script;
         script.m_id = ScriptID{ m_nextScript++ };
         script.m_thread = thread;

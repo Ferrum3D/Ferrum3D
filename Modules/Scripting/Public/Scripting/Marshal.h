@@ -7,6 +7,9 @@ struct lua_State;
 
 namespace FE::Scripting
 {
+    //! @brief A Luau string as a UTF-8 view, valid while the value stays on the stack; false for other values and invalid UTF-8.
+    bool ToStringView(lua_State* state, int32_t index, festd::string_view& result);
+
     //! @brief Script name of a reflected field: without "m_" and with a lowercase first letter, e.g. "castShadows".
     festd::ascii_view GetFieldName(festd::ascii_view fieldName, festd::span<char> buffer);
 

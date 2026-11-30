@@ -89,6 +89,12 @@ namespace FE::Commands
         //! @brief Load the input history and save it after every submission; an empty path keeps it in memory.
         void SetHistoryFile(const IO::Path& path);
 
+        //! @brief Whether the window or one of its children had focus when it was last drawn.
+        [[nodiscard]] bool IsFocused() const
+        {
+            return m_isFocused;
+        }
+
         //! @brief Give the input line keyboard focus the next time the window is drawn.
         void FocusInput()
         {
@@ -135,5 +141,6 @@ namespace FE::Commands
         bool m_autoScroll = true;
         bool m_scrollToBottom = false;
         bool m_focusInput = true;
+        bool m_isFocused = false;
     };
 } // namespace FE::Commands

@@ -170,11 +170,14 @@ namespace FE::Commands
         Update();
 
         ImGui::SetNextWindowSize(ImVec2(720.0f, 360.0f), ImGuiCond_FirstUseEver);
+        m_isFocused = false;
         if (!ImGui::Begin(title, isOpen))
         {
             ImGui::End();
             return;
         }
+
+        m_isFocused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
 
         DrawToolbar();
         ImGui::Separator();

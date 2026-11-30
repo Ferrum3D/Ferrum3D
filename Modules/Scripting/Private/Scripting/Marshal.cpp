@@ -123,22 +123,6 @@ namespace FE::Scripting
         }
 
 
-        //! @brief A Luau string as a UTF-8 view; false for other values and invalid UTF-8.
-        bool ToStringView(lua_State* state, const int32_t index, festd::string_view& result)
-        {
-            if (lua_type(state, index) != LUA_TSTRING)
-                return false;
-
-            size_t length = 0;
-            const char* text = lua_tolstring(state, index, &length);
-            if (!UTF8::IsValid(text, static_cast<uint32_t>(length)))
-                return false;
-
-            result = festd::string_view{ text, static_cast<uint32_t>(length) };
-            return true;
-        }
-
-
         void PushName(lua_State* state, const festd::ascii_view name)
         {
             lua_pushlstring(state, name.data(), name.size());
@@ -1191,6 +1175,21 @@ namespace FE::Scripting
             return true;
         }
     } // namespace
+
+
+    bool ToStringView(lua_State* state, const int32_t index, festd::string_view& result)
+    {
+        if (lua_type(state, index) != LUA_TSTRING)
+            return false;
+
+        size_t length = 0;
+        const char* text = lua_tolstring(state, index, &length);
+        if (!UTF8::IsValid(text, static_cast<uint32_t>(length)))
+            return false;
+
+        result = festd::string_view{ text, static_cast<uint32_t>(length) };
+        return true;
+    }
 
 
     festd::ascii_view GetFieldName(const festd::ascii_view fieldName, const festd::span<char> buffer)

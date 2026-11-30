@@ -9,6 +9,7 @@
 #include <Editor/Gizmos.h>
 #include <Editor/InputAssets.h>
 #include <Editor/Theme.h>
+#include <Framework/Application/Core/PlatformEvent.h>
 #include <Framework/Application/Core/PlatformMonitor.h>
 #include <Framework/Entities/WorldTimeService.h>
 #include <Framework/Input/WorldInputService.h>
@@ -107,6 +108,8 @@ namespace FE::Editor
         AddExtension(*m_scripts);
         m_console = festd::make_unique<Commands::ConsoleWindow>(m_consoleSink, *m_scripts);
         m_console->SetHistoryFile("editor-console-history.txt");
+        m_keyBindings = festd::make_unique<Commands::KeyBindings>(*m_scripts);
+        RegisterKeyBindings();
 
         auto editorSettings = settings;
         editorSettings.m_startPaused = true;
@@ -294,6 +297,98 @@ namespace FE::Editor
     }
 
 
+    void Application::RegisterKeyBindings()
+    {
+        Commands::KeyBindings& bindings = *m_keyBindings;
+        bindings.AddAction("world.open", [this] {
+            m_openWorldDialog = true;
+        });
+        bindings.AddAction("console.toggle", [this] {
+            m_consoleVisible = !m_consoleVisible;
+            if (m_consoleVisible)
+                m_console->FocusInput();
+        });
+
+        const Env::Name global{ "global" };
+        bindings.Bind(global, "Ctrl+Z", "history.undo");
+        bindings.Bind(global, "Ctrl+Y", "history.redo");
+        bindings.Bind(global, "Ctrl+Shift+Z", "history.redo");
+        bindings.Bind(global, "Ctrl+S", "world.save", "world.canSave");
+        bindings.Bind(global, "Ctrl+O", "world.open");
+        bindings.Bind(global, "`", "console.toggle");
+
+        constexpr festd::string_view kDestroySelection = "entity.destroy(sel())";
+        for (const char* context : { "hierarchy", "viewport" })
+        {
+            bindings.SetLayer(Env::Name{ context }, 10);
+            bindings.Bind(Env::Name{ context }, "Delete", kDestroySelection, "selection.any", "Destroy entity");
+        }
+
+        // An open popup owns the keyboard.
+        bindings.SetLayer(Env::Name{ "popup" }, 1000, true);
+
+        constexpr festd::string_view kOverrideFile = "editor-keybindings.luau";
+        if (!IO::File::Exists(kOverrideFile))
+            return;
+
+        festd::string error;
+        if (!bindings.LoadOverrideFile(IO::Path{ kOverrideFile }, error))
+            Logger::LogError("{}", error);
+    }
+
+
+    void Application::UpdateKeyBindings()
+    {
+        Commands::KeyContext& context = m_keyBindings->GetContext();
+        context.Clear();
+        context.m_isTextInput = ImGui::GetIO().WantTextInput;
+
+        const auto addTag = [&context](const bool isActive, const char* tag) {
+            if (isActive)
+                context.AddTag(Env::Name{ tag });
+        };
+
+        addTag(m_viewportFocused, "viewport");
+        addTag(m_worldFocused, "hierarchy");
+        addTag(m_entityFocused, "inspector");
+        addTag(m_consoleVisible && m_console->IsFocused(), "console");
+        addTag(ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId), "popup");
+
+        const uint32_t selected = m_commands.GetSelection().GetSelection().size();
+        context.SetFact("selection.any", selected > 0);
+        context.SetFact("selection.single", selected == 1);
+        context.SetFact("selection.count", static_cast<double>(selected));
+        context.SetFact("viewport.focused", m_viewportFocused);
+        context.SetFact("viewport.hovered", m_viewportHovered);
+        context.SetFact("world.canSave", CanSave());
+
+        for (const Framework::Core::PlatformEvent& event : m_platformApplication->GetEvents())
+        {
+            const bool isKey = event.m_type == Framework::Core::PlatformEventType::kKeyboardKeyDown
+                || event.m_type == Framework::Core::PlatformEventType::kKeyboardKeyUp;
+            if (event.m_type == Framework::Core::PlatformEventType::kWindowUnfocus)
+            {
+                // Releases of keys held now go to other windows.
+                m_pendingKeys.clear();
+                m_keyBindings->ReleaseKeys();
+            }
+            else if (isKey)
+            {
+                const bool isDown = event.m_type == Framework::Core::PlatformEventType::kKeyboardKeyDown;
+                m_pendingKeys.push_back({ event.m_keyboardKeyPayload.m_key, isDown });
+            }
+        }
+    }
+
+
+    festd::string Application::GetShortcut(const festd::string_view run) const
+    {
+        festd::string shortcut;
+        m_keyBindings->FindShortcut(run, shortcut);
+        return shortcut;
+    }
+
+
     void Application::UpdateStartupScript()
     {
         if (!m_startupScriptID.IsValid())
@@ -329,6 +424,10 @@ namespace FE::Editor
     void Application::BeforeWorldUpdate()
     {
         UpdateStartupScript();
+
+        // Bindings run commands and scripts, so they wait for the safe point after the UI frame that saw the keys.
+        m_keyBindings->Dispatch(m_pendingKeys);
+        m_pendingKeys.clear();
 
         // The frame loop already joined scene reads; view modules finished pass setup before the scene was released.
         auto* view = GetEditorView();
@@ -434,24 +533,18 @@ namespace FE::Editor
 
                 ImGui::EndPopup();
             }
-
-            const Uuid selected = m_commands.GetSelection().GetPrimary();
-            const bool canDestroy = selected != Uuid::kNull && ImGui::IsWindowFocused();
-            if (canDestroy && ImGui::Shortcut(ImGuiKey_Delete))
-            {
-                Commands::DestroyEntityCommand command;
-                command.m_entity = selected;
-                m_commands.Enqueue(std::move(command));
-            }
         }
 
+        m_worldFocused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
         ImGui::End();
     }
 
 
     void Application::DrawEntityWindow()
     {
-        if (ImGui::Begin("Entity"))
+        const bool isEntityWindowVisible = ImGui::Begin("Entity");
+        m_entityFocused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
+        if (isEntityWindowVisible)
         {
             if (auto* entity = GetWorld().Find(m_commands.GetSelection().GetPrimary(), false))
             {
@@ -702,10 +795,10 @@ namespace FE::Editor
     void Application::DrawEditMenu()
     {
         const Commands::History& history = m_commands.GetHistory();
-        if (ImGui::MenuItem(FE_ICON_UNDO " Undo", "Ctrl+Z", false, history.CanUndo()))
+        if (ImGui::MenuItem(FE_ICON_UNDO " Undo", GetShortcut("history.undo").c_str(), false, history.CanUndo()))
             m_commands.Enqueue(Commands::UndoCommand{});
 
-        if (ImGui::MenuItem(FE_ICON_REDO " Redo", "Ctrl+Y", false, history.CanRedo()))
+        if (ImGui::MenuItem(FE_ICON_REDO " Redo", GetShortcut("history.redo").c_str(), false, history.CanRedo()))
             m_commands.Enqueue(Commands::RedoCommand{});
 
         ImGui::Separator();
@@ -715,7 +808,8 @@ namespace FE::Editor
 
     void Application::DrawWindowMenu()
     {
-        if (ImGui::MenuItem(FE_ICON_CONSOLE " Console", nullptr, &m_consoleVisible) && m_consoleVisible)
+        if (ImGui::MenuItem(FE_ICON_CONSOLE " Console", GetShortcut("console.toggle").c_str(), &m_consoleVisible)
+            && m_consoleVisible)
             m_console->FocusInput();
 
         ImGui::MenuItem(FE_ICON_HISTORY " History", nullptr, &m_historyVisible);
@@ -805,10 +899,10 @@ namespace FE::Editor
         {
             if (ImGui::BeginMenu("File"))
             {
-                if (ImGui::MenuItem(FE_ICON_OPEN " Open...", "Ctrl+O"))
+                if (ImGui::MenuItem(FE_ICON_OPEN " Open...", GetShortcut("world.open").c_str()))
                     m_openWorldDialog = true;
 
-                if (ImGui::MenuItem(FE_ICON_SAVE " Save", "Ctrl+S", false, CanSave()))
+                if (ImGui::MenuItem(FE_ICON_SAVE " Save", GetShortcut("world.save").c_str(), false, CanSave()))
                     m_commands.Enqueue(Commands::SaveWorldCommand{});
 
                 if (ImGui::MenuItem(FE_ICON_REFRESH " Refresh Assets"))
@@ -832,21 +926,6 @@ namespace FE::Editor
             DrawGameEditorMenu();
             ImGui::EndMainMenuBar();
         }
-
-        // Routed shortcuts are not delivered while a text field owns the keyboard.
-        if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_O, ImGuiInputFlags_RouteGlobal))
-            m_openWorldDialog = true;
-
-        if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_S, ImGuiInputFlags_RouteGlobal) && CanSave())
-            m_commands.Enqueue(Commands::SaveWorldCommand{});
-
-        if (ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Z, ImGuiInputFlags_RouteGlobal))
-            m_commands.Enqueue(Commands::UndoCommand{});
-
-        const bool redoPressed = ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Y, ImGuiInputFlags_RouteGlobal);
-        const bool shiftRedoPressed = ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z, ImGuiInputFlags_RouteGlobal);
-        if (redoPressed || shiftRedoPressed)
-            m_commands.Enqueue(Commands::RedoCommand{});
 
         const ImGuiID dock = ImGui::GetID("FerrumEditorDock2");
         const bool needsLayout = ImGui::DockBuilderGetNode(dock) == nullptr;
@@ -892,6 +971,8 @@ namespace FE::Editor
             m_viewportHovered = false;
             m_viewportFocused = false;
         }
+
+        UpdateKeyBindings();
 
         m_imgui->SetInputPassthrough(m_viewportHovered, m_viewportHovered && m_viewportFocused);
     }

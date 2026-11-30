@@ -15,6 +15,8 @@ namespace FE::Commands
 {
     namespace
     {
+        using Scripting::ToStringView;
+
         constexpr int32_t kEntityTag = festd::to_underlying(Scripting::UserdataTag::kEntity);
         constexpr uint32_t kMaxRecords = 64;
         constexpr uint32_t kMaxNameSize = 128;
@@ -231,21 +233,6 @@ declare function transaction(label: string, body: () -> ()): ()
         [[nodiscard]] festd::ascii_view ToView(const Env::Name name)
         {
             return name.IsValid() ? festd::ascii_view{ name } : festd::ascii_view{};
-        }
-
-
-        bool ToStringView(lua_State* state, const int32_t index, festd::string_view& result)
-        {
-            if (lua_type(state, index) != LUA_TSTRING)
-                return false;
-
-            size_t length = 0;
-            const char* text = lua_tolstring(state, index, &length);
-            if (!UTF8::IsValid(text, static_cast<uint32_t>(length)))
-                return false;
-
-            result = festd::string_view{ text, static_cast<uint32_t>(length) };
-            return true;
         }
 
 
@@ -1176,9 +1163,21 @@ declare function transaction(label: string, body: () -> ()): ()
     }
 
 
-    Scripting::ScriptID ScriptHost::Run(const festd::string_view name, const festd::string_view source, festd::string& error)
+    Scripting::ScriptID ScriptHost::Run(const festd::string_view name, const festd::string_view source, festd::string& error,
+                                        const Source origin)
     {
-        return Start(name, source, Source::kScript, false, 0, error, {});
+        return Start(name, source, origin, false, 0, error, {});
+    }
+
+
+    Scripting::ScriptID ScriptHost::RunFunction(const festd::string_view name, const int32_t functionReference,
+                                                const Source origin, festd::string& error)
+    {
+        const Scripting::ScriptID script = m_vm->StartFunction(name, functionReference, error);
+        if (!script.IsValid())
+            return {};
+
+        return Launch(script, name, origin, false, {}, error);
     }
 
 
@@ -1199,6 +1198,15 @@ declare function transaction(label: string, body: () -> ()): ()
         if (!script.IsValid())
             return {};
 
+        FE_Assert(argumentCount == static_cast<int32_t>(arguments.size()));
+        return Launch(script, name, origin, printsResults, arguments, error);
+    }
+
+
+    Scripting::ScriptID ScriptHost::Launch(const Scripting::ScriptID script, const festd::string_view name, const Source origin,
+                                           const bool printsResults, const festd::span<const festd::string_view> arguments,
+                                           festd::string& error)
+    {
         ScriptRecord& record = m_records.push_back();
         record.m_script = script;
         record.m_source = origin;
@@ -1209,7 +1217,7 @@ declare function transaction(label: string, body: () -> ()): ()
         for (const festd::string_view argument : arguments)
             lua_pushlstring(thread, argument.data(), argument.size());
 
-        const Scripting::RunStatus status = m_vm->Resume(script, argumentCount, error);
+        const Scripting::RunStatus status = m_vm->Resume(script, static_cast<int32_t>(arguments.size()), error);
         if (status != Scripting::RunStatus::kYielded)
             m_vm->Release(script);
 

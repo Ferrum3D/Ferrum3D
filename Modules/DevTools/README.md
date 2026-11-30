@@ -68,6 +68,42 @@ the "Console" window. `DevClientExtension` gives development game clients a comm
 overlay toggled with `` ` ``; it exposes only commands flagged `kRuntime`. `ferrum run` attaches it through the
 `FerrumCli::LaunchLayer` that `FerrumCli::LinkTools` registers.
 
+## Key bindings
+
+`KeyBindings` (`DevTools/KeyBindings.h`) runs key chords such as `Ctrl+Shift+Z` against layers. A layer has a context tag,
+a priority and a modal flag; it is active while the application's `KeyContext` has its tag, and `global` layers always are.
+While a text field has keyboard focus (`KeyContext::m_isTextInput`), only `textInput` layers are. A press runs the first
+binding of the active layers, highest priority first, whose keys match and whose `when` holds; a modal layer stops the search.
+Held keys do not repeat.
+
+A binding's `run` is an action added with `AddAction` (native code such as `console.toggle`), a command name such as
+`history.undo`, or Luau source; binding files may also give a function. Commands and Luau run with `Source::kKeyBinding`, as
+one undo step labeled with the binding's label (or the command name). `when` is a Luau expression over the context's facts,
+e.g. `selection.any and viewport.focused`; it is evaluated only when its keys are pressed.
+
+`LoadOverrides` merges the layers a Luau file returns over the current ones: the same keys in the same context replace a
+binding and `run = false` removes it.
+
+```lua
+return {
+    { context = "global", bindings = {
+        { keys = "Ctrl+Y", run = false },
+        { keys = "F5", run = "world.save" },
+    }},
+    { context = "viewport", priority = 10, bindings = {
+        { keys = "F", when = "selection.single", label = "Raise", run = function()
+            sel():set("Transform", "local", { translation = vec(0, 2, 0) })
+        end },
+    }},
+}
+```
+
+The editor tags `viewport`, `hierarchy`, `inspector`, `console` and `popup` (a modal layer that blocks the others), sets the
+facts `selection.any`, `selection.single`, `selection.count`, `viewport.focused`, `viewport.hovered` and `world.canSave`, and
+loads `editor-keybindings.luau` from its working directory. It collects key events during its UI frame and dispatches them at
+the next world safe point. Default bindings: Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z, Ctrl+S, Ctrl+O, `` ` `` (console) and Delete in
+the World panel and the viewport.
+
 ## Execution
 
 `CommandHost` owns the history and the documents. Any thread may `Enqueue` a command; it is moved into a request buffer and runs

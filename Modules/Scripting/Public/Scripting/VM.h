@@ -135,6 +135,9 @@ namespace FE::Scripting
         //! @brief Compile source into a script that has not run yet; push its arguments onto GetThread before Resume.
         ScriptID Start(festd::string_view name, festd::string_view source, festd::string& error, EnvironmentID environment = {});
 
+        //! @brief Create a script that calls a function referenced with lua_ref; it keeps the function's globals.
+        ScriptID StartFunction(festd::string_view name, int32_t functionReference, festd::string& error);
+
         //! @brief Run a script until it yields, finishes or fails; finished and failed scripts stay until Release.
         RunStatus Resume(ScriptID script, int32_t argumentCount, festd::string& error);
 
@@ -204,6 +207,7 @@ namespace FE::Scripting
         VM() = default;
 
         bool Initialize(const VMDesc& desc);
+        ScriptID AddScript(festd::string_view name, lua_State* thread, int32_t reference);
         bool Compile(festd::string_view source, const festd::vector<char>*& bytecode, festd::string& error);
         bool ResolveModulePath(festd::string_view path, IO::Path& result, festd::string& error) const;
         Script* FindScriptByID(ScriptID script);

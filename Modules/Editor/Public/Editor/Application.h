@@ -2,6 +2,7 @@
 #include <Core/RTTI/Any.h>
 #include <DevTools/CommandHost.h>
 #include <DevTools/Console.h>
+#include <DevTools/KeyBindings.h>
 #include <DevTools/ScriptHost.h>
 #include <Editor/AssetBrowser.h>
 #include <Editor/CameraMovementSystem.h>
@@ -35,6 +36,15 @@ namespace FE::Editor
         [[nodiscard]] Commands::ScriptHost& GetScripts()
         {
             return *m_scripts;
+        }
+
+        //! @brief Contextual key bindings; exists after Initialize.
+        //!
+        //! Context tags are "global", "viewport", "hierarchy", "inspector", "console" and "popup"; facts are selection.any,
+        //! selection.single, selection.count, viewport.focused, viewport.hovered, world.canSave and textInput.
+        [[nodiscard]] Commands::KeyBindings& GetKeyBindings()
+        {
+            return *m_keyBindings;
         }
 
         //! @brief Run a script file once the first world is ready.
@@ -71,6 +81,9 @@ namespace FE::Editor
         void EnqueueGizmoEdit(bool isDragging);
         void EndInspectorInteraction();
         void UpdateStartupScript();
+        void RegisterKeyBindings();
+        void UpdateKeyBindings();
+        [[nodiscard]] festd::string GetShortcut(festd::string_view run) const;
         void DrawEditMenu();
         void DrawWindowMenu();
         void DrawHistoryWindow();
@@ -88,6 +101,9 @@ namespace FE::Editor
         Commands::ConsoleSink m_consoleSink;
         festd::unique_ptr<Commands::ScriptHost> m_scripts;
         festd::unique_ptr<Commands::ConsoleWindow> m_console;
+        festd::unique_ptr<Commands::KeyBindings> m_keyBindings;
+        //! Key events of the last UI frame, dispatched at the next safe point.
+        festd::inline_vector<Commands::KeyEvent, 16> m_pendingKeys;
         festd::string m_startupScript;
         Scripting::ScriptID m_startupScriptID;
         bool m_exitAfterStartupScript = false;
@@ -117,6 +133,8 @@ namespace FE::Editor
         bool m_openFailed = false;
         bool m_historyVisible = false;
         bool m_consoleVisible = true;
+        bool m_worldFocused = false;
+        bool m_entityFocused = false;
         char m_worldPath[1024]{};
         char m_entityName[256]{};
         Uuid m_entityNameOwner = Uuid::kNull;
