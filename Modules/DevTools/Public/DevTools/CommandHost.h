@@ -22,7 +22,8 @@ namespace FE::Commands
         CommandHost(const CommandHost&) = delete;
         CommandHost& operator=(const CommandHost&) = delete;
 
-        //! @brief Edit a world; detaching drops the history and the selection, because they refer to its entities.
+        //! @brief Edit a world; attaching and detaching drop the history, the selection and the queued requests, because they
+        //! refer to the entities of the previous world.
         void Attach(Framework::EntityWorld& world);
         void Detach();
 
@@ -145,6 +146,7 @@ namespace FE::Commands
         };
 
         void CloseInteraction();
+        void DiscardRequests();
         void ReleaseRequests(RequestBuffer& buffer);
         OpContext GetOpContext();
 

@@ -293,6 +293,26 @@ namespace FE::Graphics::Common
     }
 
 
+    void FrameGraph::AddCopyPass(const Core::BufferView& destination, const Core::TextureView& source)
+    {
+        const auto execute = [source, destination](Core::FrameGraphContext& context) {
+            context.Copy(destination, source);
+        };
+
+        const Core::TextureDesc& desc = source.GetBaseDesc();
+        FE_Assert(source.m_subresource.m_mipSliceCount == 1 && source.m_subresource.m_arraySize == 1);
+        FE_Assert(desc.m_dimension == Core::TextureDimension::k2D, "Texture copies to buffers support 2D textures");
+
+        auto* passDesc = AllocatePassData<InternalPassDesc::CopyTextureToBuffer>();
+        passDesc->m_destination = { destination, Core::BarrierSyncFlags::kCopy, Core::BarrierAccessFlags::kCopyDest };
+        passDesc->m_source = { source,
+                               Core::BarrierSyncFlags::kCopy,
+                               Core::BarrierAccessFlags::kCopySource,
+                               Core::BarrierLayout::kCopySource };
+        AddPass(Fmt::FixedFormat("Copy '{}' to '{}'", source.m_resource->GetName(), destination.GetName()), passDesc, execute);
+    }
+
+
     void FrameGraph::AddUploadCopy(const Core::BufferView& destination, const Core::BufferView& source)
     {
         EnsureUploadPasses();

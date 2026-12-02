@@ -10,9 +10,11 @@
 #include <Core/Base/PlatformInclude.h>
 #include <Core/IO/BaseIO.h>
 #include <Core/IO/FileStream.h>
+#include <Core/Logging/Logger.h>
 #include <Core/Strings/Encoding.h>
 #include <Core/Threading/Thread.h>
 #include <DevTools/DevClient.h>
+#include <DevTools/McpServer.h>
 #include <Editor/Application.h>
 
 namespace FE::FerrumCli
@@ -21,6 +23,11 @@ namespace FE::FerrumCli
     {
         //! Interval between polls of a running asset server.
         constexpr uint32_t kServerPollMilliseconds = 50;
+        //! Directory of MCP instance files, relative to the working directory of launched applications.
+        constexpr festd::string_view kMcpInstanceDirectory = ".ferrum/instances";
+        constexpr uint32_t kMcpLaunchPollMilliseconds = 250;
+        //! Three minutes, for a first launch that compiles shaders.
+        constexpr uint32_t kMcpLaunchAttempts = 720;
 
         std::atomic<bool> GStopRequested = false;
 
@@ -121,6 +128,241 @@ namespace FE::FerrumCli
         };
 
 
+        //! @brief Serves MCP from editors launched with --mcp.
+        struct EditorMcpLayer final : public LaunchLayer
+        {
+            void Attach(GameFramework::Application& application, const LaunchContext& context) override
+            {
+                const EditorOptions* options = context.m_command.GetExtension<EditorOptions>();
+                auto* editor = Rtti::Cast<Editor::Application*>(&application);
+                if (options == nullptr || !options->m_mcp || editor == nullptr)
+                    return;
+
+                editor->EnableMcp(IO::GetAbsolutePath(kMcpInstanceDirectory));
+            }
+
+            void Detach(GameFramework::Application&) override {}
+        };
+
+
+        struct McpInstance final
+        {
+            festd::string m_pipeName;
+            festd::string m_token;
+            uint32_t m_processID = 0;
+        };
+
+
+        [[nodiscard]] bool IsProcessRunning(const uint32_t processID)
+        {
+            const HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, processID);
+            if (process == nullptr)
+                return false;
+
+            const bool isRunning = WaitForSingleObject(process, 0) == WAIT_TIMEOUT;
+            CloseHandle(process);
+            return isRunning;
+        }
+
+
+        //! @brief The instance file of a running server, preferring a process; removes the files of exited processes.
+        bool FindMcpInstance(const IO::Path& directory, const uint32_t processID, McpInstance& result)
+        {
+            const IO::Path pattern = directory / "*.json";
+            const Str::Utf8ToUtf16 widePattern{ pattern.data(), pattern.size() };
+            WIN32_FIND_DATAW entry;
+            const HANDLE search = FindFirstFileW(widePattern.ToWideString(), &entry);
+            if (search == INVALID_HANDLE_VALUE)
+                return false;
+
+            bool isFound = false;
+            do
+            {
+                const Str::Utf16ToUtf8 name{ entry.cFileName };
+                const IO::Path file = directory / festd::string_view{ name.data(), name.size() };
+                McpInstance instance;
+                if (!Commands::McpServer::ReadInstanceFile(file, instance.m_pipeName, instance.m_token, instance.m_processID))
+                    continue;
+
+                if (!IsProcessRunning(instance.m_processID))
+                {
+                    IO::File::Delete(file);
+                    continue;
+                }
+
+                if (processID != 0 && instance.m_processID != processID)
+                    continue;
+
+                result = std::move(instance);
+                isFound = true;
+            }
+            while (!isFound && FindNextFileW(search, &entry));
+
+            FindClose(search);
+            return isFound;
+        }
+
+
+        //! @brief Start `ferrum editor --mcp` in a console of its own and wait for its instance file.
+        bool LaunchMcpEditor(const IO::Path& runtimeDirectory, const IO::Path& instanceDirectory, McpInstance& result)
+        {
+            wchar_t executable[MAX_PATH];
+            if (GetModuleFileNameW(nullptr, executable, MAX_PATH) == 0)
+                return false;
+
+            wchar_t commandLine[MAX_PATH + 64];
+            swprintf_s(commandLine, L"\"%s\" editor --mcp", executable);
+            const Str::Utf8ToUtf16 workingDirectory{ runtimeDirectory.data(), runtimeDirectory.size() };
+
+            // A console of its own keeps the editor's log out of this process's standard output, which carries the protocol.
+            STARTUPINFOW startup = {};
+            startup.cb = sizeof(startup);
+            startup.dwFlags = STARTF_USESHOWWINDOW;
+            startup.wShowWindow = SW_SHOWMINNOACTIVE;
+            PROCESS_INFORMATION process = {};
+            const BOOL isCreated = CreateProcessW(nullptr,
+                                                  commandLine,
+                                                  nullptr,
+                                                  nullptr,
+                                                  FALSE,
+                                                  CREATE_NEW_CONSOLE,
+                                                  nullptr,
+                                                  workingDirectory.ToWideString(),
+                                                  &startup,
+                                                  &process);
+            if (!isCreated)
+            {
+                IO::EPrintLn("Error: Cannot start the editor ({})", GetLastError());
+                return false;
+            }
+
+            CloseHandle(process.hThread);
+            const uint32_t processID = process.dwProcessId;
+            bool isFound = false;
+            for (uint32_t attempt = 0; attempt < kMcpLaunchAttempts && !isFound; ++attempt)
+            {
+                if (WaitForSingleObject(process.hProcess, kMcpLaunchPollMilliseconds) != WAIT_TIMEOUT)
+                {
+                    IO::EPrintLn("Error: The editor exited before it served MCP");
+                    break;
+                }
+
+                isFound = FindMcpInstance(instanceDirectory, processID, result);
+            }
+
+            CloseHandle(process.hProcess);
+            if (!isFound)
+                IO::EPrintLn("Error: The editor did not serve MCP in time");
+
+            return isFound;
+        }
+
+
+        bool WritePipe(const HANDLE pipe, const HANDLE event, const void* data, const DWORD size)
+        {
+            OVERLAPPED write = {};
+            write.hEvent = event;
+            ResetEvent(event);
+            DWORD written = 0;
+            const bool isStarted = WriteFile(pipe, data, size, nullptr, &write) || GetLastError() == ERROR_IO_PENDING;
+            return isStarted && GetOverlappedResult(pipe, &write, &written, TRUE) && written == size;
+        }
+
+
+        struct McpInputForwarder final
+        {
+            HANDLE m_pipe = nullptr;
+            HANDLE m_doneEvent = nullptr;
+
+            static DWORD WINAPI Run(void* parameter)
+            {
+                auto& forwarder = *static_cast<McpInputForwarder*>(parameter);
+                const HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+                const HANDLE writeEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+                char buffer[4096];
+                DWORD byteCount = 0;
+                while (ReadFile(input, buffer, sizeof(buffer), &byteCount, nullptr) && byteCount > 0)
+                {
+                    if (!WritePipe(forwarder.m_pipe, writeEvent, buffer, byteCount))
+                        break;
+                }
+
+                CloseHandle(writeEvent);
+                SetEvent(forwarder.m_doneEvent);
+                return 0;
+            }
+        };
+
+
+        //! @brief Forward standard input to the pipe and the pipe to standard output until either side closes.
+        int32_t BridgeMcp(const McpInstance& instance)
+        {
+            const Str::Utf8ToUtf16 pipeName{ instance.m_pipeName.data(), instance.m_pipeName.size() };
+            const HANDLE pipe = CreateFileW(pipeName.ToWideString(),
+                                            GENERIC_READ | GENERIC_WRITE,
+                                            0,
+                                            nullptr,
+                                            OPEN_EXISTING,
+                                            FILE_FLAG_OVERLAPPED,
+                                            nullptr);
+            if (pipe == INVALID_HANDLE_VALUE)
+            {
+                const bool isBusy = GetLastError() == ERROR_PIPE_BUSY;
+                IO::EPrintLn("Error: {}",
+                             isBusy ? "Another MCP client is connected to the editor" : "Cannot connect to the editor");
+                return 1;
+            }
+
+            const HANDLE readEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+            const HANDLE writeEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+            const HANDLE doneEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+            const festd::string token = Fmt::Format("{}\n", instance.m_token);
+            if (!WritePipe(pipe, writeEvent, token.data(), token.size()))
+            {
+                IO::EPrintLn("Error: Cannot connect to the editor");
+                return 1;
+            }
+
+            McpInputForwarder forwarder{ pipe, doneEvent };
+            const HANDLE inputThread = CreateThread(nullptr, 0, &McpInputForwarder::Run, &forwarder, 0, nullptr);
+            const HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
+            char buffer[4096];
+            while (true)
+            {
+                OVERLAPPED read = {};
+                read.hEvent = readEvent;
+                ResetEvent(readEvent);
+                if (!ReadFile(pipe, buffer, sizeof(buffer), nullptr, &read) && GetLastError() != ERROR_IO_PENDING)
+                    break;
+
+                const HANDLE waits[] = { readEvent, doneEvent };
+                if (WaitForMultipleObjects(2, waits, FALSE, INFINITE) != WAIT_OBJECT_0)
+                {
+                    CancelIoEx(pipe, &read);
+                    break;
+                }
+
+                DWORD byteCount = 0;
+                if (!GetOverlappedResult(pipe, &read, &byteCount, FALSE) || byteCount == 0)
+                    break;
+
+                DWORD written = 0;
+                if (!WriteFile(output, buffer, byteCount, &written, nullptr) || written != byteCount)
+                    break;
+            }
+
+            // The input thread may block reading standard input; the process exits after this returns anyway.
+            CancelSynchronousIo(inputThread);
+            WaitForSingleObject(inputThread, 1000);
+            CloseHandle(inputThread);
+            CloseHandle(pipe);
+            CloseHandle(readEvent);
+            CloseHandle(writeEvent);
+            CloseHandle(doneEvent);
+            return 0;
+        }
+
+
         Env::ApplicationInfo GetEditorInfo(const ProjectDescriptor& project)
         {
             Env::ApplicationInfo info;
@@ -208,7 +450,7 @@ namespace FE::FerrumCli
             const IO::PathView sourcePath(m_asset.Get());
             outputPath = sourcePath.parent_directory();
             IO::Path outputName(sourcePath.stem());
-            outputName.AsBaseString() += ".asset";
+            outputName.append(".asset");
             outputPath /= outputName;
         }
         else
@@ -398,12 +640,45 @@ namespace FE::FerrumCli
     }
 
 
+    int32_t McpCommand::Execute(const ProjectDescriptor& project) const
+    {
+        // Standard output carries the protocol.
+        Logger::SetConsoleStream(IO::StandardDescriptor::kStderr);
+
+        const IO::Path runtimeDirectory =
+            project.m_runtimeDirectory != nullptr ? IO::Path{ project.m_runtimeDirectory } : IO::GetAbsolutePath(".");
+        const IO::Path instanceDirectory = runtimeDirectory / kMcpInstanceDirectory;
+        McpInstance instance;
+        if (!FindMcpInstance(instanceDirectory, 0, instance))
+        {
+            if (!m_launch)
+            {
+                IO::EPrintLn("Error: No editor of this project serves MCP; start `ferrum editor --mcp` or pass --launch");
+                return 1;
+            }
+
+            if (project.m_createEditor == nullptr)
+            {
+                IO::EPrintLn("Error: This executable has no editor; run the ferrum executable of a project");
+                return 1;
+            }
+
+            if (!LaunchMcpEditor(runtimeDirectory, instanceDirectory, instance))
+                return 1;
+        }
+
+        return BridgeMcp(instance);
+    }
+
+
     void LinkTools()
     {
         CallLinkerAnchor_FerrumCliTools();
         CallLinkerAnchor_AssetBuilder();
 
-        static DevClientLayer layer;
-        AddLaunchLayer(layer);
+        static DevClientLayer devClientLayer;
+        static EditorMcpLayer mcpLayer;
+        AddLaunchLayer(devClientLayer);
+        AddLaunchLayer(mcpLayer);
     }
 } // namespace FE::FerrumCli

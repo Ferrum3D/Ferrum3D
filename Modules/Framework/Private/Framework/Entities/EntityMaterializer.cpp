@@ -691,6 +691,21 @@ namespace FE::Framework
     }
 
 
+    bool EntityMaterializer::IsPlacementMember(const Entity& entity) const
+    {
+        for (const auto* operation : m_operations)
+        {
+            if (!operation->m_placement || operation->m_registry != &entity.GetRegistry())
+                continue;
+
+            if (festd::find(operation->m_entities, entity.GetID()) != operation->m_entities.end())
+                return true;
+        }
+
+        return false;
+    }
+
+
     void EntityMaterializer::CapturePlacements(const EntityRegistry& registry,
                                                festd::vector<EntityPlacementSnapshot>& placements) const
     {

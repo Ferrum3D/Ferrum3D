@@ -12,3 +12,5 @@ source_group(TREE "${CMAKE_CURRENT_LIST_DIR}" FILES ${TARGET_SOURCE_FILES})
 if(FE_BUILD_TESTS)
     add_subdirectory(Tests)
 endif()
+# windows.h macros must not leak into the other sources of a unity build.
+set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/Private/DevTools/McpServer.cpp" PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)

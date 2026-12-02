@@ -1,3 +1,4 @@
+#include <Core/Logging/Logger.h>
 #include <DevTools/History.h>
 #include <DevTools/Ops.h>
 
@@ -41,6 +42,15 @@ namespace FE::Commands
     {
         FE_Assert(!IsTransactionOpen());
 
+        m_transactionSource = source;
+        m_transactionLabel = label;
+        m_isTransactionPending = true;
+        m_lastOp = kInvalidLogPosition;
+    }
+
+
+    void History::WriteTransactionHeader()
+    {
         // A saved state among the dropped undone transactions can no longer be reached.
         if (m_saved != kInvalidLogPosition && m_saved > m_cursor)
             m_saved = kInvalidLogPosition;
@@ -48,9 +58,10 @@ namespace FE::Commands
         m_log.Truncate(m_cursor);
 
         RecordWriter payload;
-        payload.Write(source);
-        payload.WriteName(label);
+        payload.Write(m_transactionSource);
+        payload.WriteName(m_transactionLabel);
         m_openTransaction = m_log.Append(Ops::kTransaction, RecordFlags::kTransaction, m_nextTransaction++, payload.GetBytes());
+        m_isTransactionPending = false;
         m_lastOp = kInvalidLogPosition;
         m_cursor = m_log.GetEnd();
     }
@@ -58,7 +69,8 @@ namespace FE::Commands
 
     void History::EndTransaction()
     {
-        if (!IsTransactionOpen())
+        m_isTransactionPending = false;
+        if (m_openTransaction == kInvalidLogPosition)
             return;
 
         if (m_log.GetNext(m_openTransaction) == m_log.GetEnd())
@@ -74,6 +86,8 @@ namespace FE::Commands
     void History::Record(const Rtti::TypeID op, const RecordFlags flags, const RecordWriter& payload, const bool allowMerge)
     {
         FE_Assert(IsTransactionOpen(), "Ops are recorded in transactions");
+        if (m_isTransactionPending)
+            WriteTransactionHeader();
 
         const uint32_t transaction = m_log.GetHeader(m_openTransaction).m_transaction;
         const OpDecoder* decoder = allowMerge && m_lastOp != kInvalidLogPosition ? m_ops->Find(op) : nullptr;
@@ -96,11 +110,36 @@ namespace FE::Commands
     }
 
 
-    void History::RollBack(const LogPosition position)
+    void History::RollBack(const LogPosition position, OpContext& context)
     {
-        FE_Assert(IsTransactionOpen() && position > m_openTransaction);
+        FE_Assert(IsTransactionOpen());
+        if (m_openTransaction == kInvalidLogPosition)
+            return;
 
-        m_log.Truncate(position);
+        // The documents already hold the effects of these ops, so they are undone before their records go.
+        festd::vector<LogPosition> ops;
+        const LogPosition first = Math::Max(position, m_log.GetNext(m_openTransaction));
+        for (LogPosition op = first; op < m_log.GetEnd(); op = m_log.GetNext(op))
+            ops.push_back(op);
+
+        for (uint32_t index = ops.size(); index > 0; --index)
+        {
+            if (!ApplyOp(context, ops[index - 1], true))
+                Logger::LogError("A failed command could not revert all of its changes");
+        }
+
+        // A header written by the failed command goes too; the transaction waits for an op again.
+        if (position <= m_openTransaction)
+        {
+            m_log.Truncate(m_openTransaction);
+            m_openTransaction = kInvalidLogPosition;
+            m_isTransactionPending = true;
+            m_lastOp = kInvalidLogPosition;
+            m_cursor = m_log.GetEnd();
+            return;
+        }
+
+        m_log.Truncate(first);
         const LogPosition last = m_log.GetPrevious(m_log.GetEnd());
         m_lastOp = last != kInvalidLogPosition && last > m_openTransaction ? last : kInvalidLogPosition;
         m_cursor = m_log.GetEnd();
@@ -109,7 +148,7 @@ namespace FE::Commands
 
     bool History::CanUndo() const
     {
-        if (IsTransactionOpen())
+        if (m_openTransaction != kInvalidLogPosition)
             return m_lastOp != kInvalidLogPosition || m_openTransaction > m_log.GetBegin();
 
         return m_cursor > m_log.GetBegin();
@@ -118,7 +157,7 @@ namespace FE::Commands
 
     bool History::CanRedo() const
     {
-        return !IsTransactionOpen() && m_cursor < m_log.GetEnd();
+        return m_openTransaction == kInvalidLogPosition && m_cursor < m_log.GetEnd();
     }
 
 
@@ -136,39 +175,70 @@ namespace FE::Commands
         for (LogPosition position = m_log.GetNext(transaction); position < m_cursor; position = m_log.GetNext(position))
             ops.push_back(position);
 
+        if (!ApplyOps(context, ops, true))
+            return false;
+
         m_cursor = transaction;
-
-        for (uint32_t index = ops.size(); index > 0; --index)
-        {
-            const LogPosition position = ops[index - 1];
-            const OpDecoder* decoder = m_ops->Find(m_log.GetHeader(position).m_op);
-            RecordReader record(m_log.GetPayload(position));
-            if (!decoder || !decoder->m_undo || !decoder->m_undo(context, record))
-                return false;
-        }
-
         return true;
     }
 
 
     bool History::Redo(OpContext& context)
     {
+        EndTransaction();
         if (!CanRedo())
             return false;
 
         const LogPosition transaction = m_cursor;
         const LogPosition end = FindTransactionEnd(transaction);
-        m_cursor = end;
 
+        festd::vector<LogPosition> ops;
         for (LogPosition position = m_log.GetNext(transaction); position < end; position = m_log.GetNext(position))
+            ops.push_back(position);
+
+        if (!ApplyOps(context, ops, false))
+            return false;
+
+        m_cursor = end;
+        return true;
+    }
+
+
+    bool History::ApplyOp(OpContext& context, const LogPosition position, const bool isUndo) const
+    {
+        const OpDecoder* decoder = m_ops->Find(m_log.GetHeader(position).m_op);
+        if (decoder == nullptr)
+            return false;
+
+        RecordReader record(m_log.GetPayload(position));
+        const auto apply = isUndo ? decoder->m_undo : decoder->m_redo;
+        return apply && apply(context, record);
+    }
+
+
+    bool History::ApplyOps(OpContext& context, const festd::span<const LogPosition> ops, const bool isUndo) const
+    {
+        const uint32_t count = static_cast<uint32_t>(ops.size());
+        uint32_t applied = 0;
+        for (; applied < count; ++applied)
         {
-            const OpDecoder* decoder = m_ops->Find(m_log.GetHeader(position).m_op);
-            RecordReader record(m_log.GetPayload(position));
-            if (!decoder || !decoder->m_redo || !decoder->m_redo(context, record))
-                return false;
+            const LogPosition position = isUndo ? ops[count - 1 - applied] : ops[applied];
+            if (!ApplyOp(context, position, isUndo))
+                break;
         }
 
-        return true;
+        if (applied == count)
+            return true;
+
+        // Revert newest first, so the documents return to the state before this undo or redo.
+        for (uint32_t index = applied; index > 0; --index)
+        {
+            const LogPosition position = isUndo ? ops[count - index] : ops[index - 1];
+            if (!ApplyOp(context, position, !isUndo))
+                Logger::LogError("A failed {} could not revert all of its changes", isUndo ? "undo" : "redo");
+        }
+
+        return false;
     }
 
 

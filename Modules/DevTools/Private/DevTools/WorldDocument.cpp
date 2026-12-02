@@ -56,15 +56,20 @@ namespace FE::Commands
         }
 
 
-        bool IsPlacementMember(const Framework::EntityWorldRegistrySnapshot& group, const Uuid entity)
+        //! @brief The members of every placement of a registry, sorted for binary search.
+        void CollectPlacementMembers(const Framework::EntityWorldRegistrySnapshot& group, festd::vector<Uuid>& members)
         {
+            members.clear();
             for (const Framework::EntityPlacementSnapshot& placement : group.m_placements)
-            {
-                if (festd::find(placement.m_members, entity) != placement.m_members.end())
-                    return true;
-            }
+                members.insert(members.end(), placement.m_members.begin(), placement.m_members.end());
 
-            return false;
+            festd::sort(members.begin(), members.end());
+        }
+
+
+        [[nodiscard]] bool IsPlacementMember(const festd::span<const Uuid> members, const Uuid entity)
+        {
+            return festd::binary_search(members.begin(), members.end(), entity);
         }
     } // namespace
 
@@ -117,6 +122,7 @@ namespace FE::Commands
         definition.m_services = m_sourceDefinition.m_services;
         CaptureServiceSettings(definition.m_services);
 
+        festd::vector<Uuid> members;
         for (Framework::EntityWorldRegistrySnapshot& group : snapshot.m_registries)
         {
             Framework::EntityWorldRegistryDefinition& registry = definition.m_registries.emplace_back();
@@ -126,9 +132,10 @@ namespace FE::Commands
 
             // Placed entities are recreated by their placements, so writing them here would duplicate them on load.
             skippedPlacements += group.m_placements.size();
+            CollectPlacementMembers(group, members);
             for (Framework::EntityRecord& record : group.m_entities.m_entities)
             {
-                if (!IsPlacementMember(group, record.m_uuid))
+                if (!IsPlacementMember(members, record.m_uuid))
                     registry.m_entities.m_entities.push_back(std::move(record));
             }
         }
@@ -192,6 +199,9 @@ namespace FE::Commands
         if (target == nullptr)
             return NotFound(entity);
 
+        if (Result editable = RequireEditable(*target); !editable.IsSuccess())
+            return editable;
+
         // The previous value is captured before the edit commits, which invalidates component addresses.
         RecordWriter record;
         if (context.IsRecording())
@@ -222,10 +232,21 @@ namespace FE::Commands
         if (target == nullptr)
             return NotFound(entity);
 
+        if (Result editable = RequireEditable(*target); !editable.IsSuccess())
+            return editable;
+
         const void* authored = GetAuthoredComponent(*target, component.m_id);
         if (authored == nullptr)
         {
             return Result::Failure(ResultCode::kNotFound, Fmt::Format("Entity {} has no {} component", entity, component.m_name));
+        }
+
+        if (path.empty())
+        {
+            if (valueType.m_id != component.m_id)
+                return Result::Failure(ResultCode::kInvalidArguments, Fmt::Format("The value is not a {}", component.m_name));
+
+            return SetComponent(context, entity, component, value);
         }
 
         Rtti::Any edited;
@@ -244,13 +265,35 @@ namespace FE::Commands
                                    Fmt::Format("'{}' holds {}, not {}", path, destination.m_type->m_name, valueType.m_name));
         }
 
+        // Only the nested value is recorded, so continuous edits of large components stay cheap to record and merge.
+        const bool recordsNestedValue = context.IsRecording() && destination.m_type->m_serialize;
+        RecordWriter record;
+        if (recordsNestedValue)
+        {
+            record.Write(entity);
+            record.Write(component.m_id);
+            record.WriteString(path);
+            if (!record.WriteValue(destination.m_type, destination.m_value))
+                return Result::Failure(ResultCode::kNotUndoable, Fmt::Format("{} cannot be serialized", valueType.m_name));
+        }
+
         if (!Rtti::CopyValue(valueType, value, destination.m_value))
             return Result::Failure(ResultCode::kFailed, Fmt::Format("{} cannot be copied", valueType.m_name));
 
         if (component.m_validate && !component.m_validate(edited.GetValue()))
             return Result::Failure(ResultCode::kInvalidArguments, Fmt::Format("{} rejected the value", component.m_name));
 
-        return SetComponent(context, entity, component, edited.GetValue());
+        if (!recordsNestedValue)
+            return SetComponent(context, entity, component, edited.GetValue());
+
+        if (!record.WriteValue(&valueType, value))
+            return Result::Failure(ResultCode::kNotUndoable, Fmt::Format("{} cannot be serialized", valueType.m_name));
+
+        if (!WriteComponent(entity, component.m_id, edited))
+            return Result::Failure(ResultCode::kFailed, m_error);
+
+        context.Record(Ops::kComponentValue, record);
+        return Result::Success();
     }
 
 
@@ -259,6 +302,9 @@ namespace FE::Commands
         const Framework::Entity* target = Find(entity);
         if (target == nullptr)
             return NotFound(entity);
+
+        if (Result editable = RequireEditable(*target); !editable.IsSuccess())
+            return editable;
 
         const void* before = GetAuthoredComponent(*target, type);
         const Rtti::Type* componentType = Rtti::TypeRegistry::FindType(type);
@@ -290,6 +336,12 @@ namespace FE::Commands
         const Framework::Entity* parent = Find(desc.m_parent);
         if (desc.m_parent != Uuid::kNull && parent == nullptr)
             return NotFound(desc.m_parent);
+
+        if (parent != nullptr)
+        {
+            if (Result editable = RequireEditable(*parent); !editable.IsSuccess())
+                return editable;
+        }
 
         const Uuid uuid = desc.m_uuid == Uuid::kNull ? Uuid::Random() : desc.m_uuid;
         if (Find(uuid))
@@ -330,6 +382,10 @@ namespace FE::Commands
         if (target == nullptr)
             return NotFound(entity);
 
+        // Undo recreates the entities, but not their placement membership, which saving relies on.
+        if (Result editable = RequireEditableSubtree(*target); !editable.IsSuccess())
+            return editable;
+
         RecordWriter record;
         if (context.IsRecording())
         {
@@ -358,6 +414,9 @@ namespace FE::Commands
         if (target == nullptr)
             return NotFound(entity);
 
+        if (Result editable = RequireEditable(*target); !editable.IsSuccess())
+            return editable;
+
         RecordWriter record;
         record.Write(entity);
         record.WriteName(target->GetName());
@@ -384,6 +443,15 @@ namespace FE::Commands
         if (IsSameOrAncestor(*target, parentEntity))
             return Result::Failure(ResultCode::kInvalidArguments, "An entity cannot become a descendant of itself");
 
+        if (Result editable = RequireEditableSubtree(*target); !editable.IsSuccess())
+            return editable;
+
+        if (parentEntity != nullptr)
+        {
+            if (Result editable = RequireEditable(*parentEntity); !editable.IsSuccess())
+                return editable;
+        }
+
         RecordWriter record;
         record.Write(entity);
         record.Write(GetParentUuid(*target));
@@ -403,9 +471,13 @@ namespace FE::Commands
         if (target == nullptr)
             return NotFound(entity);
 
+        if (Result editable = RequireEditable(*target); !editable.IsSuccess())
+            return editable;
+
+        // The requested state, not the published one, which also depends on the ancestors.
         RecordWriter record;
         record.Write(entity);
-        record.Write(static_cast<uint8_t>(target->IsActive()));
+        record.Write(static_cast<uint8_t>(target->WantsActive()));
         record.Write(static_cast<uint8_t>(active));
 
         if (!WriteActive(entity, active))
@@ -460,6 +532,32 @@ namespace FE::Commands
             return Fail(Fmt::Format("{} is not a registered component", value.GetType()->m_name));
 
         return Apply(std::move(commands));
+    }
+
+
+    bool WorldDocument::WriteComponentValue(const Uuid entity, const Rtti::TypeID component, const festd::string_view path,
+                                            const Rtti::Any& value)
+    {
+        const Framework::Entity* target = Find(entity);
+        const Rtti::Type* type = Rtti::TypeRegistry::FindType(component);
+        if (target == nullptr || type == nullptr || !value.HasValue())
+            return Fail("The entity or the component does not exist");
+
+        const void* authored = GetAuthoredComponent(*target, component);
+        Rtti::Any edited;
+        if (authored == nullptr || !CopyAuthored(*type, authored, edited))
+            return Fail(Fmt::Format("The entity has no {} to change", type->m_name));
+
+        Rtti::ValuePath steps;
+        festd::string error;
+        const Rtti::ValueRef destination = ParseValuePath(*type, edited.GetValue(), path, steps, error);
+        if (!destination || destination.m_type != value.GetType())
+            return Fail(Fmt::Format("'{}' no longer holds a {}", path, value.GetType()->m_name));
+
+        if (!Rtti::CopyValue(*value.GetType(), value.GetValue(), destination.m_value))
+            return Fail(Fmt::Format("{} cannot be copied", value.GetType()->m_name));
+
+        return WriteComponent(entity, component, edited);
     }
 
 
@@ -601,7 +699,8 @@ namespace FE::Commands
             record.m_uuid = entity->GetUuid();
             record.m_parentUuid = GetParentUuid(*entity);
             record.m_name = festd::string(entity->GetName());
-            record.m_active = entity->IsActive();
+            record.m_active = entity->WantsActive();
+            record.m_residency = entity->GetResidency();
 
             for (const Framework::EntityComponentInfo* info : m_world->GetComponents(*entity))
             {
@@ -628,6 +727,34 @@ namespace FE::Commands
     }
 
 
+    Result WorldDocument::RequireEditable(const Framework::Entity& entity) const
+    {
+        if (!m_world->IsPlacementMember(entity))
+            return Result::Success();
+
+        return Result::Failure(ResultCode::kFailed,
+                               Fmt::Format("{} ({}) belongs to a placement; placed entities are read-only until placements "
+                                           "support overrides",
+                                           entity.GetName(),
+                                           entity.GetUuid()));
+    }
+
+
+    Result WorldDocument::RequireEditableSubtree(const Framework::Entity& root) const
+    {
+        if (Result editable = RequireEditable(root); !editable.IsSuccess())
+            return editable;
+
+        for (const Framework::Entity* child = root.GetFirstChild(); child; child = child->GetNextSibling())
+        {
+            if (Result editable = RequireEditableSubtree(*child); !editable.IsSuccess())
+                return editable;
+        }
+
+        return Result::Success();
+    }
+
+
     bool WorldDocument::Apply(Framework::EntityCommandList&& commands)
     {
         if (m_world->Apply(std::move(commands)))
@@ -646,11 +773,9 @@ namespace FE::Commands
 
     Framework::EntityRegistry* WorldDocument::ResolveRegistry(const Uuid key, const Framework::Entity* parent) const
     {
+        // An explicit registry that does not exist is an error, not a request for the default one.
         if (key != Uuid::kNull)
-        {
-            if (Framework::EntityRegistry* registry = m_world->FindRegistry(key))
-                return registry;
-        }
+            return m_world->FindRegistry(key);
 
         if (parent)
             return &parent->GetRegistry();

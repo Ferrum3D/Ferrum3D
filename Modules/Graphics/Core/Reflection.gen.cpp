@@ -2516,6 +2516,85 @@ namespace FE::Graphics::Vulkan
 } // namespace FE::Graphics::Vulkan
 
 
+namespace FE::Graphics::Common::InternalPassDesc
+{
+    const Rtti::TypeID CopyTextureToBuffer::TypeID = Rtti::TypeID{
+        0x6d, 0x7b, 0xb4, 0x6f, 0x58, 0x69, 0x40, 0x7c, 0xb7, 0x35, 0x73, 0xde, 0xaf, 0xf1, 0xae, 0xe9,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_6d7bb46f5869407cb73573deaff1aee9(CopyTextureToBuffer* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
+                0x6d, 0x7b, 0xb4, 0x6f, 0x58, 0x69, 0x40, 0x7c, 0xb7,
+                0x35, 0x73, 0xde, 0xaf, 0xf1, 0xae, 0xe9, // FE::Graphics::Common::InternalPassDesc::CopyTextureToBuffer (this type)
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_6d7bb46f5869407cb73573deaff1aee9()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& CopyTextureToBuffer::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_6d7bb46f5869407cb73573deaff1aee9();
+    }
+
+    void CopyTextureToBuffer::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_6d7bb46f5869407cb73573deaff1aee9();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0x6d, 0x7b, 0xb4, 0x6f, 0x58, 0x69, 0x40, 0x7c,
+            0xb7, 0x35, 0x73, 0xde, 0xaf, 0xf1, 0xae, 0xe9, // FE::Graphics::Common::InternalPassDesc::CopyTextureToBuffer
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_destination = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_source = {};
+
+        static const festd::array<Rtti::FieldInfo, 2> kFields = {
+            Rtti::ReflectionContext::CreateFieldInfo("m_destination",
+                                                     &CopyTextureToBuffer::m_destination,
+                                                     kAttributes_m_destination,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_source",
+                                                     &CopyTextureToBuffer::m_source,
+                                                     kAttributes_m_source,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        };
+
+        context.ReflectClass<CopyTextureToBuffer>(typeInstance,
+                                                  Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                  "FE::Graphics::Common::InternalPassDesc::CopyTextureToBuffer",
+                                                  kBaseClassTypeIDs,
+                                                  kAttributes,
+                                                  kFields,
+                                                  Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return RTTI_TryCastImpl_6d7bb46f5869407cb73573deaff1aee9(static_cast<CopyTextureToBuffer*>(instance), target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_6d7bb46f5869407cb73573deaff1aee9(&CopyTextureToBuffer::Reflect);
+} // namespace FE::Graphics::Common::InternalPassDesc
+
+
 namespace FE::Graphics::Common
 {
     const Rtti::TypeID Buffer::TypeID = Rtti::TypeID{

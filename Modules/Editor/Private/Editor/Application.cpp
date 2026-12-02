@@ -3,6 +3,7 @@
 #include <Core/IO/Artifact.h>
 #include <Core/Utils/Icons.h>
 #include <DevTools/BuiltinCommands.h>
+#include <DevTools/ValuePathText.h>
 #include <Editor/Application.h>
 #include <Editor/CameraMovementSystem.h>
 #include <Editor/Controls.h>
@@ -21,6 +22,7 @@
 #include <GameFramework/Systems/MeshSystem.h>
 #include <GameFramework/Systems/PostProcessSystem.h>
 #include <GameFramework/Systems/TransformationSystem.h>
+#include <Graphics/Core/ResourcePool.h>
 #include <Graphics/Renderer.h>
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -110,6 +112,20 @@ namespace FE::Editor
         m_console->SetHistoryFile("editor-console-history.txt");
         m_keyBindings = festd::make_unique<Commands::KeyBindings>(*m_scripts);
         RegisterKeyBindings();
+
+        if (!m_mcpDirectory.empty())
+        {
+            Commands::McpServerDesc mcpDesc;
+            mcpDesc.m_instanceDirectory = m_mcpDirectory;
+            mcpDesc.m_log = &m_consoleSink;
+            mcpDesc.m_host = &m_viewportCapture;
+            m_mcp = festd::make_unique<Commands::McpServer>(*m_scripts, mcpDesc);
+            AddExtension(*m_mcp);
+
+            festd::string error;
+            if (!m_mcp->Start(error))
+                Logger::LogError("MCP: {}", error);
+        }
 
         auto editorSettings = settings;
         editorSettings.m_startPaused = true;
@@ -242,6 +258,9 @@ namespace FE::Editor
     void Application::OnWorldUnloading()
     {
         m_serviceSettingsError.clear();
+
+        // Shutdown unloads the world after rendering joined and before the device goes away.
+        m_viewportCapture.Release();
 
         // The command host drops the history of this world; open interactions and gizmo drags refer to its entities.
         m_inspectorInteraction = {};
@@ -425,7 +444,9 @@ namespace FE::Editor
     {
         UpdateStartupScript();
 
-        // Bindings run commands and scripts, so they wait for the safe point after the UI frame that saw the keys.
+        // Bindings run commands and scripts, so they wait for the safe point after the UI frame that saw the keys. The edits
+        // that frame queued apply first, e.g. so Ctrl+S saves the last inspector change.
+        m_commands.Drain();
         m_keyBindings->Dispatch(m_pendingKeys);
         m_pendingKeys.clear();
 
@@ -630,9 +651,23 @@ namespace FE::Editor
             return;
 
         // Edits past a validation limit are clamped to it; invalid results that cannot be clamped are dropped.
-        Commands::SetComponentCommand command;
-        if (!Commands::CopyAuthored(type, value, command.m_value) || !edit.ApplyValid(type, command.m_value.GetValue()))
+        Rtti::Any edited;
+        if (!Commands::CopyAuthored(type, value, edited) || !edit.ApplyValid(type, edited.GetValue()))
             return;
+
+        // Only the edited value travels, so the history records it rather than the whole component.
+        Commands::SetComponentCommand command;
+        const Rtti::ValueRef changed = Rtti::ResolvePath(type, edited.GetValue(), edit.m_path);
+        const bool hasPath = changed && Commands::FormatValuePath(type, edited.GetValue(), edit.m_path, command.m_path);
+        if (hasPath)
+        {
+            command.m_value.Copy(*changed.m_type, changed.m_value);
+        }
+        else
+        {
+            command.m_path.clear();
+            command.m_value = std::move(edited);
+        }
 
         if (!m_inspectorInteraction.IsValid())
             m_inspectorInteraction = m_commands.BeginInteraction();
@@ -723,6 +758,14 @@ namespace FE::Editor
                                                                         "EditorViewport",
                                                                         Graphics::Core::Format::kR8G8B8A8_UNORM,
                                                                         m_viewportSize);
+
+                    // Committed here rather than by the first frame graph that uses it, so screenshots can copy it.
+                    Graphics::Core::ResourceCommitParams commit;
+                    commit.m_bindFlags = Graphics::Core::BarrierAccessFlags::kRenderTarget
+                        | Graphics::Core::BarrierAccessFlags::kShaderRead | Graphics::Core::BarrierAccessFlags::kShaderWrite
+                        | Graphics::Core::BarrierAccessFlags::kCopySource;
+                    commit.m_memory = Graphics::Core::ResourceMemory::kDeviceLocal;
+                    Graphics::Renderer::Get().GetResourcePool()->CommitTextureMemory(m_viewportTexture.Get(), commit);
                 }
 
                 const ImVec2 origin = ImGui::GetCursorScreenPos();
@@ -982,7 +1025,7 @@ namespace FE::Editor
     {
         request.AddViewport(GetMainViewport());
         if (auto* view = GetEditorView(); view && m_viewportTexture)
-            request.AddView(view, m_viewportTexture.Get());
+            request.AddView(view, m_viewportTexture.Get(), m_viewportCapture.TakeReadbackRequest());
 
         AddImGuiViews(request);
     }

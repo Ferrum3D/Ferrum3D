@@ -89,32 +89,8 @@ namespace FE::AssetBuilder
 
     bool WriteFileAtomically(const IO::Path& path, const festd::span<const std::byte> bytes)
     {
-        if (IO::Directory::Create(IO::PathView{ path }.parent_directory()) != IO::ResultCode::kSuccess)
-            return false;
-
-        IO::Path temporaryPath = path;
-        temporaryPath.AsBaseString() += Fmt::FixedFormat(".{}.tmp", Uuid::Random());
-
-        {
-            auto stream = IO::FileStream::Open(temporaryPath, IO::OpenMode::kCreate);
-            if (!stream)
-                return false;
-
-            const bool isWritten = stream.value()->WriteFromBuffer(bytes.data(), bytes.size()) == bytes.size();
-            stream.value()->Close();
-            if (!isWritten)
-            {
-                IO::File::Delete(temporaryPath);
-                return false;
-            }
-        }
-
-        if (IO::File::Replace(temporaryPath, path) != IO::ResultCode::kSuccess)
-        {
-            IO::File::Delete(temporaryPath);
-            return false;
-        }
-
-        return true;
+        return IO::WriteFileAtomically(path, [bytes](IO::FileStream& stream) {
+            return stream.WriteFromBuffer(bytes.data(), bytes.size()) == bytes.size();
+        });
     }
 } // namespace FE::AssetBuilder

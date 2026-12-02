@@ -155,6 +155,7 @@ TEST_F(CollectionAssetsIntegration, PersistentAssetDuplicateCancellationAndReloa
     ASSERT_NE(entity, nullptr);
     EXPECT_NE(entity->GetID(), oldId);
     EXPECT_EQ(entity->FindComponent<const Number>()->m_value, 91);
+    EXPECT_TRUE(world.IsPlacementMember(*entity));
 }
 
 TEST_F(CollectionAssetsIntegration, RuntimeTypeConstraintsKeepValidResidencyIndependent)

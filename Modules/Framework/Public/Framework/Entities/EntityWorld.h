@@ -182,6 +182,9 @@ namespace FE::Framework
         //! @brief Capture settled concrete values; leaves output untouched on failure.
         bool CaptureSnapshot(EntityWorldSnapshotAsset& snapshot) const;
 
+        //! @brief Whether a placement created the entity; definitions keep the placement, which recreates it on load.
+        [[nodiscard]] bool IsPlacementMember(const Entity& entity) const;
+
         //! @brief Restore into an empty world; transient columns are regenerated from registered companions.
         bool RestoreSnapshot(const EntityWorldSnapshotAsset& snapshot, festd::vector<MaterializationToken>* operations = nullptr);
         //! @brief Cancel its pending work and destroy its entities; the registry reference becomes invalid.

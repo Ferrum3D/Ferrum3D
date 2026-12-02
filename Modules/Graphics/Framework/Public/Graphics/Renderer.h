@@ -2,6 +2,7 @@
 #include <Core/Jobs/WaitGroup.h>
 #include <Graphics/Base/Base.h>
 #include <Graphics/Base/BaseModuleList.h>
+#include <Graphics/Core/Readback.h>
 #include <Graphics/Core/Viewport.h>
 #include <Graphics/Scene/View.h>
 #include <festd/vector.h>
@@ -19,6 +20,8 @@ namespace FE::Graphics
         Rc<View> m_view;
         Rc<Core::Viewport> m_viewport;
         Rc<Core::Texture> m_texture;
+        //! Receives a copy of the texture after the view rendered into it; owned by the caller.
+        Core::TextureReadback* m_readback = nullptr;
     };
 
 
@@ -37,7 +40,10 @@ namespace FE::Graphics
         void AddView(View* view, Core::Viewport* viewport);
 
         //! @brief Render into a caller-owned texture, e.g. an editor viewport displayed by ImGui.
-        void AddView(View* view, Core::Texture* texture);
+        //!
+        //! A readback receives a copy of the texture after the view rendered; it must stay alive until the frame's rendering
+        //! has joined.
+        void AddView(View* view, Core::Texture* texture, Core::TextureReadback* readback = nullptr);
 
         //! @brief Render every view of the scene into the viewport; a null scene presents a cleared frame.
         [[nodiscard]] static RenderRequest CreateForScene(Scene* scene, Core::Viewport* viewport);

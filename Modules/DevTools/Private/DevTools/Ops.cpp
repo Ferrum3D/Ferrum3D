@@ -49,6 +49,42 @@ namespace FE::Commands
         }
 
 
+        bool ApplyComponentValue(OpContext& context, RecordReader& record, const bool redo)
+        {
+            const Uuid entity = record.Read<Uuid>();
+            const Rtti::TypeID component = record.Read<Rtti::TypeID>();
+            festd::string_view path;
+            if (!record.ReadString(path))
+                return false;
+
+            if (redo)
+                record.SkipValue();
+
+            Rtti::Any value;
+            if (!record.ReadValue(value))
+                return false;
+
+            return context.m_world->WriteComponentValue(entity, component, path, value);
+        }
+
+
+        bool MergeComponentValue(RecordReader& tail, RecordReader& newer, RecordWriter& merged)
+        {
+            const bool sameEntity = tail.Read<Uuid>() == newer.Read<Uuid>();
+            const bool sameComponent = tail.Read<Rtti::TypeID>() == newer.Read<Rtti::TypeID>();
+            festd::string_view tailPath;
+            festd::string_view newerPath;
+            if (!sameEntity || !sameComponent || !tail.ReadString(tailPath) || !newer.ReadString(newerPath))
+                return false;
+
+            if (tailPath != newerPath || !tail.SkipValue() || !newer.SkipValue())
+                return false;
+
+            MergeTail(tail, newer, merged);
+            return true;
+        }
+
+
         bool ApplyEntities(OpContext& context, RecordReader& record, const bool redo)
         {
             const auto kind = record.Read<Ops::EntitiesKind>();
@@ -179,6 +215,7 @@ namespace FE::Commands
     void RegisterBuiltinOps(OpRegistry& registry)
     {
         registry.Register(MakeDecoder<ApplyComponent>(Ops::kComponent, "Component", MergeComponent));
+        registry.Register(MakeDecoder<ApplyComponentValue>(Ops::kComponentValue, "Component value", MergeComponentValue));
         registry.Register(MakeDecoder<ApplyEntities>(Ops::kEntities, "Entities"));
         registry.Register(MakeDecoder<ApplyRename>(Ops::kRename, "Rename", MergeRename));
         registry.Register(MakeDecoder<ApplyParent>(Ops::kParent, "Parent"));

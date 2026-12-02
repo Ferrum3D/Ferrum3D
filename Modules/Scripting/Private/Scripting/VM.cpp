@@ -579,8 +579,9 @@ namespace FE::Scripting
             if (separator != path.end())
                 result /= path.substr(separator + 1);
 
-            if (!result.AsBaseString().ends_with(".luau") && !result.AsBaseString().ends_with(".lua"))
-                result.AsBaseString() += ".luau";
+            const festd::string_view extension = IO::PathView{ result }.extension();
+            if (extension != ".luau" && extension != ".lua")
+                result.append(".luau");
 
             return true;
         }
@@ -624,7 +625,7 @@ namespace FE::Scripting
         if (vm.m_deadline == 0 || Platform::GetTicks() < vm.m_deadline)
             return;
 
-        vm.m_deadline = 0;
+        // The deadline stays expired until the resume ends, so a protected call that catches the error cannot keep running.
         luaL_error(state, "the script ran too long without waiting");
     }
 

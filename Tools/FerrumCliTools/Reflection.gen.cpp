@@ -141,6 +141,107 @@ namespace FE::FerrumCli
 
 namespace FE::FerrumCli
 {
+    const Rtti::TypeID EditorOptions::TypeID = Rtti::TypeID{
+        0x41, 0xb2, 0xa2, 0x40, 0xca, 0xca, 0x40, 0xca, 0xb4, 0x8d, 0xd5, 0x64, 0x19, 0xd7, 0x80, 0xf6,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_41b2a240caca40cab48dd56419d780f6(EditorOptions* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[3 * sizeof(Rtti::TypeID)] = {
+                0x41, 0xb2, 0xa2, 0x40, 0xca, 0xca, 0x40, 0xca,
+                0xb4, 0x8d, 0xd5, 0x64, 0x19, 0xd7, 0x80, 0xf6, // FE::FerrumCli::EditorOptions (this type)
+                0xb2, 0x1f, 0xb1, 0x3e, 0x51, 0xae, 0x48, 0x94,
+                0x95, 0xb8, 0x2d, 0x57, 0x0b, 0xf1, 0xf8, 0xe3, // FE::Cli::Extension
+                0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4,
+                0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 1 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::Cli::Extension*>(thisPtr);
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 2 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::Cli::Command*>(thisPtr);
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_41b2a240caca40cab48dd56419d780f6()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& EditorOptions::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_41b2a240caca40cab48dd56419d780f6();
+    }
+
+    void* FE_VECTORCALL EditorOptions::RTTI_TryCast(const Rtti::TypeID typeID)
+    {
+        return RTTI_TryCastImpl_41b2a240caca40cab48dd56419d780f6(this, typeID);
+    }
+
+    const void* FE_VECTORCALL EditorOptions::RTTI_TryCast(const Rtti::TypeID typeID) const
+    {
+        return RTTI_TryCastImpl_41b2a240caca40cab48dd56419d780f6(const_cast<EditorOptions*>(this), typeID);
+    }
+    void EditorOptions::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_41b2a240caca40cab48dd56419d780f6();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0x41, 0xb2, 0xa2, 0x40, 0xca, 0xca, 0x40, 0xca,
+            0xb4, 0x8d, 0xd5, 0x64, 0x19, 0xd7, 0x80, 0xf6, // FE::FerrumCli::EditorOptions
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 2 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
+            0xb2, 0x1f, 0xb1, 0x3e, 0x51, 0xae, 0x48, 0x94, 0x95, 0xb8, 0x2d, 0x57, 0x0b, 0xf1, 0xf8, 0xe3, // FE::Cli::Extension
+            0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4, 0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
+        };
+        static constexpr auto kAttributeValues =
+            Cli::Extends("FE::FerrumCli::EditorCommand") + Cli::Description("Editor options");
+        static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
+
+        static constexpr auto kAttributeValues_m_mcp =
+            Cli::Description("Serve the Model Context Protocol for AI agents; `ferrum mcp` connects to the editor");
+        static constexpr auto kAttributes_m_mcp = Rtti::DescribeAttributes(kAttributeValues_m_mcp);
+
+        static const festd::array<Rtti::FieldInfo, 1> kFields = {
+            Rtti::ReflectionContext::CreateFieldInfo("m_mcp",
+                                                     &EditorOptions::m_mcp,
+                                                     kAttributes_m_mcp,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        };
+
+        context.ReflectClass<EditorOptions>(typeInstance,
+                                            Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                            "FE::FerrumCli::EditorOptions",
+                                            kBaseClassTypeIDs,
+                                            kAttributes,
+                                            kFields,
+                                            Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return static_cast<EditorOptions*>(instance)->RTTI_TryCast(target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_41b2a240caca40cab48dd56419d780f6(&EditorOptions::Reflect);
+} // namespace FE::FerrumCli
+
+
+namespace FE::FerrumCli
+{
     const Rtti::TypeID Build::TypeID = Rtti::TypeID{
         0x4d, 0x10, 0x5b, 0x8d, 0x0e, 0x84, 0x46, 0x0b, 0x98, 0xbc, 0x8a, 0x4c, 0x37, 0x10, 0xa1, 0x93,
     };
@@ -626,6 +727,117 @@ namespace FE::FerrumCli
     }
 
     static Rtti::TypeRegistrar GTypeRegistrar_73a23dcb14324c209189c6a083d78e34(&ScriptRunCommand::Reflect);
+} // namespace FE::FerrumCli
+
+
+namespace FE::FerrumCli
+{
+    const Rtti::TypeID McpCommand::TypeID = Rtti::TypeID{
+        0xa3, 0x79, 0xbc, 0x37, 0x18, 0xf8, 0x47, 0xa5, 0x98, 0xbb, 0xec, 0x49, 0x51, 0xdf, 0x5d, 0x01,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_a379bc3718f847a598bbec4951df5d01(McpCommand* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[4 * sizeof(Rtti::TypeID)] = {
+                0xa3, 0x79, 0xbc, 0x37, 0x18, 0xf8, 0x47, 0xa5,
+                0x98, 0xbb, 0xec, 0x49, 0x51, 0xdf, 0x5d, 0x01, // FE::FerrumCli::McpCommand (this type)
+                0xe2, 0xf3, 0x60, 0x93, 0x0c, 0xbb, 0x44, 0xff,
+                0xab, 0x78, 0xfa, 0x80, 0xb2, 0xb5, 0xc7, 0x7b, // FE::FerrumCli::Command
+                0x0f, 0x01, 0xe8, 0x27, 0xc9, 0xd9, 0x43, 0xf0,
+                0x89, 0x69, 0x47, 0xbf, 0x6d, 0x03, 0x5b, 0x82, // FE::Cli::Subcommand
+                0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4,
+                0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 1 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::FerrumCli::Command*>(thisPtr);
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 2 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::Cli::Subcommand*>(thisPtr);
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 3 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::Cli::Command*>(thisPtr);
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_a379bc3718f847a598bbec4951df5d01()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& McpCommand::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_a379bc3718f847a598bbec4951df5d01();
+    }
+
+    void* FE_VECTORCALL McpCommand::RTTI_TryCast(const Rtti::TypeID typeID)
+    {
+        return RTTI_TryCastImpl_a379bc3718f847a598bbec4951df5d01(this, typeID);
+    }
+
+    const void* FE_VECTORCALL McpCommand::RTTI_TryCast(const Rtti::TypeID typeID) const
+    {
+        return RTTI_TryCastImpl_a379bc3718f847a598bbec4951df5d01(const_cast<McpCommand*>(this), typeID);
+    }
+    void McpCommand::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_a379bc3718f847a598bbec4951df5d01();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0xa3, 0x79, 0xbc, 0x37, 0x18, 0xf8, 0x47, 0xa5,
+            0x98, 0xbb, 0xec, 0x49, 0x51, 0xdf, 0x5d, 0x01, // FE::FerrumCli::McpCommand
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 3 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
+            0xe2, 0xf3, 0x60, 0x93, 0x0c, 0xbb, 0x44, 0xff,
+            0xab, 0x78, 0xfa, 0x80, 0xb2, 0xb5, 0xc7, 0x7b, // FE::FerrumCli::Command
+            0x0f, 0x01, 0xe8, 0x27, 0xc9, 0xd9, 0x43, 0xf0,
+            0x89, 0x69, 0x47, 0xbf, 0x6d, 0x03, 0x5b, 0x82, // FE::Cli::Subcommand
+            0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4,
+            0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
+        };
+        static constexpr auto kAttributeValues = Cli::Parent("FE::FerrumCli::CommandLine") + Cli::Name("mcp")
+            + Cli::Description("Connect an MCP client on standard input and output to a running editor of this project");
+        static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
+
+        static constexpr auto kAttributeValues_m_launch =
+            Cli::Description("Start `ferrum editor --mcp` when no editor of this project serves MCP");
+        static constexpr auto kAttributes_m_launch = Rtti::DescribeAttributes(kAttributeValues_m_launch);
+
+        static const festd::array<Rtti::FieldInfo, 1> kFields = {
+            Rtti::ReflectionContext::CreateFieldInfo("m_launch",
+                                                     &McpCommand::m_launch,
+                                                     kAttributes_m_launch,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        };
+
+        context.ReflectClass<McpCommand>(typeInstance,
+                                         Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                         "FE::FerrumCli::McpCommand",
+                                         kBaseClassTypeIDs,
+                                         kAttributes,
+                                         kFields,
+                                         Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return static_cast<McpCommand*>(instance)->RTTI_TryCast(target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_a379bc3718f847a598bbec4951df5d01(&McpCommand::Reflect);
 } // namespace FE::FerrumCli
 
 

@@ -14,6 +14,31 @@ namespace FE::FerrumCli
     };
 
 
+    struct FE_META(Cli::Extends("FE::FerrumCli::EditorCommand") + Cli::Description("Editor options")) EditorOptions final
+        : public Cli::Extension
+    {
+        FE_RTTI("41B2A240-CACA-40CA-B48D-D56419D780F6");
+        FE_RTTI_Reflect();
+
+        FE_META(Cli::Description("Serve the Model Context Protocol for AI agents; `ferrum mcp` connects to the editor"))
+        Cli::Flag m_mcp;
+    };
+
+
+    struct FE_META(Cli::Parent("FE::FerrumCli::CommandLine") + Cli::Name("mcp")
+                   + Cli::Description("Connect an MCP client on standard input and output to a running editor of this project"))
+        McpCommand final : public Command
+    {
+        FE_RTTI("A379BC37-18F8-47A5-98BB-EC4951DF5D01");
+        FE_RTTI_Reflect();
+
+        FE_META(Cli::Description("Start `ferrum editor --mcp` when no editor of this project serves MCP"))
+        Cli::Flag m_launch;
+
+        [[nodiscard]] int32_t Execute(const ProjectDescriptor& project) const override;
+    };
+
+
     struct FE_META(Cli::Parent("FE::FerrumCli::CommandLine") + Cli::Description("Import source assets")) Import final
         : public Command
     {

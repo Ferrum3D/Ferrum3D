@@ -84,6 +84,7 @@ namespace FE::festd
 
 
     using eastl::begin;
+    using eastl::binary_search;
     using eastl::end;
     using eastl::sort;
     using eastl::swap;

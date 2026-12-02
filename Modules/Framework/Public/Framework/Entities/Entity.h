@@ -50,6 +50,17 @@ namespace FE::Framework
         }
 
         //! @brief Return whether the entity is published to queries.
+        //! @brief Whether the entity is requested active; it is published only while its ancestors are requested active too.
+        [[nodiscard]] bool WantsActive() const
+        {
+            return m_wantsActive;
+        }
+
+        [[nodiscard]] ResidencyScope GetResidency() const
+        {
+            return m_residencyScope;
+        }
+
         [[nodiscard]] bool IsActive() const
         {
             return m_active;

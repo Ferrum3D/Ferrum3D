@@ -41,6 +41,28 @@ namespace FE::Commands
     };
 
 
+    //! @brief Called on the main thread when a script stops.
+    //!
+    //! The thread holds the script's return values while it finishes; it is null for failed and stopped scripts. The output
+    //! is what the script logged while it ran, when it was captured.
+    using ScriptCompletion =
+        festd::fixed_function<48,
+                              void(lua_State* thread, ScriptState state, festd::string_view error, festd::string_view output)>;
+
+
+    struct ScriptRunOptions final
+    {
+        //! Name in error messages and the label of the script's undo steps.
+        festd::string_view m_name = "script";
+        Source m_source = Source::kScript;
+        //! Collect the messages the script logs on the main thread while it runs, e.g. its prints.
+        bool m_capturesOutput = false;
+        //! Push the script's "..." values; returns their count.
+        festd::fixed_function<32, int32_t(lua_State*)> m_pushArguments;
+        ScriptCompletion m_onCompleted;
+    };
+
+
     //! @brief Development Luau environment over a command host.
     //!
     //! Every command is a function named like the command, e.g. component.set(sel(), "Transform", "local", value). Arguments
@@ -66,6 +88,9 @@ namespace FE::Commands
         //! @brief Start a script now and run it until it first waits; the name labels its undo steps.
         Scripting::ScriptID Run(festd::string_view name, festd::string_view source, festd::string& error,
                                 Source origin = Source::kScript);
+
+        //! @brief Start a script now and run it until it first waits.
+        Scripting::ScriptID Run(festd::string_view source, ScriptRunOptions&& options, festd::string& error);
 
         //! @brief Start a script that calls a function referenced with lua_ref, e.g. from a key binding file.
         Scripting::ScriptID RunFunction(festd::string_view name, int32_t functionReference, Source origin, festd::string& error);
@@ -127,7 +152,18 @@ namespace FE::Commands
             Env::Name m_label;
             ScriptState m_state = ScriptState::kRunning;
             festd::string m_error;
+            festd::string m_output;
+            ScriptCompletion m_onCompleted;
             bool m_printsResults = false;
+            bool m_capturesOutput = false;
+        };
+
+        //! Appends what the running script logs on the main thread to its record, when the record captures output.
+        struct OutputCapture final : public Logger::SinkBase
+        {
+            ScriptHost* m_host = nullptr;
+
+            void Log(Logger::Severity severity, SourceLocation sourceLocation, festd::string_view message) override;
         };
 
         struct HandlerEntry final
@@ -142,10 +178,11 @@ namespace FE::Commands
         void OnBeforeResume(Scripting::ScriptID script) override;
         void OnAfterResume(Scripting::ScriptID script, Scripting::RunStatus status, festd::string_view error) override;
 
-        Scripting::ScriptID Start(festd::string_view name, festd::string_view source, Source origin, bool printsResults,
-                                  int32_t argumentCount, festd::string& error, festd::span<const festd::string_view> arguments);
-        Scripting::ScriptID Launch(Scripting::ScriptID script, festd::string_view name, Source origin, bool printsResults,
-                                   festd::span<const festd::string_view> arguments, festd::string& error);
+        Scripting::ScriptID Start(festd::string_view source, ScriptRunOptions&& options, bool printsResults,
+                                  festd::string& error);
+        Scripting::ScriptID Launch(Scripting::ScriptID script, ScriptRunOptions&& options, bool printsResults,
+                                   festd::string& error);
+        void Complete(ScriptRecord& record, lua_State* thread);
         void PrintResults(Scripting::ScriptID script);
         ScriptRecord* FindRecord(Scripting::ScriptID script);
         const ScriptRecord* FindRecord(Scripting::ScriptID script) const;
@@ -166,5 +203,6 @@ namespace FE::Commands
         //! Label of the explicit transaction the running script opened; empty while there is none.
         Env::Name m_transactionLabel;
         ConsoleOrigin m_previousOrigin = ConsoleOrigin::kLog;
+        OutputCapture m_capture;
     };
 } // namespace FE::Commands

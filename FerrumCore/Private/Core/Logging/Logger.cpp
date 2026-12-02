@@ -2,6 +2,7 @@
 #include <Core/Logging/Logger.h>
 #include <Core/Logging/LoggerPrivate.h>
 #include <Core/Time/DateTime.h>
+#include <atomic>
 
 namespace FE
 {
@@ -38,20 +39,24 @@ namespace FE
 
         struct StdoutLogSink final : public Logger::SinkBase
         {
+            std::atomic<IO::StandardDescriptor> m_descriptor = IO::StandardDescriptor::kStdout;
+
             void Log(const Logger::Severity severity, const SourceLocation sourceLocation, festd::string_view message) override
             {
                 const auto dateStr = DateTime<TZ::Local>::Now().ToString(DateTimeFormat::kISO8601);
                 const auto colorStr = GetSeverityColor(severity);
                 const auto severityStr = LogSeverityToString(severity);
 
-                IO::PrintLn("{}({}): {} [{}{}\033[0m] {}",
-                            sourceLocation.m_fileName,
-                            sourceLocation.m_lineNumber,
-                            dateStr,
-                            colorStr,
-                            severityStr,
-                            message);
-                IO::Flush(IO::StandardDescriptor::kStdout);
+                const IO::StandardDescriptor descriptor = m_descriptor.load();
+                IO::PrintLnTo(descriptor,
+                              "{}({}): {} [{}{}\033[0m] {}",
+                              sourceLocation.m_fileName,
+                              sourceLocation.m_lineNumber,
+                              dateStr,
+                              colorStr,
+                              severityStr,
+                              message);
+                IO::Flush(descriptor);
             }
         };
 
@@ -87,6 +92,13 @@ namespace FE
         GLoggingState->m_defaultSinks->~DefaultSinks();
         GLoggingState->~LoggingState();
         GLoggingState = nullptr;
+    }
+
+
+    void Logger::SetConsoleStream(const IO::StandardDescriptor descriptor)
+    {
+        FE_Assert(descriptor != IO::StandardDescriptor::kStdin);
+        GLoggingState->m_defaultSinks->m_stdoutSink.m_descriptor.store(descriptor);
     }
 
 

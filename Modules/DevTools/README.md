@@ -104,17 +104,47 @@ loads `editor-keybindings.luau` from its working directory. It collects key even
 the next world safe point. Default bindings: Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z, Ctrl+S, Ctrl+O, `` ` `` (console) and Delete in
 the World panel and the viewport.
 
+## MCP
+
+`McpServer` (`DevTools/McpServer.h`) serves the Model Context Protocol for AI agents. Messages are JSON-RPC 2.0, one per
+line; a pipe thread receives them and the server handles them at the world safe point on the main thread. Its tools:
+
+| Tool | What it does |
+|---|---|
+| `list_commands` | Commands with their descriptions and the JSON Schema of their arguments, from reflection |
+| `execute_command` | Runs a command through the script host, so arguments convert like Luau ones; one undo step labeled `MCP: <command>` |
+| `run_script` | Runs Luau; replies with the returned values and the printed output when the script finishes, after any waits |
+| `query_world` | Entities with UUIDs, names, parents and component values, through the `__queryWorld` Luau helper |
+| `get_log` | The newest messages of the console sink, by sequence number and severity |
+| `screenshot` | A PNG of the application's view, from its `McpHost` |
+| `undo`, `redo`, `get_history` | The undo history |
+
+There are no asset tools: agents run `ferrum build`, `ferrum import` or `ferrum serve` as separate processes, and the editor's
+asset manager reloads the artifacts they replace.
+
+`Start` creates the pipe `\\.\pipe\ferrum-mcp-<pid>-<id>` and writes an instance file with its name and a random token to
+the server's instance directory; the first line a client sends must be the token. Edits by agents are history steps with
+`Source::kAgent`. The editor serves MCP when started with `ferrum editor --mcp`: its instance directory is
+`.ferrum/instances` in its working directory, and its `McpHost` captures the viewport with a `Graphics::Core::TextureReadback`,
+which `RenderRequest::AddView` schedules after the view, and encodes it with stb. Replies go only to the connection that
+sent the request; a client that disconnects before a script or screenshot finishes gets nothing, and the next client does
+not receive its replies. `ferrum mcp` is the stdio side for MCP clients: it finds the instance file of a running editor of
+the same project, or starts one with `--launch`, sends the token and forwards standard input and output to the pipe.
+
 ## Execution
 
 `CommandHost` owns the history and the documents. Any thread may `Enqueue` a command; it is moved into a request buffer and runs
 in order when `Drain` is called on the main thread outside world updates. `CommandHostExtension` attaches a host to a
 `GameFramework::Application`: it attaches to each loaded world and drains before every world update. Main-thread code at a safe
-point may also `Execute` a command immediately.
+point may also `Execute` a command immediately. A command that fails after some of its writes succeeded reverts them, so a
+failed command changes nothing and records nothing. `Attach` and `Detach` discard queued requests, because they address the
+previous world.
 
 Commands change state only through the documents in their `Context`:
 
 - `WorldDocument` addresses entities by UUID, applies each edit immediately with `EntityWorld::Apply`, and records an op.
-  `GetAuthoredComponent` returns a replacement that waits for asset preparation, otherwise the live value.
+  `GetAuthoredComponent` returns a replacement that waits for asset preparation, otherwise the live value. Entities created by
+  placements are read-only: saving leaves them to their placements, which have no overrides yet, so edits to them fail.
 - `SelectionDocument` holds the selected UUIDs; its ops are soft and never make documents dirty.
 
 ## Saving
@@ -123,7 +153,8 @@ Commands change state only through the documents in their `Context`:
 authored, before an application added its own systems and services. `world.save` captures the world with
 `EntityWorld::CaptureSnapshot`, keeps the source's systems, writes the current settings of its services, and replaces the
 artifact's build settings with the captured registries. Entities of placed collections are left to their placements, and a
-warning reports how many placements were skipped. Saving marks the history as saved, so `History::IsDirty` reports later
+warning reports how many placements were kept. The `.asset` file is written to a temporary file and then replaced, so a failed
+save leaves the previous file intact. Saving marks the history as saved, so `History::IsDirty` reports later
 changes until they are undone. A host with an `AssetBuildService` also builds the saved asset; the editor provides one backed
 by `AssetBuilder::BuildAsset`.
 
@@ -131,7 +162,13 @@ by `AssetBuilder::BuildAsset`.
 
 Each executed command opens a transaction unless it continues an interaction: commands with the same `InteractionID` merge into
 one transaction, and consecutive ops of the same kind and target merge into one record. `BeginInteraction` and `EndInteraction`
-bracket continuous edits such as drags.
+bracket continuous edits such as drags. `component.set` with a path records only the nested value (`Ops::kComponentValue`), so
+dragging one field of a large component does not copy and serialize the whole component every frame; the inspector sends the
+edited value with its path.
+
+A transaction's header is written with its first op, and only then are the undone transactions dropped, so a command that fails
+or records nothing keeps the redo history. Undo and redo revert the ops they applied when one fails and leave the cursor where
+it was.
 
 The history is a flat record log (`DevTools/RecordLog.h`). A record is a 32-byte header with the op TypeID, its size and the size
 of the previous record, followed by a payload of UUIDs, TypeIDs, names as text and values serialized with `TaggedBinaryFormat`.

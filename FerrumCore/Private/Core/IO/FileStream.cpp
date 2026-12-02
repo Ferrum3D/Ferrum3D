@@ -1,5 +1,6 @@
 ﻿#include <Core/IO/FileStream.h>
 #include <Core/IO/Platform/PlatformFile.h>
+#include <Core/Strings/Format.h>
 
 namespace FE::IO
 {
@@ -157,5 +158,37 @@ namespace FE::IO
         festd::swap(lhs.m_handle, rhs.m_handle);
         festd::swap(lhs.m_stats, rhs.m_stats);
         festd::swap(lhs.m_openMode, rhs.m_openMode);
+    }
+
+
+    bool WriteFileAtomically(const Path& path, const festd::fixed_function<48, bool(FileStream&)>& writer)
+    {
+        if (Directory::Create(PathView{ path }.parent_directory()) != ResultCode::kSuccess)
+            return false;
+
+        Path temporaryPath = path;
+        temporaryPath.append(Fmt::FixedFormat(".{}.tmp", Uuid::Random()).c_str());
+
+        {
+            auto stream = FileStream::Open(temporaryPath, OpenMode::kCreate);
+            if (!stream)
+                return false;
+
+            const bool isWritten = writer(*stream.value());
+            stream.value()->Close();
+            if (!isWritten)
+            {
+                File::Delete(temporaryPath);
+                return false;
+            }
+        }
+
+        if (File::Replace(temporaryPath, path) != ResultCode::kSuccess)
+        {
+            File::Delete(temporaryPath);
+            return false;
+        }
+
+        return true;
     }
 } // namespace FE::IO

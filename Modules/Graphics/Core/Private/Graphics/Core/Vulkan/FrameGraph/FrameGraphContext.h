@@ -19,6 +19,7 @@ namespace FE::Graphics::Vulkan
         void EnqueueFenceToWait(const Core::FenceSyncPoint& fence) override;
 
         void Copy(Core::BufferView destination, Core::BufferView source) override;
+        void Copy(Core::BufferView destination, Core::TextureView source) override;
         void ClearRenderTargets() override;
 
     private:

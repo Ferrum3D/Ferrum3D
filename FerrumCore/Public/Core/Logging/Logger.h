@@ -4,6 +4,11 @@
 #include <Core/Threading/SpinLock.h>
 #include <festd/intrusive_list.h>
 
+namespace FE::IO
+{
+    enum class StandardDescriptor : uint32_t;
+} // namespace FE::IO
+
 namespace FE::Logger
 {
     //! @brief Log message severity.
@@ -71,6 +76,11 @@ namespace FE::Logger
 
 
     void LogImpl(Severity severity, SourceLocation sourceLocation, festd::string_view message);
+
+
+    //! @brief Select the standard stream of the default console log, e.g. standard error when standard output carries a
+    //! protocol.
+    void SetConsoleStream(IO::StandardDescriptor descriptor);
 
 
     struct LogFormatString final

@@ -23,6 +23,18 @@ evaluate Luau, where every editor command is a function, e.g. `entity.create("La
 <path>` opens the editor, runs a script once the world is ready and exits with 0 when it finished or 1 when it failed;
 `@project/name` names `name.luau` in `Assets`. `ferrum script api --output <directory>` writes `ferrum.d.luau` for luau-lsp.
 
+AI agents connect to the editor through the Model Context Protocol. `ferrum editor --mcp` serves it, and `ferrum mcp`
+connects an MCP client on standard input and output to that editor; `--launch` starts the editor when none is running. For
+Claude Code:
+
+```json
+{ "mcpServers": { "ferrum": { "command": "<repository>/cmake-build/windows-debug-msvc/GameSample/Debug/ferrum.exe", "args": ["mcp", "--launch"] } } }
+```
+
+Agents can list and execute commands, run Luau, query the world, read the log and the history and take viewport screenshots;
+their edits are undoable steps of the editor history. They build assets by running `ferrum build` or `ferrum serve` beside the
+editor, which reloads the artifacts that change.
+
 Editor shortcuts are key bindings; `editor-keybindings.luau` in `cmake-build/<preset>/Samples/GameSample` (the editor's
 working directory) adds, replaces or removes them, see "Key bindings" in `Modules/DevTools/README.md`.
 

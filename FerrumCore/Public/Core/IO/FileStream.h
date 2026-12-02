@@ -1,5 +1,7 @@
 ﻿#pragma once
+#include <Core/IO/Path.h>
 #include <Core/IO/StreamBase.h>
+#include <festd/fixed_function.h>
 
 namespace FE::IO
 {
@@ -57,4 +59,9 @@ namespace FE::IO
 
         size_t WriteImpl(const void* buffer, size_t byteSize) override;
     };
+
+
+    //! @brief Write a file through a temporary sibling that replaces it only after the writer succeeded, so a failed or
+    //! interrupted write leaves the previous file intact.
+    bool WriteFileAtomically(const Path& path, const festd::fixed_function<48, bool(FileStream&)>& writer);
 } // namespace FE::IO

@@ -414,6 +414,29 @@ namespace FE::Graphics::Vulkan
     }
 
 
+    void FrameGraphContext::Copy(const Core::BufferView destination, const Core::TextureView source)
+    {
+        const Core::TextureDesc& desc = source.GetBaseDesc();
+        const uint32_t mipIndex = source.m_subresource.m_mostDetailedMipSlice;
+        FE_AssertDebug(source.m_subresource.m_mipSliceCount == 1 && source.m_subresource.m_arraySize == 1);
+        FE_AssertDebug(desc.m_dimension == Core::TextureDimension::k2D);
+
+        VkBufferImageCopy region = {};
+        region.bufferOffset = destination.m_slice.m_offset;
+        region.imageSubresource.aspectMask = TranslateImageAspectFlags(desc.m_imageFormat);
+        region.imageSubresource.mipLevel = mipIndex;
+        region.imageSubresource.baseArrayLayer = source.m_subresource.m_firstArraySlice;
+        region.imageSubresource.layerCount = 1;
+        region.imageExtent = { Math::Max(1u, desc.m_width >> mipIndex), Math::Max(1u, desc.m_height >> mipIndex), 1 };
+
+        const TextureInstance* instance = GetInstance(source.m_resource);
+        const VkImageLayout layout =
+            instance->StaysInGeneralLayout() ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+        const VkCommandBuffer vkCommandBuffer = m_graphicsCommandBuffer->GetNative();
+        vkCmdCopyImageToBuffer(vkCommandBuffer, instance->m_image, layout, NativeCast(destination.m_resource), 1, &region);
+    }
+
+
     void FrameGraphContext::EnqueueFenceToSignal(const Core::FenceSyncPoint& fence)
     {
         m_graphicsCommandBuffer->EnqueueFenceToSignal(fence);

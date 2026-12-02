@@ -1,5 +1,6 @@
 #include <Core/Logging/Logger.h>
 #include <Core/Strings/Encoding.h>
+#include <Core/Threading/Thread.h>
 #include <DevTools/BuiltinCommands.h>
 #include <DevTools/Console.h>
 #include <DevTools/ScriptHost.h>
@@ -79,6 +80,27 @@ end
 
 undo = if history then history.undo else nil
 redo = if history then history.redo else nil
+
+function __queryWorld(filter, components)
+    local result = {}
+    for _, e in world.find(filter) do
+        local values = {}
+        for _, name in e.components do
+            if components == nil or table.find(components, name) then
+                values[name] = e[name]
+            end
+        end
+
+        table.insert(result, {
+            uuid = e.uuid,
+            name = e.name,
+            active = e.active,
+            parent = if e.parent then e.parent.uuid else nil,
+            components = values,
+        })
+    end
+    return result
+end
 
 function run(path, ...)
     return __load(path)(...)
@@ -1111,6 +1133,7 @@ declare function transaction(label: string, body: () -> ()): ()
 
         m_vm->SetListener(this);
         m_console = m_vm->CreateEnvironment();
+        m_capture.m_host = this;
     }
 
 
@@ -1166,7 +1189,16 @@ declare function transaction(label: string, body: () -> ()): ()
     Scripting::ScriptID ScriptHost::Run(const festd::string_view name, const festd::string_view source, festd::string& error,
                                         const Source origin)
     {
-        return Start(name, source, origin, false, 0, error, {});
+        ScriptRunOptions options;
+        options.m_name = name;
+        options.m_source = origin;
+        return Start(source, std::move(options), false, error);
+    }
+
+
+    Scripting::ScriptID ScriptHost::Run(const festd::string_view source, ScriptRunOptions&& options, festd::string& error)
+    {
+        return Start(source, std::move(options), false, error);
     }
 
 
@@ -1177,51 +1209,89 @@ declare function transaction(label: string, body: () -> ()): ()
         if (!script.IsValid())
             return {};
 
-        return Launch(script, name, origin, false, {}, error);
+        ScriptRunOptions options;
+        options.m_name = name;
+        options.m_source = origin;
+        return Launch(script, std::move(options), false, error);
     }
 
 
     Scripting::ScriptID ScriptHost::RunFile(const festd::string_view path, festd::string& error)
     {
-        IO::PathView view{ path };
+        const IO::PathView view{ path };
         const festd::string name{ view.stem() };
-        const festd::string_view arguments[] = { path };
-        return Start(name, "return run(...)", Source::kScript, false, 1, error, arguments);
+
+        ScriptRunOptions options;
+        options.m_name = name;
+        options.m_pushArguments = [path](lua_State* thread) {
+            lua_pushlstring(thread, path.data(), path.size());
+            return 1;
+        };
+
+        return Start("return run(...)", std::move(options), false, error);
     }
 
 
-    Scripting::ScriptID ScriptHost::Start(const festd::string_view name, const festd::string_view source, const Source origin,
-                                          const bool printsResults, const int32_t argumentCount, festd::string& error,
-                                          const festd::span<const festd::string_view> arguments)
+    Scripting::ScriptID ScriptHost::Start(const festd::string_view source, ScriptRunOptions&& options, const bool printsResults,
+                                          festd::string& error)
     {
-        const Scripting::ScriptID script = m_vm->Start(name, source, error);
+        const Scripting::ScriptID script = m_vm->Start(options.m_name, source, error);
         if (!script.IsValid())
             return {};
 
-        FE_Assert(argumentCount == static_cast<int32_t>(arguments.size()));
-        return Launch(script, name, origin, printsResults, arguments, error);
+        return Launch(script, std::move(options), printsResults, error);
     }
 
 
-    Scripting::ScriptID ScriptHost::Launch(const Scripting::ScriptID script, const festd::string_view name, const Source origin,
-                                           const bool printsResults, const festd::span<const festd::string_view> arguments,
+    Scripting::ScriptID ScriptHost::Launch(const Scripting::ScriptID script, ScriptRunOptions&& options, const bool printsResults,
                                            festd::string& error)
     {
         ScriptRecord& record = m_records.push_back();
         record.m_script = script;
-        record.m_source = origin;
-        record.m_label = Env::Name{ std::string_view{ name.data(), name.size() } };
+        record.m_source = options.m_source;
+        record.m_label = Env::Name{ std::string_view{ options.m_name.data(), options.m_name.size() } };
         record.m_printsResults = printsResults;
+        record.m_capturesOutput = options.m_capturesOutput;
+        record.m_onCompleted = std::move(options.m_onCompleted);
 
         lua_State* thread = m_vm->GetThread(script);
-        for (const festd::string_view argument : arguments)
-            lua_pushlstring(thread, argument.data(), argument.size());
-
-        const Scripting::RunStatus status = m_vm->Resume(script, static_cast<int32_t>(arguments.size()), error);
+        const int32_t argumentCount = options.m_pushArguments ? options.m_pushArguments(thread) : 0;
+        const Scripting::RunStatus status = m_vm->Resume(script, argumentCount, error);
         if (status != Scripting::RunStatus::kYielded)
             m_vm->Release(script);
 
         return script;
+    }
+
+
+    void ScriptHost::Complete(ScriptRecord& record, lua_State* thread)
+    {
+        record.m_capturesOutput = false;
+        if (!record.m_onCompleted)
+            return;
+
+        // The completion may start scripts, which can move the records.
+        const ScriptCompletion completion = std::move(record.m_onCompleted);
+        const festd::string output = std::move(record.m_output);
+        const festd::string error = record.m_error;
+        const ScriptState state = record.m_state;
+        record.m_onCompleted = nullptr;
+        record.m_output.clear();
+        completion(thread, state, error, output);
+    }
+
+
+    void ScriptHost::OutputCapture::Log(const Logger::Severity, const SourceLocation, const festd::string_view message)
+    {
+        if (m_host == nullptr || !Threading::IsMainThread())
+            return;
+
+        ScriptRecord* record = m_host->FindRecord(m_host->m_running);
+        if (record == nullptr || !record->m_capturesOutput)
+            return;
+
+        record->m_output.append(message.data(), message.size());
+        record->m_output += "\n";
     }
 
 
@@ -1255,6 +1325,10 @@ declare function transaction(label: string, body: () -> ()): ()
         if (m_running.IsValid())
             CloseScriptTransaction();
 
+        m_vm->ReleaseAll();
+
+        // Completions may start scripts, so the records are visited by script rather than by reference.
+        festd::inline_vector<Scripting::ScriptID, 8> stopped;
         for (ScriptRecord& record : m_records)
         {
             if (record.m_state != ScriptState::kRunning)
@@ -1262,9 +1336,14 @@ declare function transaction(label: string, body: () -> ()): ()
 
             record.m_state = ScriptState::kFailed;
             record.m_error = "the script was stopped";
+            stopped.push_back(record.m_script);
         }
 
-        m_vm->ReleaseAll();
+        for (const Scripting::ScriptID script : stopped)
+        {
+            if (ScriptRecord* record = FindRecord(script))
+                Complete(*record, nullptr);
+        }
     }
 
 
@@ -1677,6 +1756,10 @@ declare function transaction(label: string, body: () -> ()): ()
                 Logger::LogError("{}", error);
             else if (record->m_printsResults)
                 PrintResults(script);
+
+            const bool isConsole = record->m_source == Source::kConsole;
+            Complete(*record, status == Scripting::RunStatus::kFinished ? m_vm->GetThread(script) : nullptr);
+            record = isConsole ? FindRecord(script) : nullptr;
         }
 
         if (record != nullptr && record->m_source == Source::kConsole)

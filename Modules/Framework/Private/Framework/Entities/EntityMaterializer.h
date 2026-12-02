@@ -46,6 +46,7 @@ namespace FE::Framework
         void RestorePlacement(EntityRegistry& registry, const EntityPlacementSnapshot& placement);
         //! @brief Describe ready placements of a registry for a snapshot.
         void CapturePlacements(const EntityRegistry& registry, festd::vector<EntityPlacementSnapshot>& placements) const;
+        [[nodiscard]] bool IsPlacementMember(const Entity& entity) const;
 
     private:
         struct Operation

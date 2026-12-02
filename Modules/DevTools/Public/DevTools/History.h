@@ -54,8 +54,9 @@ namespace FE::Commands
     //! @brief Linear undo history stored in a record log.
     //!
     //! A transaction is a header record followed by op records. Undo applies the ops of the transaction before the cursor in
-    //! reverse order, redo applies the ops of the transaction at the cursor in order. Starting a transaction drops the
-    //! undone transactions.
+    //! reverse order, redo applies the ops of the transaction at the cursor in order; either reverts the ops it applied when
+    //! one fails, and the cursor moves only when all succeed. The first op recorded in a transaction drops the undone
+    //! transactions, so a transaction that records nothing keeps them.
     struct History final
     {
         explicit History(const OpRegistry& ops)
@@ -69,14 +70,15 @@ namespace FE::Commands
 
         [[nodiscard]] bool IsTransactionOpen() const
         {
-            return m_openTransaction != kInvalidLogPosition;
+            return m_isTransactionPending || m_openTransaction != kInvalidLogPosition;
         }
 
         //! @brief Append an op to the open transaction, merging it into the last op when allowed and possible.
         void Record(Rtti::TypeID op, RecordFlags flags, const RecordWriter& payload, bool allowMerge);
 
-        //! @brief Remove the records of the open transaction appended at or after a position, e.g. by a failed command.
-        void RollBack(LogPosition position);
+        //! @brief Revert and remove the ops of the open transaction recorded at or after a position, e.g. by a command that
+        //! failed after some of its writes succeeded.
+        void RollBack(LogPosition position, OpContext& context);
 
         [[nodiscard]] LogPosition GetEnd() const
         {
@@ -134,12 +136,20 @@ namespace FE::Commands
         LogPosition FindTransactionEnd(LogPosition transaction) const;
         bool HasDocumentChanges(LogPosition begin, LogPosition end) const;
         void EnforceBudget();
+        void WriteTransactionHeader();
+        bool ApplyOp(OpContext& context, LogPosition position, bool isUndo) const;
+        //! @brief Undo ops newest first or redo them oldest first; a failure reverts the ops already applied.
+        bool ApplyOps(OpContext& context, festd::span<const LogPosition> ops, bool isUndo) const;
 
         const OpRegistry* m_ops = nullptr;
         RecordLog m_log;
         //! End of the applied records; records after it belong to undone transactions.
         LogPosition m_cursor = 0;
         LogPosition m_openTransaction = kInvalidLogPosition;
+        //! A transaction began and its header waits for the first op.
+        bool m_isTransactionPending = false;
+        Source m_transactionSource = Source::kUi;
+        Env::Name m_transactionLabel;
         LogPosition m_lastOp = kInvalidLogPosition;
         LogPosition m_saved = 0;
         uint64_t m_byteBudget = 64 * 1024 * 1024;

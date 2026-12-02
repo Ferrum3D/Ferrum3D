@@ -3,11 +3,13 @@
 #include <DevTools/CommandHost.h>
 #include <DevTools/Console.h>
 #include <DevTools/KeyBindings.h>
+#include <DevTools/McpServer.h>
 #include <DevTools/ScriptHost.h>
 #include <Editor/AssetBrowser.h>
 #include <Editor/CameraMovementSystem.h>
 #include <Editor/Gizmos.h>
 #include <Editor/SelectionSystem.h>
+#include <Editor/ViewportCapture.h>
 #include <GameFramework/Application.h>
 
 namespace FE::Editor
@@ -45,6 +47,13 @@ namespace FE::Editor
         [[nodiscard]] Commands::KeyBindings& GetKeyBindings()
         {
             return *m_keyBindings;
+        }
+
+        //! @brief Serve the Model Context Protocol from Initialize on; the instance file that `ferrum mcp` reads goes to the
+        //! directory.
+        void EnableMcp(const IO::Path& instanceDirectory)
+        {
+            m_mcpDirectory = instanceDirectory;
         }
 
         //! @brief Run a script file once the first world is ready.
@@ -102,6 +111,9 @@ namespace FE::Editor
         festd::unique_ptr<Commands::ScriptHost> m_scripts;
         festd::unique_ptr<Commands::ConsoleWindow> m_console;
         festd::unique_ptr<Commands::KeyBindings> m_keyBindings;
+        ViewportCapture m_viewportCapture;
+        IO::Path m_mcpDirectory;
+        festd::unique_ptr<Commands::McpServer> m_mcp;
         //! Key events of the last UI frame, dispatched at the next safe point.
         festd::inline_vector<Commands::KeyEvent, 16> m_pendingKeys;
         festd::string m_startupScript;

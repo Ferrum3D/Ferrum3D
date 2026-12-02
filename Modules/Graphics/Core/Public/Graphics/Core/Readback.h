@@ -1,6 +1,7 @@
 #pragma once
 #include <Graphics/Core/Buffer.h>
 #include <Graphics/Core/Fence.h>
+#include <Graphics/Core/Texture.h>
 #include <festd/base.h>
 #include <festd/span.h>
 #include <type_traits>
@@ -24,6 +25,10 @@ namespace FE::Graphics::Core
         //! Records a copy of the source in the graph. Returns false when no buffer is available.
         bool Schedule(FrameGraph& graph, BufferView source, Env::Name name);
 
+        //! Records a copy of a single 2D texture subresource with tightly packed rows. Returns false when no buffer is
+        //! available.
+        bool Schedule(FrameGraph& graph, TextureView source, Env::Name name);
+
         //! Calls consume(festd::span<const std::byte> data, uint64_t fenceValue) for every completed copy, oldest first,
         //! and makes its buffer available again.
         template<class TFunction>
@@ -38,6 +43,9 @@ namespace FE::Graphics::Core
         //! Some copy has not completed on the GPU, which may still write its buffer.
         [[nodiscard]] bool IsInFlight() const;
 
+        //! Releases the buffers, e.g. before the device shuts down; the GPU must have finished every copy.
+        void Reset();
+
     private:
         struct Slot final
         {
@@ -48,6 +56,7 @@ namespace FE::Graphics::Core
         };
 
         [[nodiscard]] Slot* FindOldestCompleted();
+        Slot* AcquireSlot(FrameGraph& graph, uint32_t byteSize, Env::Name name);
 
         festd::array<Slot, kMaxBufferCount> m_slots;
         uint32_t m_bufferCount = 0;
@@ -121,5 +130,41 @@ namespace FE::Graphics::Core
 
     private:
         ReadbackRing m_ring{ TBufferCount };
+    };
+
+
+    //! The newest copy of a 2D texture subresource, e.g. a viewport for a screenshot; it arrives a few frames after the
+    //! frame that recorded it.
+    //!
+    //! Schedule during frame graph setup. The results are read once that setup finished, e.g. on the main thread after
+    //! Renderer::WaitForScene returned in a later frame.
+    struct TextureReadback final
+    {
+        //! Records a copy of the subresource. Returns false while the previous copy has not been consumed.
+        bool Schedule(FrameGraph& graph, TextureView source, Env::Name name);
+
+        //! Copies the texels of the newest completed copy and drops older ones; false while none completed.
+        bool TryGetLatest(festd::vector<std::byte>& texels, Vector2UInt& size, Format& format);
+
+        [[nodiscard]] bool HasPending() const
+        {
+            return m_ring.HasPending();
+        }
+
+        [[nodiscard]] bool IsInFlight() const
+        {
+            return m_ring.IsInFlight();
+        }
+
+        //! Releases the buffer; the GPU must have finished the copy.
+        void Reset()
+        {
+            m_ring.Reset();
+        }
+
+    private:
+        ReadbackRing m_ring{ 1 };
+        Vector2UInt m_size = Vector2UInt::kZero;
+        Format m_format = Format::kUndefined;
     };
 } // namespace FE::Graphics::Core

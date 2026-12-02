@@ -283,7 +283,8 @@ namespace FE::IO
             return festd::string_view{ data(), size() };
         }
 
-        void append(festd::string_view path);
+        //! @brief Append a path segment after a separator; an absolute segment replaces the path. append adds plain text.
+        void append_path(festd::string_view path);
 
         Base& AsBaseString()
         {
@@ -297,7 +298,7 @@ namespace FE::IO
     };
 
 
-    inline void Path::append(const festd::string_view path)
+    inline void Path::append_path(const festd::string_view path)
     {
         if (empty() || path.empty())
             return;
@@ -320,7 +321,7 @@ namespace FE::IO
 
     inline Path& operator/=(Path& lhs, const festd::string_view rhs)
     {
-        lhs.append(rhs);
+        lhs.append_path(rhs);
         return lhs;
     }
 

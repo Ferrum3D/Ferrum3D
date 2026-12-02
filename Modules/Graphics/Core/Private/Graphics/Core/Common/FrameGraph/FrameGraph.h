@@ -19,6 +19,15 @@ namespace FE::Graphics::Common
 
             FE_RTTI_Reflect("BBA1B6AA-ADD5-4970-8AD0-B4121D8FC577");
         };
+
+
+        struct CopyTextureToBuffer final
+        {
+            Core::PassBufferAccess m_destination;
+            Core::PassTextureAccess m_source;
+
+            FE_RTTI_Reflect("6D7BB46F-5869-407C-B735-73DEAFF1AEE9");
+        };
     } // namespace InternalPassDesc
 
 
@@ -54,6 +63,7 @@ namespace FE::Graphics::Common
         SamplerDescriptor GetSampler(Core::SamplerState sampler) override;
 
         void AddCopyPass(const Core::BufferView& destination, const Core::BufferView& source) override;
+        void AddCopyPass(const Core::BufferView& destination, const Core::TextureView& source) override;
         void AddUploadCopy(const Core::BufferView& destination, const Core::BufferView& source) override;
 
     protected:

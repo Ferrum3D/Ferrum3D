@@ -385,7 +385,7 @@ namespace FE::AssetBuilder
                 }
 
                 publication.m_backupPath = publication.m_finalPath;
-                publication.m_backupPath.AsBaseString() += Fmt::FixedFormat(".{}.backup", transactionId);
+                publication.m_backupPath.append(Fmt::FixedFormat(".{}.backup", transactionId).c_str());
                 publication.m_hadPrevious = IO::File::Exists(publication.m_finalPath);
                 if (publication.m_hadPrevious)
                 {

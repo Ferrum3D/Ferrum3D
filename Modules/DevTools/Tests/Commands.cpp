@@ -395,6 +395,96 @@ TEST_F(CommandFixture, ByteBudgetEvictsTheOldestTransactions)
 }
 
 
+TEST_F(CommandFixture, FailedEditsKeepTheRedoHistory)
+{
+    Create(kRoot);
+    ASSERT_TRUE(SetTranslation(kRoot, Vector3(2, 0, 0)).IsSuccess());
+    ASSERT_TRUE(m_host.Undo().IsSuccess());
+
+    EXPECT_EQ(SetTranslation(kChild, Vector3(1, 1, 1)).m_code, ResultCode::kNotFound);
+    EXPECT_TRUE(m_host.GetHistory().CanRedo());
+
+    ASSERT_TRUE(m_host.Redo().IsSuccess());
+    EXPECT_EQ(GetTranslation(kRoot), Vector3(2, 0, 0));
+}
+
+
+TEST_F(CommandFixture, FailedUndoRevertsItsOpsAndKeepsTheCursor)
+{
+    Create(kRoot);
+    m_host.BeginTransaction(Source::kTest, Env::Name("Edit"));
+
+    RenameEntityCommand rename;
+    rename.m_entity = kRoot;
+    rename.m_name = Env::Name("Renamed");
+    ASSERT_TRUE(Run(std::move(rename)).IsSuccess());
+    ASSERT_TRUE(SetTranslation(kRoot, Vector3(3, 0, 0)).IsSuccess());
+    m_host.EndTransaction();
+
+    // Removing the component behind the history's back makes undoing the translation fail.
+    Framework::EntityCommandList commands(m_world);
+    commands.RemoveComponent<TransformComponent>(m_world.Find(kRoot, false)->GetID());
+    ASSERT_TRUE(m_world.Apply(std::move(commands)));
+
+    const uint32_t transactions = CountTransactions();
+    EXPECT_FALSE(m_host.Undo().IsSuccess());
+    EXPECT_EQ(CountTransactions(), transactions);
+    EXPECT_STREQ(m_world.Find(kRoot, false)->GetName().c_str(), "Renamed");
+}
+
+
+TEST_F(CommandFixture, AttachingDiscardsQueuedRequests)
+{
+    Create(kRoot);
+    RenameEntityCommand rename;
+    rename.m_entity = kRoot;
+    rename.m_name = Env::Name("Renamed");
+    m_host.Enqueue(std::move(rename));
+
+    m_host.Detach();
+    m_host.Attach(m_world);
+    m_host.Drain();
+    EXPECT_STREQ(m_world.Find(kRoot, false)->GetName().c_str(), "Entity");
+}
+
+
+TEST_F(CommandFixture, UnknownRegistriesAreRejected)
+{
+    CreateEntityCommand command;
+    command.m_name = Env::Name("Entity");
+    command.m_uuid = kRoot;
+    command.m_registry = Uuid::Random();
+    EXPECT_FALSE(Run(std::move(command)).IsSuccess());
+    EXPECT_EQ(m_world.Find(kRoot, false), nullptr);
+}
+
+
+TEST_F(CommandFixture, DestroyUndoKeepsTheRequestedActivation)
+{
+    Create(kRoot);
+    Create(kChild, kRoot);
+
+    SetActiveCommand deactivate;
+    deactivate.m_entity = kRoot;
+    deactivate.m_active = false;
+    ASSERT_TRUE(Run(std::move(deactivate)).IsSuccess());
+    ASSERT_FALSE(m_world.Find(kChild, false)->IsActive());
+    ASSERT_TRUE(m_world.Find(kChild, false)->WantsActive());
+
+    DestroyEntityCommand destroy;
+    destroy.m_entity = kRoot;
+    ASSERT_TRUE(Run(std::move(destroy)).IsSuccess());
+    ASSERT_TRUE(m_host.Undo().IsSuccess());
+    EXPECT_FALSE(m_world.Find(kRoot, false)->WantsActive());
+    EXPECT_TRUE(m_world.Find(kChild, false)->WantsActive());
+
+    // Reactivating the root publishes the child again.
+    ASSERT_TRUE(m_host.Undo().IsSuccess());
+    EXPECT_TRUE(m_world.Find(kRoot, false)->IsActive());
+    EXPECT_TRUE(m_world.Find(kChild, false)->IsActive());
+}
+
+
 namespace
 {
     struct CountingBuilder final : public AssetBuildService

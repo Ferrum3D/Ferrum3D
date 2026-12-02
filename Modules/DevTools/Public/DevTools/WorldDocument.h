@@ -88,6 +88,8 @@ namespace FE::Commands
 
         //! @brief Replace or add a component; an empty value removes it.
         bool WriteComponent(Uuid entity, Rtti::TypeID type, const Rtti::Any& value);
+        //! @brief Replace a value nested in a component.
+        bool WriteComponentValue(Uuid entity, Rtti::TypeID component, festd::string_view path, const Rtti::Any& value);
         //! @brief Create the entities of a collection with their UUIDs; roots attach to their recorded parents if present.
         bool WriteEntities(Uuid registry, const Framework::EntityCollection& entities);
         bool EraseEntity(Uuid entity);
@@ -105,6 +107,9 @@ namespace FE::Commands
         }
 
     private:
+        //! @brief Placed entities are read-only: placements recreate them on load, so saving would lose their edits.
+        Result RequireEditable(const Framework::Entity& entity) const;
+        Result RequireEditableSubtree(const Framework::Entity& root) const;
         bool Apply(Framework::EntityCommandList&& commands);
         void CaptureServiceSettings(festd::vector<Framework::WorldServiceDescriptor>& services) const;
         bool Fail(festd::string_view message);

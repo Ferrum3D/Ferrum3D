@@ -17,7 +17,7 @@ namespace FE::AssetBuilder
             path /= festd::string_view{ idString.data() + 2, 2 };
 
             IO::Path filename(idString);
-            filename.AsBaseString() += extension;
+            filename.append(extension);
             return path / filename;
         }
 

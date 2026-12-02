@@ -7,6 +7,8 @@ namespace FE::Commands::Ops
     inline const Rtti::TypeID kTransaction{ "6E407851-7B0E-4606-80D7-CD0909C77109" };
     //! Entity UUID, component TypeID, value before, value after; absent values add or remove the component.
     inline const Rtti::TypeID kComponent{ "116C41E3-449E-417D-8952-D0BE7919F7AA" };
+    //! Entity UUID, component TypeID, value path text, nested value before, nested value after.
+    inline const Rtti::TypeID kComponentValue{ "2B7E1C55-0F3A-4D7E-9C41-6A8D2E5B3F90" };
     //! Kind (u8, EntitiesKind), registry key, root UUID, EntityCollection of the subtree.
     inline const Rtti::TypeID kEntities{ "F7950AA0-87F5-4A77-8BAB-6ACE735ADD67" };
     //! Entity UUID, name before, name after.

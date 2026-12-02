@@ -171,10 +171,10 @@ namespace FE::Graphics
     }
 
 
-    void RenderRequest::AddView(View* view, Core::Texture* texture)
+    void RenderRequest::AddView(View* view, Core::Texture* texture, Core::TextureReadback* readback)
     {
         FE_Assert(view && texture);
-        m_views.push_back({ view, nullptr, texture });
+        m_views.push_back({ view, nullptr, texture, readback });
     }
 
 
@@ -299,7 +299,7 @@ namespace FE::Graphics
             if (!desc.m_view->IsEnabled())
                 continue;
 
-            views.push_back({ desc.m_view.Get(), desc.m_viewport.Get(), nullptr, desc.m_texture.Get() });
+            views.push_back({ desc.m_view.Get(), desc.m_viewport.Get(), nullptr, desc.m_texture.Get(), desc.m_readback });
 
             Scene* scene = desc.m_view->GetScene();
             if (festd::find(scenes.begin(), scenes.end(), scene) == scenes.end())
@@ -329,6 +329,7 @@ namespace FE::Graphics
             });
         }
 
+        static const Env::Name kViewReadbackName{ "ViewReadback" };
         for (uint32_t viewIndex = 0; viewIndex < views.size(); ++viewIndex)
         {
             FE_FG_SCOPE(*m_frameGraph, Fmt::FixedFormat("View{}", viewIndex));
@@ -340,6 +341,10 @@ namespace FE::Graphics
                 ? view.m_texture->GetDesc().GetSize2D()
                 : Vector2UInt(view.m_viewport->GetDesc().m_width, view.m_viewport->GetDesc().m_height);
             SetupView(*view.m_view, *view.m_blackboard, resolution, view.m_texture);
+
+            // A readback that still holds an unconsumed copy skips this frame.
+            if (view.m_readback && view.m_texture)
+                view.m_readback->Schedule(*m_frameGraph, Core::TextureView(view.m_texture), kViewReadbackName);
         }
 
         if (m_textureStreamer)

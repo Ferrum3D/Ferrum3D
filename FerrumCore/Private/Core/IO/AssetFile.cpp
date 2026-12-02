@@ -21,15 +21,11 @@ namespace FE::IO
 
     bool SaveAssetDefinition(const Path& path, const AssetFile& value)
     {
-        if (Directory::Create(PathView(path).parent_directory()) != ResultCode::kSuccess)
-            return false;
-
-        auto file = FileStream::Open(path, OpenMode::kCreate);
-        if (!file)
-            return false;
-
-        Serialization::JsonFormat format;
-        Serialization::SerializationContext context(file->Get(), format);
-        return context.Store(value) == Serialization::ResultCode::kSuccess;
+        // A failed save must not truncate the authored definition it replaces.
+        return WriteFileAtomically(path, [&value](FileStream& stream) {
+            Serialization::JsonFormat format;
+            Serialization::SerializationContext context(&stream, format);
+            return context.Store(value) == Serialization::ResultCode::kSuccess;
+        });
     }
 } // namespace FE::IO

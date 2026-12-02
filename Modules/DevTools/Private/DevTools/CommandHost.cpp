@@ -24,6 +24,7 @@ namespace FE::Commands
 
     void CommandHost::Attach(Framework::EntityWorld& world)
     {
+        DiscardRequests();
         CloseInteraction();
         m_world.Attach(&world);
         m_history.Clear();
@@ -33,6 +34,8 @@ namespace FE::Commands
 
     void CommandHost::Detach()
     {
+        // Requests queued for this world must not apply to the next one.
+        DiscardRequests();
         CloseInteraction();
         m_transaction = {};
         m_history.Clear();
@@ -101,9 +104,12 @@ namespace FE::Commands
         }
         else
         {
-            // Documents record only after their edits succeed; this drops ops of commands that failed midway.
+            // Documents record only after their edits succeed; this reverts the ops of a command that failed midway.
             if (records)
-                m_history.RollBack(start);
+            {
+                OpContext opContext = GetOpContext();
+                m_history.RollBack(start, opContext);
+            }
 
             m_lastError = Fmt::Format("{}: {}", name, result.m_message);
             if (options.m_logsFailure)
@@ -217,6 +223,14 @@ namespace FE::Commands
     {
         m_history.EndTransaction();
         m_openInteraction = {};
+    }
+
+
+    void CommandHost::DiscardRequests()
+    {
+        std::lock_guard lock{ m_lock };
+        for (RequestBuffer& buffer : m_buffers)
+            ReleaseRequests(buffer);
     }
 
 

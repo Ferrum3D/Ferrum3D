@@ -59,7 +59,7 @@ namespace FE::Graphics::Core
                 return false;
 
             IO::Path temporaryPath = path;
-            temporaryPath.AsBaseString() += Fmt::FixedFormat(".{}.tmp", Uuid::Random());
+            temporaryPath.append(Fmt::FixedFormat(".{}.tmp", Uuid::Random()).c_str());
 
             {
                 auto stream = IO::FileStream::Open(temporaryPath, IO::OpenMode::kCreate);

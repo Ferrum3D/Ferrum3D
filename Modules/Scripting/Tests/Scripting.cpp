@@ -364,6 +364,10 @@ TEST(ScriptingVM, LongRunningScriptsTimeOut)
     EXPECT_FALSE(Evaluate(*vm, "while true do end", error));
     EXPECT_NE(error.find("ran too long"), error.end()) << error.c_str();
 
+    EXPECT_FALSE(Evaluate(*vm, "while true do pcall(function() while true do end end) end", error))
+        << "A protected call cannot catch the time limit";
+    EXPECT_NE(error.find("ran too long"), error.end()) << error.c_str();
+
     ASSERT_TRUE(Evaluate(*vm, "return 5", error)) << "The VM stays usable after a timeout";
     lua_pop(vm->GetState(), 1);
 }

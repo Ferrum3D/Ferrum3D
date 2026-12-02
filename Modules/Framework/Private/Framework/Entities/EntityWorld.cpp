@@ -869,6 +869,13 @@ namespace FE::Framework
     }
 
 
+    bool EntityWorld::IsPlacementMember(const Entity& entity) const
+    {
+        FE_AssertDebug(&entity.GetWorld() == this);
+        return m_impl->m_materializer.IsPlacementMember(entity);
+    }
+
+
     bool EntityWorld::RestoreSnapshot(const EntityWorldSnapshotAsset& snapshot, festd::vector<MaterializationToken>* operations)
     {
         return m_impl->RestoreSnapshot(snapshot, operations);

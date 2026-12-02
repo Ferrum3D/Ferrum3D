@@ -254,6 +254,7 @@ namespace FE::Graphics::Core
         virtual void DispatchIndirect(uint32_t byteOffset = 0) = 0;
 
         virtual void Copy(BufferView destination, BufferView source) = 0;
+        virtual void Copy(BufferView destination, TextureView source) = 0;
 
         virtual bool IsCleanState() const = 0;
 
