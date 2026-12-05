@@ -128,12 +128,11 @@ namespace FE::Framework
     struct ComponentDescriptor final : public Rtti::MetaAttributeBase
     {
         using Describe = void (*)(EntityComponentInfo&);
-        using TypeIDGetter = Rtti::TypeID (*)();
 
         Describe m_describe = nullptr;
         ComponentPolicy m_policy;
-        //! @brief Authored component that this runtime state accompanies, or null.
-        TypeIDGetter m_companionOf = nullptr;
+        //! @brief Authored component that this runtime state accompanies; invalid for other components.
+        Rtti::TypeReference m_companionOf;
     };
 
 
@@ -157,7 +156,7 @@ namespace FE::Framework
         [[nodiscard]] static constexpr Component RuntimeCompanionOf()
         {
             Component result = Transient();
-            result.m_companionOf = &Rtti::GetTypeID<TAuthored>;
+            result.m_companionOf = Rtti::TypeReference::Of<TAuthored>();
             return result;
         }
 
@@ -173,7 +172,7 @@ namespace FE::Framework
         }
 
         ComponentPolicy m_policy;
-        ComponentDescriptor::TypeIDGetter m_companionOf = nullptr;
+        Rtti::TypeReference m_companionOf;
     };
 
 

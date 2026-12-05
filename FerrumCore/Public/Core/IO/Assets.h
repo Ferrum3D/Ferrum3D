@@ -518,14 +518,14 @@ namespace FE::IO
     //! @brief Type attribute of values that refer to an asset, such as Link; see IO::VisitAssetReferences.
     struct AssetReference final : public Rtti::MetaAttributeBase
     {
-        constexpr AssetReference(Rtti::TypeID (*getAssetType)(), const DependencyKind kind)
-            : m_getAssetType(getAssetType)
+        constexpr AssetReference(const Rtti::TypeReference assetType, const DependencyKind kind)
+            : m_assetType(assetType)
             , m_kind(kind)
         {
         }
 
-        //! Expected asset type; resolved lazily because type IDs are initialized with their modules.
-        Rtti::TypeID (*m_getAssetType)();
+        //! Expected asset type.
+        Rtti::TypeReference m_assetType;
         DependencyKind m_kind;
     };
 
@@ -536,7 +536,7 @@ namespace FE::IO
         template<class T, DependencyKind TKind>
         struct AssetReferenceShape final
         {
-            static constexpr AssetReference kReference{ &Rtti::GetTypeID<T>, TKind };
+            static constexpr AssetReference kReference{ Rtti::TypeReference::Of<T>(), TKind };
             static constexpr auto kAttributes = Rtti::DescribeAttributes(kReference);
 
             static void Bind(Rtti::Type& type, const Rtti::HandleShape& shape)

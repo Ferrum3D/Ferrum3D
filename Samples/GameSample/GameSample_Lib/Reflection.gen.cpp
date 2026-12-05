@@ -85,7 +85,7 @@ namespace FE::GameSample
             0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4, 0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
         };
         static constexpr auto kAttributeValues =
-            Rtti::BindAttributes<Options>(Cli::Extends("FE::FerrumCli::Launch") + Cli::Description("Game sample options"));
+            Rtti::BindAttributes<Options>(Cli::Extends::Of<FerrumCli::Launch>() + Cli::Description("Game sample options"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr auto kAttributeValues_m_camera =

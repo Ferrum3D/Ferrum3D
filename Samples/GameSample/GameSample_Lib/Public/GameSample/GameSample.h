@@ -4,7 +4,7 @@
 namespace FE::GameSample
 {
     //! @brief Command line options of the sample's game and editor.
-    struct FE_META(Cli::Extends("FE::FerrumCli::Launch") + Cli::Description("Game sample options")) Options final
+    struct FE_META(Cli::Extends::Of<FerrumCli::Launch>() + Cli::Description("Game sample options")) Options final
         : public Cli::Extension
     {
         FE_RTTI("CAF161E3-6D0A-40DA-B303-FFAF0C6686D7");

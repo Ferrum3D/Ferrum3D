@@ -35,11 +35,9 @@ namespace FE::Commands
         for (const Rtti::Type& type : Rtti::TypeRegistry::GetTypes())
         {
             const auto* name = type.TryGetAttribute<Name>();
-            if (name == nullptr || !IsCommand(type))
+            // Name::Bind checks at compile time that the type is a usable command.
+            if (name == nullptr)
                 continue;
-
-            FE_Assert(type.m_defaultConstructor && type.m_moveConstructor && type.m_destructor && type.m_cast,
-                      "Commands must be default constructible, movable and destructible");
 
             CommandInfo& info = m_commands.emplace_back();
             info.m_type = &type;

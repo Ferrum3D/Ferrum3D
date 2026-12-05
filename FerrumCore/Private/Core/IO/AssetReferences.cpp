@@ -20,7 +20,7 @@ namespace FE::IO
 
             const AssetID assetId = handle->m_get(node.m_value);
             if (assetId.IsValid())
-                callback(userData, AssetReferenceInfo{ assetId, reference->m_getAssetType(), reference->m_kind });
+                callback(userData, AssetReferenceInfo{ assetId, reference->m_assetType.Get(), reference->m_kind });
 
             return Rtti::VisitResult::kSkipChildren;
         });

@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <Core/RTTI/Any.h>
 #include <Core/RTTI/RTTI.h>
 #include <festd/string.h>
@@ -20,12 +20,25 @@ namespace FE::Commands
     FE_ENUM_OPERATORS(CommandFlags);
 
 
+    struct Command;
+
+
     //! @brief Console, script and protocol name of a command, e.g. "component.set".
     struct Name final : public Rtti::MetaAttributeBase
     {
         constexpr explicit Name(const festd::ascii_view name)
             : m_name(name)
         {
+        }
+
+        //! @brief Check the command type when it is reflected; see Rtti::BindAttributes.
+        template<class T>
+        [[nodiscard]] constexpr Name Bind() const
+        {
+            static_assert(std::derived_from<T, Command>, "Commands::Name marks types derived from Commands::Command");
+            static_assert(std::is_default_constructible_v<T> && std::is_move_constructible_v<T>,
+                          "Commands must be default constructible and movable");
+            return *this;
         }
 
         festd::ascii_view m_name;

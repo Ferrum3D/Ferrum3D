@@ -131,36 +131,15 @@ namespace FE::Cli
 
         [[nodiscard]] bool HasParent(const Rtti::Type& type, const Rtti::Type& parent)
         {
-            const festd::string_view parentName = GetAttribute<Parent>(type.m_attributes);
-            return parentName == parent.m_name || parentName == parent.m_qualifiedName;
-        }
-
-
-        [[nodiscard]] const Rtti::Type* FindTypeByName(const festd::string_view name)
-        {
-            if (name.empty())
-                return nullptr;
-
-            if (const Rtti::Type* typeByName = Rtti::TypeRegistry::FindType(festd::ascii_view{ name.data(), name.size() }))
-                return typeByName;
-
-            const Rtti::Type* result = nullptr;
-            for (const Rtti::Type& candidate : Rtti::TypeRegistry::GetTypes())
-            {
-                if (candidate.m_name != name)
-                    continue;
-
-                FE_Assert(result == nullptr, "Ambiguous CLI command type name");
-                result = &candidate;
-            }
-
-            return result;
+            const auto* attribute = type.TryGetAttribute<Parent>();
+            return attribute != nullptr && attribute->m_type.Get() == parent.m_id;
         }
 
 
         [[nodiscard]] const Rtti::Type* FindParentType(const Rtti::Type& type)
         {
-            return FindTypeByName(GetAttribute<Parent>(type.m_attributes));
+            const auto* attribute = type.TryGetAttribute<Parent>();
+            return attribute ? Rtti::TypeRegistry::FindType(attribute->m_type.Get()) : nullptr;
         }
 
 
@@ -236,8 +215,8 @@ namespace FE::Cli
             if (!IsDerivedFrom(extension, Extension::TypeID))
                 return false;
 
-            const Rtti::Type* extendedType = FindTypeByName(GetAttribute<Extends>(extension.m_attributes));
-            return extendedType != nullptr && IsDerivedFrom(command, extendedType->m_id);
+            const auto* attribute = extension.TryGetAttribute<Extends>();
+            return attribute != nullptr && IsDerivedFrom(command, attribute->m_type.Get());
         }
 
 

@@ -95,7 +95,7 @@ TEST(RttiShapes, FieldTypesDescribeTheirStructure)
     ASSERT_EQ(link.m_shape, Rtti::TypeShape::kHandle);
     const auto* reference = link.TryGetAttribute<IO::AssetReference>();
     ASSERT_NE(reference, nullptr);
-    EXPECT_EQ(reference->m_getAssetType(), Rtti::GetTypeID<TraversalLeaf>());
+    EXPECT_EQ(reference->m_assetType.Get(), Rtti::GetTypeID<TraversalLeaf>());
     EXPECT_EQ(reference->m_kind, IO::DependencyKind::kHard);
 }
 

@@ -95,7 +95,7 @@ namespace FE::FerrumCli
             0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
         };
         static constexpr auto kAttributeValues =
-            Rtti::BindAttributes<Import>(Cli::Parent("FE::FerrumCli::CommandLine") + Cli::Description("Import source assets"));
+            Rtti::BindAttributes<Import>(Cli::Parent::Of<FerrumCli::CommandLine>() + Cli::Description("Import source assets"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr auto kAttributeValues_m_asset = Cli::Description("Source asset to import") + Cli::ValueName("path");
@@ -209,7 +209,7 @@ namespace FE::FerrumCli
             0xb2, 0x1f, 0xb1, 0x3e, 0x51, 0xae, 0x48, 0x94, 0x95, 0xb8, 0x2d, 0x57, 0x0b, 0xf1, 0xf8, 0xe3, // FE::Cli::Extension
             0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4, 0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
         };
-        static constexpr auto kAttributeValues = Rtti::BindAttributes<EditorOptions>(Cli::Extends("FE::FerrumCli::EditorCommand")
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<EditorOptions>(Cli::Extends::Of<FerrumCli::EditorCommand>()
                                                                                      + Cli::Description("Editor options"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
@@ -321,7 +321,7 @@ namespace FE::FerrumCli
             0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
         };
         static constexpr auto kAttributeValues =
-            Rtti::BindAttributes<Build>(Cli::Parent("FE::FerrumCli::CommandLine") + Cli::Description("Build an asset graph"));
+            Rtti::BindAttributes<Build>(Cli::Parent::Of<FerrumCli::CommandLine>() + Cli::Description("Build an asset graph"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr auto kAttributeValues_m_asset = Cli::Description(".asset file to build") + Cli::ValueName("path");
@@ -463,7 +463,7 @@ namespace FE::FerrumCli
             0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
         };
         static constexpr auto kAttributeValues = Rtti::BindAttributes<ScriptApiCommand>(
-            Cli::Parent("FE::FerrumCli::ScriptCommand") + Cli::Name("api")
+            Cli::Parent::Of<FerrumCli::ScriptCommand>() + Cli::Name("api")
             + Cli::Description("Write ferrum.d.luau, the Luau declarations of the development API, for luau-lsp"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
@@ -583,7 +583,7 @@ namespace FE::FerrumCli
             0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
         };
         static constexpr auto kAttributeValues = Rtti::BindAttributes<EditorCommand>(
-            Cli::Parent("FE::FerrumCli::CommandLine") + Cli::Name("editor") + Cli::Description("Open the editor"));
+            Cli::Parent::Of<FerrumCli::CommandLine>() + Cli::Name("editor") + Cli::Description("Open the editor"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static const festd::array<Rtti::FieldInfo, 0> kFields = {};
@@ -693,7 +693,7 @@ namespace FE::FerrumCli
             0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
         };
         static constexpr auto kAttributeValues = Rtti::BindAttributes<ScriptRunCommand>(
-            Cli::Parent("FE::FerrumCli::ScriptCommand") + Cli::Name("run")
+            Cli::Parent::Of<FerrumCli::ScriptCommand>() + Cli::Name("run")
             + Cli::Description("Run a script in the editor once the world is ready, then exit with its result"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
@@ -813,7 +813,7 @@ namespace FE::FerrumCli
             0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
         };
         static constexpr auto kAttributeValues = Rtti::BindAttributes<McpCommand>(
-            Cli::Parent("FE::FerrumCli::CommandLine") + Cli::Name("mcp")
+            Cli::Parent::Of<FerrumCli::CommandLine>() + Cli::Name("mcp")
             + Cli::Description("Connect an MCP client on standard input and output to a running editor of this project"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
@@ -925,7 +925,7 @@ namespace FE::FerrumCli
             0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
         };
         static constexpr auto kAttributeValues = Rtti::BindAttributes<BuildShaderCache>(
-            Cli::Parent("FE::FerrumCli::CommandLine")
+            Cli::Parent::Of<FerrumCli::CommandLine>()
             + Cli::Description("Compile the shader permutation manifest of a catalog into its precompiled shaders"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
@@ -1061,7 +1061,7 @@ namespace FE::FerrumCli
             0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
         };
         static constexpr auto kAttributeValues = Rtti::BindAttributes<Status>(
-            Cli::Parent("FE::FerrumCli::CommandLine") + Cli::Description("Print the status of a running asset server"));
+            Cli::Parent::Of<FerrumCli::CommandLine>() + Cli::Description("Print the status of a running asset server"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr auto kAttributeValues_m_output =
@@ -1172,7 +1172,7 @@ namespace FE::FerrumCli
             0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
         };
         static constexpr auto kAttributeValues =
-            Rtti::BindAttributes<ScriptCommand>(Cli::Parent("FE::FerrumCli::CommandLine") + Cli::Name("script")
+            Rtti::BindAttributes<ScriptCommand>(Cli::Parent::Of<FerrumCli::CommandLine>() + Cli::Name("script")
                                                 + Cli::Description("Run development scripts and write their declarations"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
@@ -1275,7 +1275,7 @@ namespace FE::FerrumCli
             0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
         };
         static constexpr auto kAttributeValues =
-            Rtti::BindAttributes<Serve>(Cli::Parent("FE::FerrumCli::CommandLine")
+            Rtti::BindAttributes<Serve>(Cli::Parent::Of<FerrumCli::CommandLine>()
                                         + Cli::Description("Keep the artifacts of depots up to date while running"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 

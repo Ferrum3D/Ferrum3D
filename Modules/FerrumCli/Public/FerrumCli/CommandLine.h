@@ -34,7 +34,7 @@ namespace FE::FerrumCli
 
 
     //! @brief Adds --help to every ferrum subcommand.
-    struct FE_META(Cli::Extends("FE::FerrumCli::Command")) HelpOption final : public Cli::Extension
+    struct FE_META(Cli::Extends::Of<FerrumCli::Command>()) HelpOption final : public Cli::Extension
     {
         FE_RTTI("34849017-60C5-4AF9-8BF6-33C2B8B71284");
         FE_RTTI_Reflect();
@@ -52,7 +52,7 @@ namespace FE::FerrumCli
     };
 
 
-    struct FE_META(Cli::Parent("FE::FerrumCli::CommandLine") + Cli::Name("run")
+    struct FE_META(Cli::Parent::Of<FerrumCli::CommandLine>() + Cli::Name("run")
                    + Cli::Description("Run the game; the default command of a project")) RunCommand final : public Launch
     {
         FE_RTTI("289906D3-565A-47B0-9D6E-8BE8EFF8830A");
@@ -64,7 +64,7 @@ namespace FE::FerrumCli
 
 
     //! @brief Options of every application that ferrum starts, including the engine flags that modules read.
-    struct FE_META(Cli::Extends("FE::FerrumCli::Launch") + Cli::Description("Launch options")) LaunchOptions final
+    struct FE_META(Cli::Extends::Of<FerrumCli::Launch>() + Cli::Description("Launch options")) LaunchOptions final
         : public Cli::Extension
     {
         FE_RTTI("48E1D198-F53C-41F9-8072-7DFC5A39098B");

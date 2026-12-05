@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <Core/Memory/Memory.h>
 #include <Core/RTTI/Reflection.h>
 #include <festd/span.h>
@@ -31,14 +31,33 @@ namespace FE::Cli
     };
 
 
+    struct Command;
+    struct Subcommand;
+    struct Extension;
+
+
+    //! @brief The parser or command that a subcommand belongs to, e.g. `Cli::Parent::Of<FerrumCli::CommandLine>()`.
     struct Parent final : public Rtti::MetaAttributeBase
     {
-        constexpr explicit Parent(const festd::ascii_view value)
-            : m_value(value)
+        template<class TParent>
+        [[nodiscard]] static constexpr Parent Of()
         {
+            static_assert(std::derived_from<TParent, Command>, "A subcommand's parent is a Cli::Parser or another command");
+
+            Parent result;
+            result.m_type = Rtti::TypeReference::Of<TParent>();
+            return result;
         }
 
-        festd::ascii_view m_value;
+        //! @brief Check the subcommand when it is reflected; see Rtti::BindAttributes.
+        template<class T>
+        [[nodiscard]] constexpr Parent Bind() const
+        {
+            static_assert(std::derived_from<T, Subcommand>, "Cli::Parent marks types derived from Cli::Subcommand");
+            return *this;
+        }
+
+        Rtti::TypeReference m_type;
     };
 
 
@@ -53,15 +72,29 @@ namespace FE::Cli
     };
 
 
-    //! @brief Adds the options of a Cli::Extension to the named command type and to every command type derived from it.
+    //! @brief Adds the options of a Cli::Extension to a command type and to every command type derived from it, e.g.
+    //! `Cli::Extends::Of<FerrumCli::Launch>()`.
     struct Extends final : public Rtti::MetaAttributeBase
     {
-        constexpr explicit Extends(const festd::ascii_view value)
-            : m_value(value)
+        template<class TCommand>
+        [[nodiscard]] static constexpr Extends Of()
         {
+            static_assert(std::derived_from<TCommand, Command>, "Cli::Extends names a command type");
+
+            Extends result;
+            result.m_type = Rtti::TypeReference::Of<TCommand>();
+            return result;
         }
 
-        festd::ascii_view m_value;
+        //! @brief Check the extension when it is reflected; see Rtti::BindAttributes.
+        template<class T>
+        [[nodiscard]] constexpr Extends Bind() const
+        {
+            static_assert(std::derived_from<T, Extension>, "Cli::Extends marks types derived from Cli::Extension");
+            return *this;
+        }
+
+        Rtti::TypeReference m_type;
     };
 
 

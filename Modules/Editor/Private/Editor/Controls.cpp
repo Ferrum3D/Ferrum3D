@@ -771,7 +771,7 @@ namespace FE::Editor
                 BeginRow(context.m_label, context);
                 if (const auto* reference = context.m_type->TryGetAttribute<IO::AssetReference>())
                 {
-                    DrawAssetPicker(reference->m_getAssetType(), current);
+                    DrawAssetPicker(reference->m_assetType.Get(), current);
                     EndRow();
                     return;
                 }

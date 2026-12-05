@@ -227,6 +227,34 @@ public:                                                                         
     }
 
 
+    //! @brief Constant reference to a type, for attributes that name another type.
+    //!
+    //! Resolved when read, because type IDs are initialized with their modules and the type may be incomplete where the
+    //! reference is created.
+    struct TypeReference final
+    {
+        template<class T>
+        [[nodiscard]] static constexpr TypeReference Of()
+        {
+            TypeReference result;
+            result.m_getTypeID = &GetTypeID<T>;
+            return result;
+        }
+
+        [[nodiscard]] TypeID Get() const
+        {
+            return m_getTypeID ? m_getTypeID() : TypeID::kNull;
+        }
+
+        [[nodiscard]] constexpr bool IsValid() const
+        {
+            return m_getTypeID != nullptr;
+        }
+
+        TypeID (*m_getTypeID)() = nullptr;
+    };
+
+
     //! @brief Check if source is derived from or is an instance of given type, i.e. `Rtti::Cast` would succeed.
     template<class T>
     bool IsDerivedFrom(T* source, const TypeID typeID)

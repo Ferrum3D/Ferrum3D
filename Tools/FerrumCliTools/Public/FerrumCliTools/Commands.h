@@ -3,7 +3,7 @@
 
 namespace FE::FerrumCli
 {
-    struct FE_META(Cli::Parent("FE::FerrumCli::CommandLine") + Cli::Name("editor") + Cli::Description("Open the editor"))
+    struct FE_META(Cli::Parent::Of<FerrumCli::CommandLine>() + Cli::Name("editor") + Cli::Description("Open the editor"))
         EditorCommand final : public Launch
     {
         FE_RTTI("6A590772-FE3B-4080-A79C-857B64611309");
@@ -14,7 +14,7 @@ namespace FE::FerrumCli
     };
 
 
-    struct FE_META(Cli::Extends("FE::FerrumCli::EditorCommand") + Cli::Description("Editor options")) EditorOptions final
+    struct FE_META(Cli::Extends::Of<FerrumCli::EditorCommand>() + Cli::Description("Editor options")) EditorOptions final
         : public Cli::Extension
     {
         FE_RTTI("41B2A240-CACA-40CA-B48D-D56419D780F6");
@@ -25,7 +25,7 @@ namespace FE::FerrumCli
     };
 
 
-    struct FE_META(Cli::Parent("FE::FerrumCli::CommandLine") + Cli::Name("mcp")
+    struct FE_META(Cli::Parent::Of<FerrumCli::CommandLine>() + Cli::Name("mcp")
                    + Cli::Description("Connect an MCP client on standard input and output to a running editor of this project"))
         McpCommand final : public Command
     {
@@ -39,7 +39,7 @@ namespace FE::FerrumCli
     };
 
 
-    struct FE_META(Cli::Parent("FE::FerrumCli::CommandLine") + Cli::Description("Import source assets")) Import final
+    struct FE_META(Cli::Parent::Of<FerrumCli::CommandLine>() + Cli::Description("Import source assets")) Import final
         : public Command
     {
         FE_RTTI("3F4138AA-84A9-4C02-889B-0E2B090BE723");
@@ -56,7 +56,7 @@ namespace FE::FerrumCli
     };
 
 
-    struct FE_META(Cli::Parent("FE::FerrumCli::CommandLine") + Cli::Description("Build an asset graph")) Build final
+    struct FE_META(Cli::Parent::Of<FerrumCli::CommandLine>() + Cli::Description("Build an asset graph")) Build final
         : public Command
     {
         FE_RTTI("4D105B8D-0E84-460B-98BC-8A4C3710A193");
@@ -77,7 +77,7 @@ namespace FE::FerrumCli
     };
 
 
-    struct FE_META(Cli::Parent("FE::FerrumCli::CommandLine")
+    struct FE_META(Cli::Parent::Of<FerrumCli::CommandLine>()
                    + Cli::Description("Keep the artifacts of depots up to date while running")) Serve final : public Command
     {
         FE_RTTI("F282375C-2C98-4CFF-B467-D05FD38283DD");
@@ -98,7 +98,7 @@ namespace FE::FerrumCli
     };
 
 
-    struct FE_META(Cli::Parent("FE::FerrumCli::CommandLine") + Cli::Description("Print the status of a running asset server"))
+    struct FE_META(Cli::Parent::Of<FerrumCli::CommandLine>() + Cli::Description("Print the status of a running asset server"))
         Status final : public Command
     {
         FE_RTTI("CDEDACC0-8921-43BC-AB33-78F82828CCE5");
@@ -111,7 +111,7 @@ namespace FE::FerrumCli
     };
 
 
-    struct FE_META(Cli::Parent("FE::FerrumCli::CommandLine")
+    struct FE_META(Cli::Parent::Of<FerrumCli::CommandLine>()
                    + Cli::Description("Compile the shader permutation manifest of a catalog into its precompiled shaders"))
         BuildShaderCache final : public Command
     {
@@ -131,7 +131,7 @@ namespace FE::FerrumCli
     };
 
 
-    struct FE_META(Cli::Parent("FE::FerrumCli::CommandLine") + Cli::Name("script")
+    struct FE_META(Cli::Parent::Of<FerrumCli::CommandLine>() + Cli::Name("script")
                    + Cli::Description("Run development scripts and write their declarations")) ScriptCommand final
         : public Command
     {
@@ -140,7 +140,7 @@ namespace FE::FerrumCli
     };
 
 
-    struct FE_META(Cli::Parent("FE::FerrumCli::ScriptCommand") + Cli::Name("run")
+    struct FE_META(Cli::Parent::Of<FerrumCli::ScriptCommand>() + Cli::Name("run")
                    + Cli::Description("Run a script in the editor once the world is ready, then exit with its result"))
         ScriptRunCommand final : public Launch
     {
@@ -158,7 +158,7 @@ namespace FE::FerrumCli
     };
 
 
-    struct FE_META(Cli::Parent("FE::FerrumCli::ScriptCommand") + Cli::Name("api")
+    struct FE_META(Cli::Parent::Of<FerrumCli::ScriptCommand>() + Cli::Name("api")
                    + Cli::Description("Write ferrum.d.luau, the Luau declarations of the development API, for luau-lsp"))
         ScriptApiCommand final : public Command
     {

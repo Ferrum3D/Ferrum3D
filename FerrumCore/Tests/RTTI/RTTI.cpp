@@ -139,7 +139,7 @@ TEST(RTTI, TypedAttributes)
 
     const Cli::Parent* parent = type.TryGetAttribute<Cli::Parent>();
     ASSERT_NE(parent, nullptr);
-    EXPECT_EQ(parent->m_value, "FE::Cli::Tests::TestParser");
+    EXPECT_EQ(parent->m_type.Get(), Rtti::GetTypeID<Cli::Tests::TestParser>());
 
     ASSERT_EQ(type.m_fields.size(), 2);
     const Rtti::FieldInfo& assetField = type.m_fields[1];
