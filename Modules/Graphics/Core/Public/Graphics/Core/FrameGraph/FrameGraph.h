@@ -122,7 +122,7 @@ namespace FE::Graphics::Core
 
         //! Copy host-written data before the first pass, batched with the other uploads of the frame. One barrier then
         //! covers the reads that consume the uploads. Falls back to a copy pass once the destination is accessed this frame.
-        virtual void AddUploadCopy(const BufferView& destination, const BufferView& source) = 0;
+        virtual void AddUploadCopy(const BufferView& destination, const BufferView& source, UploadReaders readers) = 0;
 
         template<class TPassDesc>
         BasePassDescToken AddBasePassDesc(const TPassDesc* passDesc);

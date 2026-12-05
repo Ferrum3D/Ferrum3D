@@ -9,8 +9,8 @@ struct MarkVertex
 
 FE_NUM_THREADS(kMeshShaderThreadCount, 1, 1)
 FE_OUTPUT_TOPOLOGY("triangle")
-void main(uint lane : SV_GroupThreadID, uint3 group : SV_GroupID, out ms_vertices MarkVertex verts[64],
-          out ms_indices uint3 tris[64])
+void main(uint lane : SV_GroupThreadID, uint3 group : SV_GroupID, out vertices MarkVertex verts[64],
+          out indices uint3 tris[64])
 {
     const VisibleMeshlet visibleMeshlet = LoadVisibleMeshlet(group.x);
     const uint lodIndex = visibleMeshlet.m_lodMeshlet >> kVisibleMeshletLodShift;

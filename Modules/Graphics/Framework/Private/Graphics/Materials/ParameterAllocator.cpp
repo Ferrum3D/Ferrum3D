@@ -93,15 +93,14 @@ namespace FE::Graphics
         for (MaterialInstanceRuntime* material : m_materials)
             material->RefreshDescriptors();
 
+        // Shaders read the parameters through device addresses, which no pass declares.
         Bit::Traverse(m_dirtyPages.view(), [&](const uint32_t pageIndex) {
             Page* page = m_pages[pageIndex];
-            FE_Verify(m_uploader.UploadBytes(graph, page->m_buffer.Get(), page->m_hostData, kPageSize));
-
-            auto* barrier = graph.AllocatePassData<Core::BufferAccessPassDesc>();
-            barrier->m_access = { page->m_buffer.Get(),
-                                  Core::BarrierSyncFlags::kAllShading,
-                                  Core::BarrierAccessFlags::kShaderRead };
-            graph.AddPass("MaterialParameterBarrier", barrier);
+            FE_Verify(m_uploader.UploadBytes(graph,
+                                             page->m_buffer.Get(),
+                                             page->m_hostData,
+                                             kPageSize,
+                                             Core::UploadReaders::kDeviceAddress));
         });
         m_dirtyPages.reset();
         m_uploader.CloseFrame(fence);

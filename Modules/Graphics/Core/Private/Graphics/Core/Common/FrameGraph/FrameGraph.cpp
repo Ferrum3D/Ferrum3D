@@ -313,12 +313,20 @@ namespace FE::Graphics::Common
     }
 
 
-    void FrameGraph::AddUploadCopy(const Core::BufferView& destination, const Core::BufferView& source)
+    void FrameGraph::AddUploadCopy(const Core::BufferView& destination, const Core::BufferView& source,
+                                   const Core::UploadReaders readers)
     {
         EnsureUploadPasses();
         if (!CanBatchUploadCopy(destination))
         {
             AddCopyPass(destination, source);
+            if (readers == Core::UploadReaders::kDeviceAddress)
+            {
+                auto* passDesc = AllocatePassData<Core::BufferAccessPassDesc>();
+                passDesc->m_access = { destination, Core::BarrierSyncFlags::kAllShading, Core::BarrierAccessFlags::kShaderRead };
+                AddPass(Fmt::FixedFormat("Device address reads of '{}'", destination.GetName()), passDesc);
+            }
+
             return;
         }
 
@@ -328,7 +336,9 @@ namespace FE::Graphics::Common
         BufferAccess write;
         write.m_syncFlags = Core::BarrierSyncFlags::kCopy;
         write.m_accessFlags = Core::BarrierAccessFlags::kCopyDest;
-        RegisterResource(destination.m_resource, uploadPass, write);
+        const uint32_t destinationIndex = RegisterResource(destination.m_resource, uploadPass, write);
+        if (readers == Core::UploadReaders::kDeviceAddress)
+            m_resources[destinationIndex].m_isUploadReadThroughDeviceAddress = true;
 
         BufferAccess read;
         read.m_syncFlags = Core::BarrierSyncFlags::kCopy;
@@ -401,6 +411,14 @@ namespace FE::Graphics::Common
             ResourceNode& resourceNode = m_resources[upload.m_localResourceIndex];
             BufferAccess reads;
             reads.m_localResourceIndex = upload.m_localResourceIndex;
+
+            // No pass declares reads through device addresses, so any shader may read the upload.
+            if (resourceNode.m_isUploadReadThroughDeviceAddress)
+            {
+                reads.m_syncFlags = Core::BarrierSyncFlags::kAllShading;
+                reads.m_accessFlags = Core::BarrierAccessFlags::kShaderRead;
+            }
+
             for (const PassResourceAccess& access : resourceNode.m_accesses)
             {
                 if (access.m_passIndex == kUploadPassIndex)

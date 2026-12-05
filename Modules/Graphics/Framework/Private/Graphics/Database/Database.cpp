@@ -312,6 +312,7 @@ namespace FE::Graphics::DB
     {
         FE_FG_SCOPE(graph, "UploadDirtyPages");
 
+        // Shaders read the pages through device addresses, which no pass declares.
         Bit::Traverse(m_dirtyPages.view(), [&](const uint32_t pageIndex) {
             StoragePage* page = m_pages[pageIndex];
             const Core::BufferView destination(page->m_deviceStorage.Get());
@@ -328,22 +329,12 @@ namespace FE::Graphics::DB
                 FE_Verify(m_uploader.UploadBytes(graph,
                                                  destination.Slice(byteOffset, byteSize),
                                                  page->m_hostStorage + byteOffset,
-                                                 byteSize));
+                                                 byteSize,
+                                                 Core::UploadReaders::kDeviceAddress));
                 block += blockCount;
             }
 
             page->m_dirtyBlocks = 0;
-        });
-
-        // Shader accesses to the Database pages are not known to the FrameGraph.
-        // So we have to manually transition them to a readable state in the beginning of the frame.
-        Bit::Traverse(m_dirtyPages.view(), [&](const uint32_t pageIndex) {
-            const StoragePage* page = m_pages[pageIndex];
-            auto* barrierPassDesc = graph.AllocatePassData<Core::BufferAccessPassDesc>();
-            barrierPassDesc->m_access = { page->m_deviceStorage.Get(),
-                                          Core::BarrierSyncFlags::kAllShading,
-                                          Core::BarrierAccessFlags::kShaderRead };
-            graph.AddPass("BarrierPass", barrierPassDesc);
         });
 
         m_dirtyPages.reset();
@@ -357,8 +348,6 @@ namespace FE::Graphics::DB
         if (m_tables.empty())
             return;
 
-        constexpr auto kUploadOptions = Core::RingUploader::Options::kDisableBarriers;
-
         bool hasDirtyTable = false;
         for (const TableBase* table : m_tables)
             hasDirtyTable |= table != nullptr && table->m_pageTableDirty;
@@ -366,17 +355,8 @@ namespace FE::Graphics::DB
         if (!hasDirtyTable)
             return;
 
-        // We place barriers manually here as we know that the page tables do not overlap in memory.
-        // Currently, our FrameGraph cannot figure it out on its own.
-
-        {
-            auto* passData = graph.AllocatePassData<Core::BufferAccessPassDesc>();
-            passData->m_access = { m_pageTableDeviceStorage.Get(),
-                                   Core::BarrierSyncFlags::kCopy,
-                                   Core::BarrierAccessFlags::kCopyDest };
-            graph.AddPass("PrologueBarrier", passData);
-        }
-
+        // The page tables do not overlap in memory, so the frame graph batches their copies without barriers between them.
+        // Shaders read them through device addresses, which no pass declares.
         for (TableBase* table : m_tables)
         {
             if (table == nullptr || !table->m_pageTableDirty)
@@ -399,16 +379,8 @@ namespace FE::Graphics::DB
             const Core::BufferSlice destinationRange{ byteOffset, pageTableByteSize };
             const Core::BufferView destination{ m_pageTableDeviceStorage.Get(), destinationRange };
             const BufferPointer* source = m_pageTableHostStorage.data() + offset;
-            FE_Verify(m_uploader.UploadBytes(graph, destination, source, pageTableByteSize, kUploadOptions));
+            FE_Verify(m_uploader.UploadBytes(graph, destination, source, pageTableByteSize, Core::UploadReaders::kDeviceAddress));
             table->m_pageTableDirty = false;
-        }
-
-        {
-            auto* passData = graph.AllocatePassData<Core::BufferAccessPassDesc>();
-            passData->m_access = { m_pageTableDeviceStorage.Get(),
-                                   Core::BarrierSyncFlags::kAllShading,
-                                   Core::BarrierAccessFlags::kShaderRead };
-            graph.AddPass("EpilogueBarrier", passData);
         }
     }
 } // namespace FE::Graphics::DB

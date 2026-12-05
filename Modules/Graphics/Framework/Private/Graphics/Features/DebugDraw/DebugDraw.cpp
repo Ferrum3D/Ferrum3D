@@ -15,6 +15,9 @@ namespace FE::Graphics::DebugDraw
     {
         constexpr Core::Format kDepthFormat = Core::Format::kD32_SFLOAT;
 
+        static_assert(kMaxMeshletVertexCount == Core::Limits::Mesh::kMaxMeshletVertexCount);
+        static_assert(kMaxMeshletPrimitiveCount == Core::Limits::Mesh::kMaxMeshletPrimitiveCount);
+
 
         Core::TargetColorBlending GetAlphaBlending()
         {
@@ -41,8 +44,7 @@ namespace FE::Graphics::DebugDraw
             {
                 const Specializer specializer(variantIndex);
 
-                request.m_desc.SetTopology(Core::PrimitiveTopology::kTriangleList)
-                    .SetVertexShader("Shaders/Passes/DebugDraw/Mesh.vs.hlsl")
+                request.m_desc.SetMeshShader("Shaders/Passes/DebugDraw/Mesh.ms.hlsl")
                     .SetPixelShader("Shaders/Passes/DebugDraw/Mesh.ps.hlsl")
                     .SetRasterization(Core::RasterizationState::kFillNoCull)
                     .SetDepthStencil(Core::DepthStencilState::kWriteIfGreater)
@@ -81,25 +83,20 @@ namespace FE::Graphics::DebugDraw
         FE_IMPLEMENT_PIPELINE_SET(LinePipeline);
 
 
-        struct CapturedMesh final
-        {
-            Rc<Core::Buffer> m_buffer;
-            uint32_t m_meshletCount = 0;
-        };
-
-
         //! Primitives copied from the module while the game thread waits for the scene setup of the frame.
         struct CapturedPrimitives final
         {
             explicit CapturedPrimitives(std::pmr::memory_resource* allocator)
-                : m_meshes(allocator)
+                : m_meshBuffers(allocator)
             {
             }
 
             Core::StructuredBuffer<Line> m_lines;
             uint32_t m_lineCount = 0;
-            festd::pmr::vector<CapturedMesh> m_meshes;
+            //! Keeps the geometry of m_meshDraws alive until the graph executes.
+            festd::pmr::vector<Rc<Core::Buffer>> m_meshBuffers;
             ConstantsPtr<MeshDraw> m_meshDraws;
+            uint32_t m_meshletCount = 0;
             Rc<Core::Texture> m_depthTarget;
         };
 
@@ -360,7 +357,9 @@ namespace FE::Graphics::DebugDraw
                 draw.m_triangleOffset = draw.m_headerOffset + pending.m_meshletCount * sizeof(Core::MeshletHeader);
                 draw.m_color = pending.m_color;
                 draw.m_occludedOpacity = pending.m_occludedOpacity;
-                captured.m_meshes.push_back({ pending.m_buffer, pending.m_meshletCount });
+                draw.m_firstMeshlet = captured.m_meshletCount;
+                captured.m_meshletCount += pending.m_meshletCount;
+                captured.m_meshBuffers.push_back(pending.m_buffer);
             }
 
             if (!module.m_meshDraws.empty())
@@ -378,7 +377,7 @@ namespace FE::Graphics::DebugDraw
     void AddOutputPasses(Core::FrameGraph& graph, Core::FrameGraphBlackboard& blackboard)
     {
         CapturedPrimitives* captured = blackboard.TryGet<CapturedPrimitives>();
-        if (captured == nullptr || (captured->m_lineCount == 0 && captured->m_meshes.empty()))
+        if (captured == nullptr || (captured->m_lineCount == 0 && captured->m_meshletCount == 0))
             return;
 
         FE_FG_SCOPE(graph, "DebugDraw");
@@ -399,68 +398,74 @@ namespace FE::Graphics::DebugDraw
         DrawConstants constants;
         constants.m_pass = graph.CreateConstants(passData);
         constants.m_meshDraws = captured->m_meshDraws;
-        if (captured->m_lineCount > 0)
-            constants.m_lines = graph.GetSRV(captured->m_lines.Get());
+        constants.m_meshDrawCount = captured->m_meshBuffers.size();
+        constants.m_meshletCount = captured->m_meshletCount;
         if (sceneDepth.IsValid())
             constants.m_sceneDepth = graph.GetSRV(sceneDepth);
 
-        auto* passDesc = graph.AllocatePassData<DrawPassDesc>();
-        passDesc->m_colorTarget = output.m_target;
-        captured->m_depthTarget = Core::Texture::Create(graph.GetDevice(), "DebugDrawDepth", kDepthFormat, outputSize);
-        passDesc->m_depthTarget = Core::TextureView::Create(captured->m_depthTarget.Get());
-        if (sceneDepth.IsValid())
-        {
-            passDesc->m_sceneDepth = { sceneDepth,
-                                       Core::BarrierSyncFlags::kPixelShading,
-                                       Core::BarrierAccessFlags::kShaderRead,
-                                       Core::BarrierLayout::kShaderRead };
-        }
-
-        if (captured->m_lineCount > 0)
-        {
-            passDesc->m_lines = { captured->m_lines.Get(),
-                                  Core::BarrierSyncFlags::kVertexShading,
-                                  Core::BarrierAccessFlags::kShaderRead };
-        }
-
         const Core::Format targetFormat = output.m_target.GetBaseDesc().m_imageFormat;
-        MeshPipeline::Specializer meshSpecializer;
-        meshSpecializer.Set<MeshPipeline::ColorTargetFormat>(targetFormat);
-        LinePipeline::Specializer lineSpecializer;
-        lineSpecializer.Set<LinePipeline::ColorTargetFormat>(targetFormat);
-        const Core::GraphicsPipeline* meshPipeline = MeshPipeline::GetPipeline(meshSpecializer);
-        const Core::GraphicsPipeline* linePipeline = LinePipeline::GetPipeline(lineSpecializer);
+        captured->m_depthTarget = Core::Texture::Create(graph.GetDevice(), "DebugDrawDepth", kDepthFormat, outputSize);
+        const Core::TextureView depthTarget = Core::TextureView::Create(captured->m_depthTarget.Get());
 
-        const bool clearTarget = !output.m_isInitialized;
+        // Meshes are drawn first, so their depth hides the lines behind them.
+        bool isDepthCleared = false;
+        const uint32_t meshletCount = captured->m_meshletCount;
+        if (meshletCount > 0)
+        {
+            MeshPipeline::Specializer specializer;
+            specializer.Set<MeshPipeline::ColorTargetFormat>(targetFormat);
+
+            auto* passDesc = graph.AllocatePassData<DrawPassDesc>();
+            passDesc->m_colorTarget = output.m_target;
+            passDesc->m_depthTarget = depthTarget;
+            passDesc->m_pipeline = MeshPipeline::GetPipeline(specializer);
+            passDesc->m_constants = constants;
+
+            // One work group per meshlet of all meshes, in rows that stay within the dispatch limits.
+            const Vector2UInt workGroupCount{ Math::Min(meshletCount, kMeshletDispatchWidth),
+                                              Math::CeilDivide(meshletCount, kMeshletDispatchWidth) };
+            const bool clearTarget = !output.m_isInitialized;
+            graph.AddPass("DebugDrawMeshes", passDesc, [=](Core::FrameGraphContext& context) {
+                if (clearTarget)
+                    context.ClearColorTarget(0, Colors::kBlack);
+
+                context.ClearDepthStencilTarget(0.0f, 0);
+                context.BeginRenderPass();
+                context.DispatchMesh(workGroupCount);
+                context.EndRenderPass();
+            });
+
+            output.m_isInitialized = true;
+            isDepthCleared = true;
+        }
+
         const uint32_t lineCount = captured->m_lineCount;
-        const festd::span<const CapturedMesh> meshes = captured->m_meshes;
-        graph.AddPass("DebugDraw", passDesc, [=](Core::FrameGraphContext& context) {
-            if (clearTarget)
-                context.ClearColorTarget(0, Colors::kBlack);
+        if (lineCount > 0)
+        {
+            LinePipeline::Specializer specializer;
+            specializer.Set<LinePipeline::ColorTargetFormat>(targetFormat);
 
-            context.ClearDepthStencilTarget(0.0f, 0);
-            context.BeginRenderPass();
+            auto* passDesc = graph.AllocatePassData<DrawPassDesc>();
+            passDesc->m_colorTarget = output.m_target;
+            passDesc->m_depthTarget = depthTarget;
+            passDesc->m_pipeline = LinePipeline::GetPipeline(specializer);
+            passDesc->m_constants = constants;
+            passDesc->m_constants.m_lines = graph.GetSRV(captured->m_lines.Get());
 
-            // Meshes first, so their depth hides the lines behind them.
-            for (uint32_t meshIndex = 0; meshIndex < meshes.size(); ++meshIndex)
-            {
-                DrawConstants drawConstants = constants;
-                drawConstants.m_drawIndex = meshIndex;
-                context.SetPipeline(meshPipeline);
-                context.PushConstants(drawConstants);
-                context.Draw(kMaxMeshletPrimitiveCount * 3, meshes[meshIndex].m_meshletCount, 0, 0);
-            }
+            const bool clearTarget = !output.m_isInitialized;
+            graph.AddPass("DebugDrawLines", passDesc, [=](Core::FrameGraphContext& context) {
+                if (clearTarget)
+                    context.ClearColorTarget(0, Colors::kBlack);
 
-            if (lineCount > 0)
-            {
-                context.SetPipeline(linePipeline);
-                context.PushConstants(constants);
+                if (!isDepthCleared)
+                    context.ClearDepthStencilTarget(0.0f, 0);
+
+                context.BeginRenderPass();
                 context.Draw(lineCount * kLineVertexCount, 1, 0, 0);
-            }
+                context.EndRenderPass();
+            });
 
-            context.EndRenderPass();
-        });
-
-        output.m_isInitialized = true;
+            output.m_isInitialized = true;
+        }
     }
 } // namespace FE::Graphics::DebugDraw

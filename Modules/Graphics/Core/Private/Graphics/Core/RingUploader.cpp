@@ -43,7 +43,7 @@ namespace FE::Graphics::Core
 
 
     bool RingUploader::UploadBytes(FrameGraph& graph, const BufferView destination, const void* source, const uint32_t byteSize,
-                                   const Options options)
+                                   const UploadReaders readers)
     {
         return UploadGenerated(
             graph,
@@ -52,12 +52,12 @@ namespace FE::Graphics::Core
             [source, byteSize](void* target) {
                 memcpy(target, source, byteSize);
             },
-            options);
+            readers);
     }
 
 
     bool RingUploader::UploadGenerated(FrameGraph& graph, const BufferView destination, const uint32_t byteSize,
-                                       const festd::fixed_function<48, void(void*)>& writer, const Options options)
+                                       const festd::fixed_function<48, void(void*)>& writer, const UploadReaders readers)
     {
         if (const auto allocation = m_ringBuffer.Allocate(byteSize, kAlignment))
         {
@@ -71,17 +71,7 @@ namespace FE::Graphics::Core
             const BufferView deviceDestination = destination.Slice(0, byteSize);
             const BufferView deviceSource{ m_buffer.Get(), BufferSlice{ allocation.m_offset, byteSize } };
 
-            if (Bit::AllSet(options, Options::kDisableBarriers))
-            {
-                graph.AddPassWithoutBarriers("Copy_NoBarriers", [deviceDestination, deviceSource](FrameGraphContext& context) {
-                    context.Copy(deviceDestination, deviceSource);
-                });
-            }
-            else
-            {
-                graph.AddUploadCopy(deviceDestination, deviceSource);
-            }
-
+            graph.AddUploadCopy(deviceDestination, deviceSource, readers);
             m_currentFrameBytes += allocation.m_size;
 
             return true;

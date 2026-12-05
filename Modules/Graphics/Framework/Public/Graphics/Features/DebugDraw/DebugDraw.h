@@ -14,13 +14,13 @@ namespace FE::Graphics
 
 namespace FE::Graphics::DebugDraw
 {
-    //! Debug meshes and lines in one render pass over the view output with its own depth target.
+    //! Debug meshes or lines over the view output, sharing a depth target; the constants declare the resources they read.
     struct DrawPassDesc final
     {
         Core::PassColorTarget m_colorTarget;
         Core::PassDepthTarget m_depthTarget;
-        Core::PassTextureAccess m_sceneDepth;
-        Core::PassBufferAccess m_lines;
+        Core::PassGraphicsPipeline m_pipeline;
+        DrawConstants m_constants;
 
         FE_RTTI_Reflect("4222D345-5467-4CC8-B9B6-C9488FE495F3");
     };

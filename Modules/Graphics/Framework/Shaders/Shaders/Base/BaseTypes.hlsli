@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #define FE_HOST_BEGIN_NAMESPACE(name)
 #define FE_HOST_END_NAMESPACE
@@ -9,29 +9,7 @@
 #define final
 #define FE_INIT(...)
 
-#if defined(__JETBRAINS_IDE__) || defined(__INTELLISENSE__)
-typedef uint uint32_t;
-typedef uint2 uint64_t;
-#    define globallycoherent
-
-#    define ms_payload
-#    define ms_vertices
-#    define ms_indices
-#    define ms_primitives
-
-#    define FE_CONST const
-
-#    define FE_PLATFORM_VULKAN 1
-
-#    define select(c, a, b) ((c) ? (a) : (b))
-#else
-#    define ms_payload payload
-#    define ms_vertices vertices
-#    define ms_indices indices
-#    define ms_primitives primitives
-
-#    define FE_CONST
-#endif
+#define FE_CONST
 
 #if FE_PLATFORM_VULKAN
 #    include <Shaders/Platform/Vulkan/Intrinsics.hlsli>
@@ -40,20 +18,6 @@ typedef uint2 uint64_t;
 struct BufferPointer
 {
 #if FE_PLATFORM_VULKAN
-
-#    if defined(__JETBRAINS_IDE__) || defined(__INTELLISENSE__)
-    uint64_t m_deviceAddress;
-
-    uint64_t GetDeviceAddress() FE_CONST
-    {
-        return m_deviceAddress;
-    }
-
-    void SetDeviceAddress(const uint64_t deviceAddress)
-    {
-        m_deviceAddress = deviceAddress;
-    }
-#    else
     uint2 m_deviceAddress;
 
     uint64_t GetDeviceAddress() FE_CONST
@@ -65,7 +29,6 @@ struct BufferPointer
     {
         m_deviceAddress = uint2(uint32_t(deviceAddress), uint32_t(deviceAddress >> 32));
     }
-#    endif
 
     //! Reads from a pointer that is uniform across the wave; the offset may differ between lanes.
     template<typename T>

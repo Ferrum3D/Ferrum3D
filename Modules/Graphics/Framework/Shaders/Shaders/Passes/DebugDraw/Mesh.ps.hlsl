@@ -2,7 +2,7 @@
 
 void main(const in PixelAttributes attributes, out float4 color : SV_Target0)
 {
-    const MeshDraw draw = GConstants.m_meshDraws.LoadElement(GConstants.m_drawIndex);
+    const MeshDraw draw = GConstants.m_meshDraws.LoadElement(attributes.m_drawIndex);
     const PassData pass = GConstants.m_pass.Load();
 
     // Shading only separates the faces of the shape; the color stays recognizable from every direction.

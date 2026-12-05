@@ -1251,7 +1251,7 @@ namespace FE::Graphics::DebugDraw
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_occludedOpacity = {};
 
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_padding = {};
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_firstMeshlet = {};
 
         static const festd::array<Rtti::FieldInfo, 8> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_world",
@@ -1282,9 +1282,9 @@ namespace FE::Graphics::DebugDraw
                                                      &MeshDraw::m_occludedOpacity,
                                                      kAttributes_m_occludedOpacity,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
-            Rtti::ReflectionContext::CreateFieldInfo("m_padding",
-                                                     &MeshDraw::m_padding,
-                                                     kAttributes_m_padding,
+            Rtti::ReflectionContext::CreateFieldInfo("m_firstMeshlet",
+                                                     &MeshDraw::m_firstMeshlet,
+                                                     kAttributes_m_firstMeshlet,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
@@ -4560,9 +4560,9 @@ namespace FE::Graphics::DebugDraw
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_depthTarget = {};
 
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_sceneDepth = {};
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_pipeline = {};
 
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_lines = {};
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_constants = {};
 
         static const festd::array<Rtti::FieldInfo, 4> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_colorTarget",
@@ -4573,13 +4573,13 @@ namespace FE::Graphics::DebugDraw
                                                      &DrawPassDesc::m_depthTarget,
                                                      kAttributes_m_depthTarget,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
-            Rtti::ReflectionContext::CreateFieldInfo("m_sceneDepth",
-                                                     &DrawPassDesc::m_sceneDepth,
-                                                     kAttributes_m_sceneDepth,
+            Rtti::ReflectionContext::CreateFieldInfo("m_pipeline",
+                                                     &DrawPassDesc::m_pipeline,
+                                                     kAttributes_m_pipeline,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
-            Rtti::ReflectionContext::CreateFieldInfo("m_lines",
-                                                     &DrawPassDesc::m_lines,
-                                                     kAttributes_m_lines,
+            Rtti::ReflectionContext::CreateFieldInfo("m_constants",
+                                                     &DrawPassDesc::m_constants,
+                                                     kAttributes_m_constants,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
@@ -11297,9 +11297,11 @@ namespace FE::Graphics::DebugDraw
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_sceneDepth = {};
 
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_drawIndex = {};
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_meshDrawCount = {};
 
-        static const festd::array<Rtti::FieldInfo, 5> kFields = {
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_meshletCount = {};
+
+        static const festd::array<Rtti::FieldInfo, 6> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_pass",
                                                      &DrawConstants::m_pass,
                                                      kAttributes_m_pass,
@@ -11316,9 +11318,13 @@ namespace FE::Graphics::DebugDraw
                                                      &DrawConstants::m_sceneDepth,
                                                      kAttributes_m_sceneDepth,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
-            Rtti::ReflectionContext::CreateFieldInfo("m_drawIndex",
-                                                     &DrawConstants::m_drawIndex,
-                                                     kAttributes_m_drawIndex,
+            Rtti::ReflectionContext::CreateFieldInfo("m_meshDrawCount",
+                                                     &DrawConstants::m_meshDrawCount,
+                                                     kAttributes_m_meshDrawCount,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_meshletCount",
+                                                     &DrawConstants::m_meshletCount,
+                                                     kAttributes_m_meshletCount,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 

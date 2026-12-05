@@ -153,6 +153,16 @@ namespace FE::Graphics::Core
     };
 
 
+    //! The passes that read the destination of an upload.
+    enum class UploadReaders : uint32_t
+    {
+        //! Only passes that declare the buffer, e.g. with a descriptor.
+        kDeclared,
+        //! Also shaders of any later pass through the buffer's device address, which no pass declares.
+        kDeviceAddress,
+    };
+
+
     struct BufferAccessPassDesc final
     {
         PassBufferAccess m_access;

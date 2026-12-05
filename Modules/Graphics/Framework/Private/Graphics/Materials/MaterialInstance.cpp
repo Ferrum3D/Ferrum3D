@@ -1,4 +1,4 @@
-#include <Graphics/Core/PipelineFactory.h>
+﻿#include <Graphics/Core/PipelineFactory.h>
 #include <Graphics/Core/ShaderReflection.h>
 #include <Graphics/Materials/MaterialInstance.h>
 #include <Shaders/Materials/TextureMapping.h>
@@ -96,12 +96,14 @@ namespace FE::Graphics
             return false;
         }
 
+        const Env::Name materialParameters("MaterialParameters");
+        const Env::Name instanceParameters("InstanceParameters");
         for (const Core::ShaderStructLayout& layout : reflection->GetStructLayouts())
         {
             Core::ShaderStructLayout* mergedLayout = nullptr;
-            if (layout.m_name == Env::Name("MaterialParameters"))
+            if (layout.m_name == materialParameters)
                 mergedLayout = &materialLayout;
-            else if (layout.m_name == Env::Name("InstanceParameters"))
+            else if (layout.m_name == instanceParameters)
                 mergedLayout = &instanceLayout;
             else
                 continue;

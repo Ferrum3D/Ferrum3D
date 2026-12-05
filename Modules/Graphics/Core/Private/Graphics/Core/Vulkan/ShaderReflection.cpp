@@ -193,6 +193,23 @@ namespace FE::Graphics::Vulkan
 
             return result;
         }
+
+
+        //! Newer DXC also emits an undecorated logical copy of a struct read through a device address.
+        //! Only the decorated one has a memory layout.
+        bool IsLogicalCopyOfStruct(const SpvC::CompilerHLSL* compiler, const uint32_t typeId, const SpvC::SPIRType& type)
+        {
+            if (type.member_types.empty())
+                return false;
+
+            for (uint32_t index = 0; index < type.member_types.size(); ++index)
+            {
+                if (compiler->has_member_decoration(typeId, index, spv::DecorationOffset))
+                    return false;
+            }
+
+            return true;
+        }
     } // namespace
 
 
@@ -238,6 +255,9 @@ namespace FE::Graphics::Vulkan
         auto* layoutCompiler = static_cast<LayoutCompiler*>(compiler);
         layoutCompiler->ForEachType([&](const uint32_t typeId, const SpvC::SPIRType& type) {
             if (type.basetype != SpvC::SPIRType::Struct)
+                return;
+
+            if (IsLogicalCopyOfStruct(compiler, typeId, type))
                 return;
 
             const std::string& name = compiler->get_name(typeId);

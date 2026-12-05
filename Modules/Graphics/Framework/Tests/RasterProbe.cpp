@@ -143,7 +143,8 @@ namespace FE::Graphics::RasterProbe
 
         queue->BeginFrame();
         graph->BeginFrame();
-        FE_Verify(uploader.Upload(*graph, geometryBuffer.Get(), geometry));
+        // Shaders reach the geometry through a table row, like the database pages.
+        FE_Verify(uploader.Upload(*graph, geometryBuffer.Get(), geometry, Core::UploadReaders::kDeviceAddress));
         database.Update(*graph, queue->GetCurrentFence());
         // Meshlet zero lies outside the view; compute culling passes only meshlet one to rasterization.
         FE_Verify(uploader.Upload(*graph, meshlets.Get(), MeshPass::VisibleMeshlet{ instance.m_rowIndex, 1 }));
@@ -169,13 +170,6 @@ namespace FE::Graphics::RasterProbe
         passData.m_visibleMeshlets = graph->GetSRV(meshlets.Get());
         passData.m_commands = graph->GetSRV(commands.Get());
         const ConstantsPtr<MeshPass::MeshPassData> passConstants = graph->CreateConstants(passData);
-
-        // Shaders reach the geometry through a table row, like the database pages.
-        auto* geometryAccess = graph->AllocatePassData<Core::BufferAccessPassDesc>();
-        geometryAccess->m_access = { geometryBuffer.Get(),
-                                     Core::BarrierSyncFlags::kAllShading,
-                                     Core::BarrierAccessFlags::kShaderRead };
-        graph->AddPass("RasterProbeGeometryAccess", geometryAccess);
 
         auto* targets = graph->AllocatePassData<Visibility::CoveragePassDesc>();
         targets->m_visibility = Core::TextureView::Create(visibility.Get());

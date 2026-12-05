@@ -64,7 +64,8 @@ namespace FE::Graphics::Common
 
         void AddCopyPass(const Core::BufferView& destination, const Core::BufferView& source) override;
         void AddCopyPass(const Core::BufferView& destination, const Core::TextureView& source) override;
-        void AddUploadCopy(const Core::BufferView& destination, const Core::BufferView& source) override;
+        void AddUploadCopy(const Core::BufferView& destination, const Core::BufferView& source,
+                           Core::UploadReaders readers) override;
 
     protected:
         struct TextureAccess final
@@ -146,6 +147,8 @@ namespace FE::Graphics::Common
             uint32_t m_previousBarrierPassIndex = kInvalidIndex;
             Core::BarrierAccessFlags m_bindFlags = Core::BarrierAccessFlags::kNone;
             bool m_isOwnedByGraph = false;
+            //! Batched uploads to the buffer are read by shaders through its device address.
+            bool m_isUploadReadThroughDeviceAddress = false;
         };
 
         FrameGraph(Core::Device* device, Core::DescriptorManager* descriptorManager, Core::ResourcePool* resourcePool);

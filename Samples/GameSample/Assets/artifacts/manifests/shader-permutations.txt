@@ -94,5 +94,5 @@ cs Shaders/Streaming/VisibilityTextureFeedback.cs.hlsl
 cs Shaders/Streaming/ClearTextureFeedback.cs.hlsl
 vs Shaders/Passes/DebugDraw/Lines.vs.hlsl
 ps Shaders/Passes/DebugDraw/Lines.ps.hlsl
-vs Shaders/Passes/DebugDraw/Mesh.vs.hlsl
+ms Shaders/Passes/DebugDraw/Mesh.ms.hlsl
 ps Shaders/Passes/DebugDraw/Mesh.ps.hlsl
