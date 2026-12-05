@@ -10,6 +10,7 @@
 #include <Graphics/Core/ResourcePool.h>
 #include <Graphics/Core/ShaderSourceDirectory.h>
 #include <Graphics/Database/Database.h>
+#include <Graphics/Features/DebugDraw/DebugDraw.h>
 #include <Graphics/Features/PostProcess/PostProcess.h>
 #include <Graphics/Features/Shadows/ScreenSpaceShadow.h>
 #include <Graphics/Features/Shadows/Shadows.h>
@@ -496,6 +497,7 @@ namespace FE::Graphics
         PostProcess::AddPreUpscalePasses(graph, blackboard);
         Fsr3::AddPasses(graph, blackboard);
         PostProcess::AddPostUpscalePasses(graph, blackboard);
+        DebugDraw::AddPasses(graph, blackboard);
         ImGuiPass::AddPasses(graph, blackboard);
 
         // Offscreen output must precede UI passes that sample it in this same graph.
@@ -504,6 +506,7 @@ namespace FE::Graphics
             ViewOutput& output = blackboard.Add<ViewOutput>();
             output.m_target = Core::TextureView::Create(outputTexture);
             Tonemap::AddOutputPasses(graph, blackboard);
+            DebugDraw::AddOutputPasses(graph, blackboard);
             ImGuiPass::AddOutputPasses(graph, blackboard);
         }
     }
@@ -548,6 +551,7 @@ namespace FE::Graphics
             output.m_target = Core::TextureView::Create(target->m_viewport->GetCurrentColorTarget());
             output.m_isInitialized = target->m_isInitialized;
             Tonemap::AddOutputPasses(*m_frameGraph, *view.m_blackboard);
+            DebugDraw::AddOutputPasses(*m_frameGraph, *view.m_blackboard);
             ImGuiPass::AddOutputPasses(*m_frameGraph, *view.m_blackboard);
             target->m_isInitialized = output.m_isInitialized;
         }

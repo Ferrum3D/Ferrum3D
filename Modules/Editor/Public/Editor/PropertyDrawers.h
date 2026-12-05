@@ -56,20 +56,36 @@ namespace FE::Editor
 
     struct PropertyDrawer final
     {
-        //! Type drawn with this drawer by default; null for drawers chosen only by name.
+        //! Type drawn with this drawer by default; null for drawers chosen only by attribute.
         Rtti::TypeID m_type = Rtti::TypeID::kNull;
-        //! Name that the Editor::Drawer attribute selects; empty for drawers chosen only by type.
-        festd::ascii_view m_name;
+        //! TypeNameHash of the attribute that selects this drawer, e.g. Editor::Temperature; zero for drawers chosen only by
+        //! type. See SelectedBy.
+        uint64_t m_attribute = 0;
         DrawPropertyFunc m_draw = nullptr;
         //! The drawer draws its own rows; otherwise the inspector creates a row and the drawer fills its value column.
         //! Multi-row values are nested under a tree node unless they are inlined.
         bool m_isMultiRow = false;
+
+        //! @brief A drawer for values whose field or type has the attribute TAttribute.
+        template<class TAttribute>
+        [[nodiscard]] static PropertyDrawer SelectedBy(const DrawPropertyFunc draw, const bool isMultiRow = false)
+        {
+            static_assert(std::derived_from<TAttribute, Rtti::MetaAttributeBase>);
+
+            PropertyDrawer drawer;
+            drawer.m_attribute = TypeNameHash<TAttribute>;
+            drawer.m_draw = draw;
+            drawer.m_isMultiRow = isMultiRow;
+            return drawer;
+        }
     };
 
 
-    //! @brief Add a drawer, replacing one for the same type or name; call on the main thread, e.g. from a game's editor library.
+    //! @brief Add a drawer, replacing one for the same type or attribute; call on the main thread, e.g. from a game's editor
+    //! library.
     void RegisterPropertyDrawer(const PropertyDrawer& drawer);
 
-    //! @brief The field's Drawer attribute, then the type's, then the drawer of the type; null when the type's shape decides.
+    //! @brief The drawer selected by an attribute of the field, then of the type, then the drawer of the type; null when the
+    //! type's shape decides.
     [[nodiscard]] const PropertyDrawer* FindPropertyDrawer(const Rtti::Type& type, const Rtti::FieldInfo* field = nullptr);
 } // namespace FE::Editor

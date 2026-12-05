@@ -1,4 +1,6 @@
 #pragma once
+#include <Core/RTTI/EditorAttributes.h>
+#include <Core/Utils/Icons.h>
 #include <Framework/Entities/EntityComponentRegistry.h>
 #include <Graphics/Features/Mesh/MeshSceneModule.h>
 
@@ -14,7 +16,7 @@ namespace FE::GameFramework
 
 
     //! @brief Authored mesh assets; copying and serialization exclude scene membership.
-    struct MeshComponent final
+    struct FE_META(Editor::Icon(FE_ICON_MD_CUBE_OUTLINE)) MeshComponent final
     {
         //! @brief Hard model dependency whose mesh products supply geometry.
         IO::Link<Graphics::ModelAsset> m_model;

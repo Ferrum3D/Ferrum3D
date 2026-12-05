@@ -1,5 +1,7 @@
-#include <Core/Strings/Format.h>
+﻿#include <Core/Strings/Format.h>
 #include <Editor/PropertyWidgets.h>
+#include <Framework/UI/Controls.h>
+#include <cfloat>
 #include <cmath>
 #include <festd/unordered_map.h>
 #include <imgui_internal.h>
@@ -9,12 +11,9 @@ namespace FE::Editor::Widgets
     namespace
     {
         constexpr double kRadiansToDegrees = 180.0 / Constants::kPI;
-        constexpr ImU32 kAxisColors[] = {
-            IM_COL32(220, 70, 70, 255),
-            IM_COL32(90, 200, 90, 255),
-            IM_COL32(80, 140, 240, 255),
-            IM_COL32(170, 170, 170, 255),
-        };
+        constexpr const char* kDegreeSign = "\xc2\xb0";
+        constexpr uint32_t kMaxAxes = 4;
+
 
         //! Euler angles of rotations that were not drawn for this many frames are forgotten.
         constexpr int32_t kEulerStateLifetimeFrames = 600;
@@ -107,7 +106,13 @@ namespace FE::Editor::Widgets
         template<class T>
         void StoreLimit(std::byte* storage, const double value)
         {
-            const T converted = static_cast<T>(value);
+            // A double in display units can exceed the range of a float; overflowing it would store infinity.
+            T converted;
+            if constexpr (std::is_same_v<T, float>)
+                converted = static_cast<float>(Math::Clamp(value, -static_cast<double>(FLT_MAX), static_cast<double>(FLT_MAX)));
+            else
+                converted = static_cast<T>(value);
+
             memcpy(storage, &converted, sizeof(T));
         }
 
@@ -142,46 +147,42 @@ namespace FE::Editor::Widgets
         }
 
 
-        bool IsFinite(const ImGuiDataType dataType, const void* value)
+        //! Range limits and settings of a number in display units, in the form the UI controls take.
+        struct DisplayNumber final
         {
-            return !IsFloat(dataType) || std::isfinite(ReadNumber(dataType, value));
-        }
+            TypedRange m_range;
+            UI::NumberDesc m_desc;
+            ImGuiDataType m_dataType = ImGuiDataType_COUNT;
+            double m_scale = 1.0;
 
-
-        //! Drag a number in display units; floats are scaled through a temporary, integers are never scaled.
-        bool DragScaled(const char* id, const ImGuiDataType dataType, void* value, const NumberFormat& format)
-        {
-            const bool isScaled = IsFloat(dataType) && format.m_displayScale != 1.0;
-            const ImGuiDataType displayType = isScaled ? ImGuiDataType_Double : dataType;
-            const double scale = isScaled ? format.m_displayScale : 1.0;
-
-            TypedRange range;
-            if (format.m_hasRange)
+            DisplayNumber(const ImGuiDataType dataType, const NumberFormat& format)
             {
-                StoreLimit(displayType, range.m_min, format.m_min * scale);
-                StoreLimit(displayType, range.m_max, format.m_max * scale);
+                // Floats are shown through a double in display units; integers are never scaled.
+                const bool isScaled = IsFloat(dataType) && format.m_displayScale != 1.0;
+                m_dataType = isScaled ? ImGuiDataType_Double : dataType;
+                m_scale = isScaled ? format.m_displayScale : 1.0;
+                if (format.m_hasRange)
+                {
+                    StoreLimit(m_dataType, m_range.m_min, format.m_min * m_scale);
+                    StoreLimit(m_dataType, m_range.m_max, format.m_max * m_scale);
+                    m_desc.m_min = m_range.m_min;
+                    m_desc.m_max = m_range.m_max;
+                    m_desc.m_flags = ImGuiSliderFlags_AlwaysClamp;
+                }
+
+                m_desc.m_speed = format.m_speed;
+                m_desc.m_format = format.m_format.c_str();
+                m_desc.m_units = format.m_units.empty() ? nullptr : format.m_units.c_str();
             }
 
-            const void* min = format.m_hasRange ? range.m_min : nullptr;
-            const void* max = format.m_hasRange ? range.m_max : nullptr;
-            const ImGuiSliderFlags flags = format.m_hasRange ? ImGuiSliderFlags_AlwaysClamp : ImGuiSliderFlags_None;
-            if (!isScaled)
-                return ImGui::DragScalar(id, dataType, value, format.m_speed, min, max, format.m_format.c_str(), flags);
+            DisplayNumber(const DisplayNumber&) = delete;
+            DisplayNumber& operator=(const DisplayNumber&) = delete;
 
-            double displayed = ReadNumber(dataType, value) * scale;
-            if (!ImGui::DragScalar(id,
-                                   ImGuiDataType_Double,
-                                   &displayed,
-                                   format.m_speed,
-                                   min,
-                                   max,
-                                   format.m_format.c_str(),
-                                   flags))
-                return false;
-
-            StoreLimit(dataType, static_cast<std::byte*>(value), displayed / scale);
-            return true;
-        }
+            [[nodiscard]] bool IsScaled() const
+            {
+                return m_scale != 1.0;
+            }
+        };
     } // namespace
 
 
@@ -211,12 +212,6 @@ namespace FE::Editor::Widgets
             result.m_max = range->m_max;
             result.m_hasRange = true;
         }
-        else if (const auto* intRange = context.FindAttribute<Rtti::IntRange>())
-        {
-            result.m_min = static_cast<double>(intRange->m_min);
-            result.m_max = static_cast<double>(intRange->m_max);
-            result.m_hasRange = true;
-        }
 
         const char* number = isFloat ? "%.6g" : (dataType == ImGuiDataType_S64 || dataType == ImGuiDataType_U64 ? "%lld" : "%d");
         if (dataType == ImGuiDataType_U32 || dataType == ImGuiDataType_U16 || dataType == ImGuiDataType_U8)
@@ -224,14 +219,11 @@ namespace FE::Editor::Widgets
         else if (dataType == ImGuiDataType_U64)
             number = "%llu";
 
-        // ImGui formats the value with printf, so a unit containing '%' would be read as a conversion.
-        const auto* units = context.FindAttribute<Units>();
+        result.m_format = number;
         if (isDegrees)
-            result.m_format = Fmt::FixedFormat("{}\xc2\xb0", number);
-        else if (units && units->m_units.find('%') == festd::ascii_view::npos)
-            result.m_format = Fmt::FixedFormat("{} {}", number, units->m_units);
-        else
-            result.m_format = number;
+            result.m_units = kDegreeSign;
+        else if (const auto* units = context.FindAttribute<Units>())
+            result.m_units = units->m_units;
 
         return result;
     }
@@ -239,50 +231,39 @@ namespace FE::Editor::Widgets
 
     bool DragNumber(const char* id, const ImGuiDataType dataType, void* value, const NumberFormat& format)
     {
-        alignas(8) std::byte candidate[8];
-        memcpy(candidate, value, GetDataTypeSize(dataType));
-        if (!DragScaled(id, dataType, candidate, format) || !IsFinite(dataType, candidate))
+        const DisplayNumber display(dataType, format);
+        if (!display.IsScaled())
+            return UI::DragNumber(id, dataType, value, display.m_desc);
+
+        double displayed = ReadNumber(dataType, value) * display.m_scale;
+        if (!UI::DragNumber(id, ImGuiDataType_Double, &displayed, display.m_desc))
             return false;
 
-        memcpy(value, candidate, GetDataTypeSize(dataType));
+        StoreLimit(dataType, static_cast<std::byte*>(value), displayed / display.m_scale);
         return true;
     }
 
 
     bool DragAxes(const char* id, const ImGuiDataType dataType, void* values, const uint32_t count, const NumberFormat& format)
     {
-        FE_AssertDebug(count > 0 && count <= 4);
+        FE_AssertDebug(count > 0 && count <= kMaxAxes);
 
-        const ImGuiStyle& style = ImGui::GetStyle();
-        const float spacing = style.ItemInnerSpacing.x;
-        const float width = ImGui::CalcItemWidth();
-        const float axisWidth = Math::Max(1.0f, (width - spacing * static_cast<float>(count - 1)) / static_cast<float>(count));
-        const float markerWidth = Math::Max(2.0f, 3.0f * ImGui::GetWindowDpiScale());
+        const DisplayNumber display(dataType, format);
+        if (!display.IsScaled())
+            return UI::DragAxes(id, dataType, values, count, display.m_desc);
+
         const uint32_t stride = GetDataTypeSize(dataType);
-
-        bool changed = false;
-        ImGui::PushID(id);
+        double displayed[kMaxAxes];
         for (uint32_t axis = 0; axis < count; ++axis)
-        {
-            if (axis > 0)
-                ImGui::SameLine(0.0f, spacing);
+            displayed[axis] = ReadNumber(dataType, static_cast<const std::byte*>(values) + axis * stride) * display.m_scale;
 
-            ImGui::PushID(static_cast<int>(axis));
-            ImGui::SetNextItemWidth(axisWidth);
-            changed |= DragNumber("##axis", dataType, static_cast<std::byte*>(values) + axis * stride, format);
+        if (!UI::DragAxes(id, ImGuiDataType_Double, displayed, count, display.m_desc))
+            return false;
 
-            const ImVec2 min = ImGui::GetItemRectMin();
-            const ImVec2 max = ImGui::GetItemRectMax();
-            ImGui::GetWindowDrawList()->AddRectFilled(min,
-                                                      ImVec2(min.x + markerWidth, max.y),
-                                                      kAxisColors[axis],
-                                                      style.FrameRounding,
-                                                      ImDrawFlags_RoundLeft);
-            ImGui::PopID();
-        }
+        for (uint32_t axis = 0; axis < count; ++axis)
+            StoreLimit(dataType, static_cast<std::byte*>(values) + axis * stride, displayed[axis] / display.m_scale);
 
-        ImGui::PopID();
-        return changed;
+        return true;
     }
 
 
@@ -301,7 +282,8 @@ namespace FE::Editor::Widgets
 
         NumberFormat format;
         format.m_speed = 0.25f;
-        format.m_format = "%.2f\xc2\xb0";
+        format.m_format = "%.2f";
+        format.m_units = kDegreeSign;
 
         float degrees[3] = { state.m_degrees.x, state.m_degrees.y, state.m_degrees.z };
         if (!DragAxes(id, ImGuiDataType_Float, degrees, 3, format))

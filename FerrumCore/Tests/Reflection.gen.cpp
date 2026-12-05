@@ -1095,7 +1095,7 @@ namespace FE::Cli::Tests
         static constexpr auto kAttributes_m_help = Rtti::DescribeAttributes(kAttributeValues_m_help);
 
         static constexpr auto kAttributeValues_m_asset =
-            Cli::Description("Asset to build") + Cli::ValueName("path") + Rtti::IntRange(2, 3);
+            Cli::Description("Asset to build") + Cli::ValueName("path") + Editor::Range(2.0, 3.0);
         static constexpr auto kAttributes_m_asset = Rtti::DescribeAttributes(kAttributeValues_m_asset);
 
         static const festd::array<Rtti::FieldInfo, 2> kFields = {

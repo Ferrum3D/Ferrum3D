@@ -1,9 +1,11 @@
 ﻿#pragma once
+#include <Core/RTTI/EditorAttributes.h>
+#include <Core/Utils/Icons.h>
 #include <Framework/Entities/WorldService.h>
 
 namespace FE::Framework
 {
-    struct WorldTimeService final : public WorldService
+    struct FE_META(Editor::Icon(FE_ICON_MD_TIMER_OUTLINE)) WorldTimeService final : public WorldService
     {
         FE_RTTI("5275A073-5DCD-400F-A0A4-9753AFD8A171");
 

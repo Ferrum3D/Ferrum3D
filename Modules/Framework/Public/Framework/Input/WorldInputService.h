@@ -1,4 +1,6 @@
 #pragma once
+#include <Core/RTTI/EditorAttributes.h>
+#include <Core/Utils/Icons.h>
 #include <Framework/Entities/WorldService.h>
 #include <Framework/Input/InputFrame.h>
 #include <Framework/Input/MappingStack.h>
@@ -15,7 +17,8 @@ namespace FE::Input
     };
 
 
-    struct WorldInputService final : Framework::WorldService
+    struct FE_META(Editor::Icon(FE_ICON_MD_GAMEPAD_VARIANT, Editor::IconTint::kInput)) WorldInputService final
+        : Framework::WorldService
     {
         FE_RTTI("752DB03C-995A-4524-B593-72639A788807");
 

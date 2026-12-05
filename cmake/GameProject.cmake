@@ -35,10 +35,22 @@ function(fe_add_game_project NAME)
         target_compile_definitions(${NAME}_Lib PRIVATE FE_GAME_SHADER_DIRECTORY="${SHADER_DIRECTORY}")
     endif()
 
-    configure_file("${FE_PROJECT_ROOT}/ThirdParty/nerd-fonts/SymbolsNerdFontMono-Regular.ttf"
-        "${CMAKE_CURRENT_BINARY_DIR}/Editor/Fonts/SymbolsNerdFontMono-Regular.ttf" COPYONLY)
+    # UI fonts shared by the game's debug UI and the editor; FeFramework falls back to ThirdParty when they are missing.
+    foreach(FONT_FILE
+            "nerd-fonts/SymbolsNerdFontMono-Regular.ttf"
+            "inter/Inter-Regular.ttf"
+            "inter/Inter-SemiBold.ttf"
+            "jetbrains-mono/JetBrainsMono-Regular.ttf")
+        get_filename_component(FONT_NAME "${FONT_FILE}" NAME)
+        configure_file("${FE_PROJECT_ROOT}/ThirdParty/${FONT_FILE}" "${CMAKE_CURRENT_BINARY_DIR}/Editor/Fonts/${FONT_NAME}" COPYONLY)
+    endforeach()
+
     configure_file("${FE_PROJECT_ROOT}/ThirdParty/nerd-fonts/LICENSE"
         "${CMAKE_CURRENT_BINARY_DIR}/Editor/Fonts/LICENSE" COPYONLY)
+    configure_file("${FE_PROJECT_ROOT}/ThirdParty/inter/LICENSE"
+        "${CMAKE_CURRENT_BINARY_DIR}/Editor/Fonts/LICENSE-Inter" COPYONLY)
+    configure_file("${FE_PROJECT_ROOT}/ThirdParty/jetbrains-mono/LICENSE"
+        "${CMAKE_CURRENT_BINARY_DIR}/Editor/Fonts/LICENSE-JetBrainsMono" COPYONLY)
 
     set(TARGETS ${NAME}_Lib ${NAME})
     add_executable(${NAME} "${GAME_MAIN}")

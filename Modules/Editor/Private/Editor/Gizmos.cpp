@@ -1,151 +1,244 @@
+#include <Core/IO/AssetManager.h>
 #include <Editor/Gizmos.h>
+#include <Editor/Gizmos/GizmoMath.h>
 #include <Framework/Entities/EntityWorld.h>
 #include <GameFramework/Components/TransformComponents.h>
+#include <Graphics/Assets/Assets.h>
 #include <imgui.h>
 
 namespace FE::Editor
 {
     namespace
     {
-        constexpr int32_t kNoAxis = -1;
-
-        //! Screen-space handles shorter than one pixel cannot map mouse motion to an axis.
-        constexpr float kMinScreenDirectionLengthSquared = 1.0f;
+        //! Handles span about this fraction of the distance to the camera.
+        constexpr float kHandleScreenFraction = 0.15f;
 
 
-        bool Project(const Vector3 point, const Matrix4x4& matrix, const Vector2 origin, const Vector2 size, Vector2& screen)
+        Matrix4x4 GetWorldToParent(const Framework::Entity& entity)
         {
-            const Vector4 clip = Vector4(point, 1) * matrix;
-            if (clip.w <= 0.001f)
-                return false;
+            const auto* parent = entity.GetParent();
+            const auto* parentWorld = parent ? parent->FindComponent<const GameFramework::WorldTransformComponent>() : nullptr;
+            if (parentWorld == nullptr)
+                return Matrix4x4::kIdentity;
 
-            screen = origin + Vector2(clip.x / clip.w * 0.5f + 0.5f, 0.5f - clip.y / clip.w * 0.5f) * size;
-            return true;
+            return Math::Invert(Matrix3x4::ToMatrix4x4(parentWorld->m_world));
         }
     } // namespace
 
 
-    bool TranslationGizmo::Draw(Framework::Entity& entity, const Graphics::View& view, const Vector2 origin, const Vector2 size)
+    void GizmoMesh::Load(const IO::AssetID id)
+    {
+        m_request = IO::AssetManager::LoadAsset(id, Rtti::GetTypeID<Graphics::MeshAsset>());
+    }
+
+
+    void GizmoMesh::Release()
+    {
+        m_request.Reset();
+    }
+
+
+    bool GizmoMesh::Draw(Graphics::DebugDraw::ViewModule& debugDraw, const GizmoFrame& frame, const uint32_t axis,
+                         const Graphics::DebugDraw::Style& style) const
+    {
+        if (!m_request.IsValid() || m_request.GetResult() != IO::AssetLoadResult::kSucceeded)
+            return false;
+
+        const auto mesh = IO::AssetHandle<Graphics::MeshAsset>(m_request.GetAssetSlot()).Read();
+        if (!mesh)
+            return false;
+
+        debugDraw.DrawMesh(*mesh.Get(), Gizmos::GetHandleMatrix(frame, axis), style);
+        return true;
+    }
+
+
+    void GizmoTool::GetAxes(const Framework::Entity&, const Matrix4x4&, Vector3 (&axes)[3]) const
+    {
+        for (uint32_t axis = 0; axis < 3; ++axis)
+            axes[axis] = Vector4::GetXYZ(Matrix4x4::kIdentity.m_rows[axis]);
+    }
+
+
+    void GizmoTool::DrawDragFeedback(Graphics::DebugDraw::ViewModule&, const GizmoDragStart&) const {}
+
+
+    void TransformGizmo::LoadMeshes()
+    {
+        m_move.LoadMeshes();
+        m_rotate.LoadMeshes();
+        m_scale.LoadMeshes();
+    }
+
+
+    void TransformGizmo::ReleaseMeshes()
+    {
+        m_move.ReleaseMeshes();
+        m_rotate.ReleaseMeshes();
+        m_scale.ReleaseMeshes();
+    }
+
+
+    void TransformGizmo::Reset()
+    {
+        m_entity = {};
+        m_drag.m_handle = GizmoTool::kNoHandle;
+        m_hasPendingEdit = false;
+    }
+
+
+    void TransformGizmo::SetMode(const GizmoMode mode)
+    {
+        m_mode = mode;
+    }
+
+
+    float TransformGizmo::GetHandleLength(const Graphics::View& view, const Vector3 position)
+    {
+        const float distance = Math::Length(position - view.GetCameraTransform().Translation());
+        return Math::Max(0.05f, distance * kHandleScreenFraction);
+    }
+
+
+    bool TransformGizmo::Draw(Framework::Entity& entity, Graphics::View& view, const Vector2 origin, const Vector2 size)
     {
         if (m_entity != entity.GetID())
         {
             m_entity = entity.GetID();
-            m_axis = kNoAxis;
+            m_drag.m_handle = GizmoTool::kNoHandle;
         }
 
         const auto* world = entity.FindComponent<const GameFramework::WorldTransformComponent>();
-        const auto* local = entity.FindComponent<const GameFramework::TransformComponent>();
-        if (!world || !local)
+        if (!world || !entity.FindComponent<const GameFramework::TransformComponent>())
         {
-            m_axis = kNoAxis;
+            m_drag.m_handle = GizmoTool::kNoHandle;
             return false;
         }
 
-        const Vector3 position = world->m_world.GetTranslation();
-        const float distance = Math::Length(position - view.GetCameraTransform().Translation());
-        const float length = Math::Max(0.25f, distance * 0.12f);
-        const Vector3 axes[] = { Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1) };
-        const ImU32 colors[] = { IM_COL32(240, 70, 70, 255), IM_COL32(80, 230, 100, 255), IM_COL32(80, 140, 255, 255) };
+        const bool wasDragging = m_drag.m_handle != GizmoTool::kNoHandle;
+        GizmoTool& tool = GetTool(wasDragging ? m_dragMode : m_mode);
+        const GizmoViewport viewport{ &view, origin, size };
 
-        Vector2 center;
-        if (!Project(position, view.GetViewProjectionMatrix(), origin, size, center))
+        GizmoFrame frame;
+        frame.m_center = world->m_world.GetTranslation();
+        frame.m_length = GetHandleLength(view, frame.m_center);
+        tool.GetAxes(entity, Matrix3x4::ToMatrix4x4(world->m_world), frame.m_axes);
+
+        Vector2 centerScreen;
+        if (!Gizmos::Project(frame.m_center, viewport, centerScreen))
         {
-            m_axis = kNoAxis;
+            m_drag.m_handle = GizmoTool::kNoHandle;
             return false;
         }
 
-        bool active = false;
-        const float uiScale = ImGui::GetWindowDpiScale();
-        const ImVec2 cursor = ImGui::GetCursorScreenPos();
-        for (int32_t axis = 0; axis < 3; ++axis)
+        const ImVec2 mousePosition = ImGui::GetMousePos();
+        const Vector2 mouse(mousePosition.x, mousePosition.y);
+        int32_t hotHandle = m_drag.m_handle;
+        if (hotHandle == GizmoTool::kNoHandle && ImGui::IsWindowHovered())
+            hotHandle = tool.HitTest(frame, viewport, mouse);
+
+        // A button over the viewport owns the mouse while a handle is hovered or dragged, so clicks do not select or pan.
+        bool isActive = false;
+        if (hotHandle != GizmoTool::kNoHandle)
         {
-            Vector2 end;
-            if (!Project(position + axes[axis] * length, view.GetViewProjectionMatrix(), origin, size, end))
-                continue;
-
-            ImGui::GetWindowDrawList()->AddLine(ImVec2(center.x, center.y), ImVec2(end.x, end.y), colors[axis], 3 * uiScale);
-            ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(end.x, end.y), 5 * uiScale, colors[axis]);
-
-            const Vector2 handleMin = Math::Min(center, end) - Vector2(8, 8) * uiScale;
-            const Vector2 handleMax = Math::Max(center, end) + Vector2(8, 8) * uiScale;
-            ImGui::SetCursorScreenPos(ImVec2(handleMin.x, handleMin.y));
-            ImGui::PushID(axis);
-            ImGui::InvisibleButton("TranslateAxis", ImVec2(handleMax.x - handleMin.x, handleMax.y - handleMin.y));
+            const ImVec2 cursor = ImGui::GetCursorScreenPos();
+            ImGui::SetCursorScreenPos(ImVec2(origin.x, origin.y));
+            ImGui::InvisibleButton("##TransformGizmo", ImVec2(size.x, size.y));
             if (ImGui::IsItemActivated())
-                BeginDrag(entity, local->m_local, axis, axes[axis] * length, end - center);
+                BeginDrag(entity, frame, viewport, mouse, hotHandle);
 
-            if (ImGui::IsItemActive() && m_axis == axis)
-            {
-                active = true;
-                UpdateDrag(local->m_local);
-            }
+            isActive = ImGui::IsItemActive() && m_drag.m_handle != GizmoTool::kNoHandle;
+            if (isActive)
+                UpdateDrag(viewport, mouse);
 
-            ImGui::PopID();
+            ImGui::SetCursorScreenPos(ImVec2(cursor.x, cursor.y - ImGui::GetStyle().ItemSpacing.y));
+            ImGui::Dummy(ImVec2(0, 0));
         }
 
-        if (!active)
-            m_axis = kNoAxis;
+        if (!isActive)
+            m_drag.m_handle = GizmoTool::kNoHandle;
 
-        ImGui::SetCursorScreenPos(ImVec2(cursor.x, cursor.y - ImGui::GetStyle().ItemSpacing.y));
-        ImGui::Dummy(ImVec2(0, 0));
-        return active;
+        auto* debugDraw = view.GetModules().TryFind<Graphics::DebugDraw::ViewModule>();
+        if (debugDraw == nullptr)
+            return isActive;
+
+        GizmoTool& drawnTool = GetTool(isActive ? m_dragMode : m_mode);
+        drawnTool.Draw(*debugDraw, frame, isActive ? m_drag.m_handle : hotHandle);
+        if (isActive)
+            drawnTool.DrawDragFeedback(*debugDraw, m_drag);
+
+        return isActive;
     }
 
 
-    void TranslationGizmo::BeginDrag(const Framework::Entity& entity, const Transform& local, const int32_t axis,
-                                     const Vector3 worldMotion, const Vector2 screenDirection)
-    {
-        Vector4 motion(worldMotion, 0);
-        if (const auto* parent = entity.GetParent())
-        {
-            if (const auto* parentWorld = parent->FindComponent<const GameFramework::WorldTransformComponent>())
-                motion = motion * Math::Invert(Matrix3x4::ToMatrix4x4(parentWorld->m_world));
-        }
-
-        m_axis = axis;
-        m_startTranslation = local.Translation();
-        m_parentMotion = Vector3(motion.m_simdVector);
-        m_screenDirection = screenDirection;
-        m_recordedAmount = 0;
-    }
-
-
-    bool TranslationGizmo::ConsumePendingEdit(Framework::EntityID& entity, Transform& local)
+    bool TransformGizmo::ConsumePendingEdit(GizmoEdit& edit)
     {
         if (!m_hasPendingEdit)
             return false;
 
         m_hasPendingEdit = false;
-        entity = m_entity;
-        local = m_pendingTransform;
+        edit = m_pendingEdit;
         return true;
     }
 
 
-    bool TranslationGizmo::RecordPendingEdit(Framework::EntityWorld& world, Framework::EntityCommandList& commands)
+    bool TransformGizmo::RecordPendingEdit(Framework::EntityWorld& world, Framework::EntityCommandList& commands)
     {
-        Framework::EntityID entity;
-        Transform local;
-        if (!ConsumePendingEdit(entity, local) || !world.Find(entity))
+        GizmoEdit edit;
+        if (!ConsumePendingEdit(edit) || !world.Find(edit.m_entity))
             return false;
 
-        return commands.ReplaceComponent(entity, GameFramework::TransformComponent{ local });
+        if (edit.m_hasScale)
+            return commands.ReplaceComponent(edit.m_entity, GameFramework::NonUniformScaleComponent{ edit.m_scale });
+
+        return commands.ReplaceComponent(edit.m_entity, GameFramework::TransformComponent{ edit.m_local });
     }
 
 
-    void TranslationGizmo::UpdateDrag(const Transform& local)
+    GizmoTool& TransformGizmo::GetTool(const GizmoMode mode)
     {
-        const float lengthSquared = Math::Dot(m_screenDirection, m_screenDirection);
-        if (lengthSquared <= kMinScreenDirectionLengthSquared)
+        switch (mode)
+        {
+        case GizmoMode::kRotate:
+            return m_rotate;
+        case GizmoMode::kScale:
+            return m_scale;
+        case GizmoMode::kTranslate:
+        default:
+            return m_move;
+        }
+    }
+
+
+    void TransformGizmo::BeginDrag(const Framework::Entity& entity, const GizmoFrame& frame, const GizmoViewport& viewport,
+                                   const Vector2 mouse, const int32_t handle)
+    {
+        const auto* scale = entity.FindComponent<const GameFramework::NonUniformScaleComponent>();
+
+        m_dragMode = m_mode;
+        m_drag = {};
+        m_drag.m_handle = handle;
+        m_drag.m_frame = frame;
+        m_drag.m_mouse = mouse;
+        m_drag.m_local = entity.FindComponent<const GameFramework::TransformComponent>()->m_local;
+        m_drag.m_hasScale = scale != nullptr;
+        m_drag.m_scale = scale ? scale->m_scale : Vector3(1.0f, 1.0f, 1.0f);
+        m_drag.m_worldToParent = GetWorldToParent(entity);
+
+        if (!GetTool(m_dragMode).BeginDrag(m_drag, viewport))
+            m_drag.m_handle = GizmoTool::kNoHandle;
+    }
+
+
+    void TransformGizmo::UpdateDrag(const GizmoViewport& viewport, const Vector2 mouse)
+    {
+        GizmoEdit edit;
+        edit.m_entity = m_entity;
+        edit.m_local = m_drag.m_local;
+        if (!GetTool(m_dragMode).UpdateDrag(m_drag, viewport, mouse, edit))
             return;
 
-        const ImVec2 delta = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left, 0);
-        const float amount = Math::Dot(Vector2(delta.x, delta.y), m_screenDirection) / lengthSquared;
-        if (amount == m_recordedAmount)
-            return;
-
-        m_recordedAmount = amount;
-        m_pendingTransform = Transform::Create(m_startTranslation + m_parentMotion * amount, local.Rotation(), local.Scale());
+        m_pendingEdit = edit;
         m_hasPendingEdit = true;
     }
 } // namespace FE::Editor

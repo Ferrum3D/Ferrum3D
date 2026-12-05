@@ -1,6 +1,8 @@
 #pragma once
 #include <Core/IO/Assets.h>
 #include <Core/Math/Quaternion.h>
+#include <Core/RTTI/EditorAttributes.h>
+#include <Core/Utils/Icons.h>
 
 namespace FE::GameFramework
 {
@@ -14,7 +16,7 @@ namespace FE::GameFramework
 
 
     //! @brief Source-less primitive collision asset. Dimensions are in meters, along local Y for capsules and cylinders.
-    struct PhysicsShapeAsset final
+    struct FE_META(Editor::Icon(FE_ICON_MD_ATOM, Editor::IconTint::kPhysics)) PhysicsShapeAsset final
     {
         PhysicsShapeType m_type = PhysicsShapeType::kSphere;
         Vector3 m_halfExtent{ 0.5f, 0.5f, 0.5f };

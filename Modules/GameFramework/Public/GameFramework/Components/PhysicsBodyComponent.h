@@ -1,5 +1,7 @@
 #pragma once
 #include <Core/Math/Transform.h>
+#include <Core/RTTI/EditorAttributes.h>
+#include <Core/Utils/Icons.h>
 #include <Framework/Entities/EntityComponentRegistry.h>
 #include <GameFramework/Assets/PhysicsShapeAsset.h>
 
@@ -14,7 +16,7 @@ namespace FE::GameFramework
 
 
     //! @brief Rigid body at a transform root. Collision scale is baked at activation; replace the body to rebuild it.
-    struct PhysicsBodyComponent final
+    struct FE_META(Editor::Icon(FE_ICON_MD_ATOM, Editor::IconTint::kPhysics)) PhysicsBodyComponent final
     {
         festd::vector<PhysicsBodyShape> m_shapes;
         PhysicsMotionType m_motionType = PhysicsMotionType::kDynamic;

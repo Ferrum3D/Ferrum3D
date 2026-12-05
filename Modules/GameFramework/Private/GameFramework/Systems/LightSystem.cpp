@@ -51,10 +51,10 @@ namespace FE::GameFramework
         auto& lights = service->GetScene().GetModules().Find<Graphics::LocalLightingSceneModule>();
         const auto point = [&lights](const PointLightComponent& light, const WorldTransformComponent& transform) {
             const Graphics::LocalLightData data =
-                light.Validate() ? BuildLight(light, transform.m_world) : Graphics::LocalLightData{};
+                light.Validate() ? BuildLight(light.m_parameters, transform.m_world) : Graphics::LocalLightData{};
             lights.UpdateLight(light.m_light, data);
-            lights.SetLightCastsShadows(light.m_light, light.m_castsShadows);
-            lights.SetLightSize(light.m_light, light.m_size);
+            lights.SetLightCastsShadows(light.m_light, light.m_parameters.m_castsShadows);
+            lights.SetLightSize(light.m_light, light.m_parameters.m_size);
         };
         using Points = Framework::Query<const PointLightComponent, const WorldTransformComponent>;
         const auto points = Points::Create()
@@ -68,10 +68,10 @@ namespace FE::GameFramework
                 return;
             }
 
-            const auto data = BuildLight(light, transform.m_world, light.m_innerAngle, light.m_outerAngle);
+            const auto data = BuildLight(light.m_parameters, transform.m_world, light.m_innerAngle, light.m_outerAngle);
             lights.UpdateLight(light.m_light, data);
-            lights.SetLightCastsShadows(light.m_light, light.m_castsShadows);
-            lights.SetLightSize(light.m_light, light.m_size);
+            lights.SetLightCastsShadows(light.m_light, light.m_parameters.m_castsShadows);
+            lights.SetLightSize(light.m_light, light.m_parameters.m_size);
         };
         using Spots = Framework::Query<const SpotLightComponent, const WorldTransformComponent>;
         Spots::Create()

@@ -1,0 +1,38 @@
+{
+    "$type": "BFCD80E4-DB85-41F2-B43D-F08EA62AA6EC",
+    "$typename": "FE::IO::ArtifactRecord",
+    "$version": 0,
+    "$schema": "0x4d3ae890a4a739c5",
+    "$value": {
+        "m_artifactId": "D31FC7D7-F3AF-4737-9121-A1FA6A956B27",
+        "m_assetId": "F2BC6563-BA78-411C-989D-7EF97986BF4F",
+        "m_assetTypeId": "2D0926A6-8312-4D3C-8675-F67BB9A62B67",
+        "m_payloads": [
+            {
+                "m_resolvedDataSource": {
+                    "m_filePath": "",
+                    "m_byteOffset": 0,
+                    "m_byteSize": 98
+                },
+                "m_chunks": [
+                    {
+                        "m_offsetInPayload": 0,
+                        "m_compressedSize": 98,
+                        "m_uncompressedSize": 104,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 2481923837
+                        }
+                    }
+                ]
+            }
+        ],
+        "m_dependencies": [
+            {
+                "m_assetId": "2B937EAD-D9FE-45B8-BFD6-BDF51385E513",
+                "m_expectedTypeId": "44EBC248-FD5E-4CF4-AB4C-09511B78362C",
+                "m_kind": 0
+            }
+        ]
+    }
+}

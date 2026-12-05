@@ -14,5 +14,5 @@ add_library(imgui STATIC
     ${IMGUI_DIR}/imstb_truetype.h)
 
 target_include_directories(imgui PUBLIC ${IMGUI_DIR})
-target_compile_definitions(imgui PUBLIC IMGUI_DISABLE_OBSOLETE_FUNCTIONS IMGUI_DISABLE_DEFAULT_ALLOCATORS)
+target_compile_definitions(imgui PUBLIC IMGUI_DISABLE_OBSOLETE_FUNCTIONS IMGUI_DISABLE_DEFAULT_ALLOCATORS IMGUI_USE_WCHAR32)
 set_target_properties(imgui PROPERTIES FOLDER "ThirdParty")

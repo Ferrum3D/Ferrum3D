@@ -80,6 +80,15 @@ namespace FE
             return Color4F{ _mm_mul_ps(floatVector, _mm_set1_ps(1.0f / 255.0f)) };
         }
 
+        //! @brief The inverse of FromBytes: channels clamped to [0, 1], rounded to bytes and packed with red in the lowest byte.
+        [[nodiscard]] FE_FORCE_INLINE FE_NO_SECURITY_COOKIE uint32_t FE_VECTORCALL ToBytes() const
+        {
+            const __m128 clamped = _mm_min_ps(_mm_max_ps(m_simdVector, _mm_setzero_ps()), _mm_set1_ps(1.0f));
+            const __m128i bytes = _mm_cvtps_epi32(_mm_mul_ps(clamped, _mm_set1_ps(255.0f)));
+            const __m128i words = _mm_packus_epi32(bytes, bytes);
+            return static_cast<uint32_t>(_mm_cvtsi128_si32(_mm_packus_epi16(words, words)));
+        }
+
         static const Color4F kZero;
     };
 

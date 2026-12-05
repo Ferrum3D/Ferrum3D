@@ -1,4 +1,5 @@
 #pragma once
+#include <Core/RTTI/EditorAttributes.h>
 #include <Core/Utils/Icons.h>
 #include <Framework/Input/Action.h>
 #include <Framework/Input/Core/Keys.h>
@@ -120,7 +121,7 @@ namespace FE::Input
     };
 
 
-    struct FE_META(Rtti::Icon(FE_ICON_INPUT)) MappingTable final
+    struct FE_META(Editor::Icon(FE_ICON_MD_GAMEPAD_VARIANT, Editor::IconTint::kInput)) MappingTable final
     {
         FE_RTTI_Reflect("C27E593F-6199-41FB-AFFD-8E73F51ECCFE");
         FE_RTTI_Serialize();

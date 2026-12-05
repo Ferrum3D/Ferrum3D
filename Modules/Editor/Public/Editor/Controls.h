@@ -3,6 +3,12 @@
 #include <Editor/AssetBrowser.h>
 #include <Editor/PropertyDrawers.h>
 #include <festd/string.h>
+#include <imgui.h>
+
+namespace FE::Framework
+{
+    struct EntityComponentInfo;
+}
 
 namespace FE::Editor
 {
@@ -77,5 +83,15 @@ namespace FE::Editor
 
     //! @brief An enumerator's display name, otherwise its name without the "k" prefix split into words; the number if unknown.
     [[nodiscard]] festd::inline_string GetEnumLabel(const Rtti::Type& type, int64_t value);
-    festd::ascii_view GetIcon(const Rtti::Type* type);
+
+    //! @brief The type's Icon glyph, otherwise the generic component icon.
+    [[nodiscard]] festd::ascii_view GetIcon(const Rtti::Type* type);
+
+    //! @brief Theme color of the type's icon tint.
+    [[nodiscard]] ImU32 GetIconColor(const Rtti::Type* type);
+
+    //! @brief The component whose icon represents an entity: the first one except the transform, otherwise the transform.
+    //!
+    //! Transient runtime components are skipped; null when the entity has no authored component.
+    [[nodiscard]] const Rtti::Type* FindEntityIconType(festd::span<const Framework::EntityComponentInfo* const> components);
 } // namespace FE::Editor

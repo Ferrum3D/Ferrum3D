@@ -1121,7 +1121,8 @@ namespace FE::Framework
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_EARTH_BOX, Editor::IconTint::kWorld);
+        static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_systems = {};
 
@@ -1275,7 +1276,8 @@ namespace FE::Framework
             0xbb, 0x0b, 0xdf, 0xfe, 0xf2, 0x6a, 0x4e, 0x94,
             0x8a, 0x9c, 0xb8, 0x58, 0x84, 0x75, 0xd1, 0x96, // FE::Framework::WorldService
         };
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_TIMER_OUTLINE);
+        static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static const festd::array<Rtti::FieldInfo, 0> kFields = {};
 
@@ -1627,7 +1629,8 @@ namespace FE::Input
             0xbb, 0x0b, 0xdf, 0xfe, 0xf2, 0x6a, 0x4e, 0x94,
             0x8a, 0x9c, 0xb8, 0x58, 0x84, 0x75, 0xd1, 0x96, // FE::Framework::WorldService
         };
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_GAMEPAD_VARIANT, Editor::IconTint::kInput);
+        static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static const festd::array<Rtti::FieldInfo, 0> kFields = {};
 
@@ -2481,7 +2484,7 @@ namespace FE::Framework
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Rtti::Icon(FE_ICON_WORLD);
+        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_EARTH_BOX, Editor::IconTint::kWorld);
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_systems = {};
@@ -3248,7 +3251,7 @@ namespace FE::Input
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Rtti::Icon(FE_ICON_INPUT);
+        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_GAMEPAD_VARIANT, Editor::IconTint::kInput);
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_mappings = {};
@@ -3784,7 +3787,8 @@ namespace FE::Framework
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_PACKAGE_VARIANT);
+        static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_rootUuid = {};
 
@@ -4056,7 +4060,7 @@ namespace FE::Input
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Rtti::Icon(FE_ICON_INPUT);
+        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_GAMEPAD_VARIANT, Editor::IconTint::kInput);
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_type = {};

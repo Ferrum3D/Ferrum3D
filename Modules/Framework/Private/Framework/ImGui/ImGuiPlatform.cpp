@@ -3,6 +3,7 @@
 #include <Framework/Application/Core/PlatformEvent.h>
 #include <Framework/Application/Core/PlatformMonitor.h>
 #include <Framework/ImGui/ImGuiPlatform.h>
+#include <Framework/UI/Theme.h>
 #include <imgui.h>
 
 namespace FE::Framework
@@ -247,21 +248,10 @@ namespace FE::Framework
 
         ImGui::SetAllocatorFunctions(&AllocateImGuiMemory, &FreeImGuiMemory);
         m_context = ImGui::CreateContext();
-        ImGui::StyleColorsDark();
-        ImGui::GetStyle().FontSizeBase = 14;
-        ImGuiIO& fontIO = ImGui::GetIO();
-        ImFontConfig fontConfig;
-        fontConfig.RasterizerDensity = 4.0f;
-        fontIO.FontDefault = fontIO.Fonts->AddFontDefaultVector(&fontConfig);
-        static constexpr ImWchar kIconRanges[] = { 0xe000, 0xf8ff, 0 };
-        ImFontConfig iconConfig;
-        iconConfig.MergeMode = true;
-        iconConfig.PixelSnapH = true;
-        iconConfig.RasterizerDensity = 4.0f;
-        const char* fontPath = IO::File::Exists("Editor/Fonts/SymbolsNerdFontMono-Regular.ttf")
-            ? "Editor/Fonts/SymbolsNerdFontMono-Regular.ttf"
-            : FE_IMGUI_NERD_FONT_PATH;
-        fontIO.Fonts->AddFontFromFileTTF(fontPath, 0, &iconConfig, kIconRanges);
+
+        // The editor and the debug UI of games share one theme; it follows the content scale of the main viewport.
+        UI::LoadFonts();
+        UI::ApplyTheme(1.0f);
 
         ImGuiIO& io = ImGui::GetIO();
         io.BackendPlatformName = "Ferrum3D";
@@ -354,6 +344,7 @@ namespace FE::Framework
             UpdateMonitors();
 
         UpdateCursor();
+        UI::UpdateTheme();
         ImGui::NewFrame();
     }
 

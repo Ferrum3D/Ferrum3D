@@ -2,6 +2,9 @@
 #include <Core/Utils/Icons.h>
 #include <Editor/Controls.h>
 #include <Editor/PropertyWidgets.h>
+#include <Framework/Entities/EntityComponentRegistry.h>
+#include <Framework/UI/Controls.h>
+#include <GameFramework/Components/TransformComponents.h>
 #include <cfloat>
 #include <festd/string.h>
 #include <festd/unordered_map.h>
@@ -11,9 +14,6 @@ namespace FE::Editor
 {
     namespace
     {
-        constexpr ImGuiTableFlags kTableFlags =
-            ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingStretchProp;
-
         //! Values nested deeper than this are not checked for controls; reflected types can refer to themselves.
         constexpr uint32_t kMaxControlCheckDepth = 16;
 
@@ -211,8 +211,10 @@ namespace FE::Editor
         {
             static festd::unordered_dense_map<Rtti::TypeID, bool> reported;
             if (!std::exchange(reported[type.m_id], true))
+            {
                 Logger::LogWarning("The inspector has no control for {}; register a property drawer for it",
                                    type.m_qualifiedName);
+            }
         }
 
 
@@ -331,11 +333,8 @@ namespace FE::Editor
 
             void DrawRoot(const Rtti::Type& type, const void* value, const void* runtimeValue)
             {
-                if (!ImGui::BeginTable("##Properties", 2, kTableFlags))
+                if (!UI::BeginPropertyGrid("##Properties"))
                     return;
-
-                ImGui::TableSetupColumn("Property", ImGuiTableColumnFlags_WidthStretch, 0.4f);
-                ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch, 0.6f);
 
                 const bool isPlainStruct = type.m_shape == Rtti::TypeShape::kStruct && FindPropertyDrawer(type) == nullptr;
                 if (isPlainStruct)
@@ -343,25 +342,19 @@ namespace FE::Editor
                 else
                     DrawValue("Value", nullptr, type, value, false, true);
 
-                ImGui::EndTable();
+                UI::EndPropertyGrid();
             }
 
             void BeginRow(const char* label, const PropertyContext& context) override
             {
-                ImGui::TableNextRow();
-                ImGui::TableNextColumn();
-                ImGui::AlignTextToFramePadding();
+                UI::PropertyRowDesc desc;
+                desc.m_isModified = IsModified(context);
+                desc.m_canReset = CanReset(context);
+                if (UI::PropertyRow(label, desc))
+                    BeginEdit(InspectorEdit::Kind::kResetToDefault);
 
-                const bool isModified = IsModified(context);
-                if (isModified)
-                    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_CheckMark));
-
-                ImGui::TextUnformatted(label);
-                if (isModified)
-                    ImGui::PopStyleColor();
-
+                // The label is the last item, so the row menu opens from it.
                 DrawRowMenu(context);
-                ImGui::TableNextColumn();
                 ImGui::SetNextItemWidth(-FLT_MIN);
                 ImGui::BeginDisabled(context.m_readOnly);
 
@@ -430,6 +423,11 @@ namespace FE::Editor
                 return defaults && !IsSameValue(*context.m_type, context.m_value, defaults);
             }
 
+            static bool CanReset(const PropertyContext& context)
+            {
+                return context.m_field != nullptr && !context.m_readOnly;
+            }
+
             void DrawRowMenu(const PropertyContext& context)
             {
                 const bool isErasable = std::exchange(m_isNextRowErasable, false);
@@ -460,30 +458,24 @@ namespace FE::Editor
             {
                 const uint32_t index = m_path.back().m_index;
                 const uint32_t sequenceLength = m_path.size() - 1;
-                if (ImGui::MenuItem(FE_ICON_ADD " Insert Above")
-                    && BeginEdit(InspectorEdit::Kind::kInsertElement, sequenceLength))
+                const bool isInsertPressed = ImGui::MenuItem(FE_ICON_COD_ADD " Insert Above");
+                if (isInsertPressed && BeginEdit(InspectorEdit::Kind::kInsertElement, sequenceLength))
                     m_edit.m_index = index;
 
-                if (ImGui::MenuItem(FE_ICON_REMOVE " Remove") && BeginEdit(InspectorEdit::Kind::kEraseElement, sequenceLength))
+                const bool isRemovePressed = ImGui::MenuItem(FE_ICON_COD_TRASH " Remove");
+                if (isRemovePressed && BeginEdit(InspectorEdit::Kind::kEraseElement, sequenceLength))
                     m_edit.m_index = index;
             }
 
             //! Start a row that holds a tree node in the label column; the cursor stays in the label column.
             bool BeginTreeRow(const char* label, const PropertyContext& context)
             {
-                ImGui::TableNextRow();
-                ImGui::TableNextColumn();
                 if (m_context.m_expandAll)
                     ImGui::SetNextItemOpen(true);
 
-                const bool isModified = IsModified(context);
-                if (isModified)
-                    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_CheckMark));
-
-                const bool open = ImGui::TreeNodeEx(label, ImGuiTreeNodeFlags_SpanLabelWidth);
-                if (isModified)
-                    ImGui::PopStyleColor();
-
+                UI::PropertyRowDesc desc;
+                desc.m_isModified = IsModified(context);
+                const bool open = UI::PropertyTreeRow(label, desc);
                 DrawRowMenu(context);
                 return open;
             }
@@ -693,7 +685,7 @@ namespace FE::Editor
                 memcpy(candidate, context.m_value, context.m_type->m_size);
                 if (dataType == ImGuiDataType_Bool)
                 {
-                    if (ImGui::Checkbox("##value", reinterpret_cast<bool*>(candidate)))
+                    if (UI::Checkbox("##value", reinterpret_cast<bool*>(candidate)))
                         context.Assign(candidate);
                 }
                 else
@@ -729,7 +721,7 @@ namespace FE::Editor
                     return;
                 }
 
-                if (ImGui::BeginCombo("##value", GetEnumLabel(type, current).c_str()))
+                if (UI::BeginCombo("##value", GetEnumLabel(type, current).c_str()))
                 {
                     festd::inline_string optionName;
                     for (const int64_t option : type.m_enumValues)
@@ -808,7 +800,7 @@ namespace FE::Editor
                 // References to assets outside the browsed directory still show their identity.
                 const festd::fixed_string missing = Fmt::FixedFormat("{}", current);
                 const char* preview = selected ? selected->m_name.c_str() : (current.IsValid() ? missing.c_str() : "None");
-                if (!ImGui::BeginCombo("##value", preview))
+                if (!UI::BeginCombo("##value", preview))
                     return;
 
                 if (ImGui::Selectable("None", !current.IsValid()))
@@ -852,10 +844,8 @@ namespace FE::Editor
                 if (canInsert)
                 {
                     ImGui::SameLine();
-                    if (ImGui::SmallButton(FE_ICON_ADD) && BeginEdit(InspectorEdit::Kind::kInsertElement))
+                    if (UI::IconButton(FE_ICON_COD_ADD, "Add an element") && BeginEdit(InspectorEdit::Kind::kInsertElement))
                         m_edit.m_index = count;
-
-                    ImGui::SetItemTooltip("Add an element");
                 }
 
                 if (!open)
@@ -890,7 +880,7 @@ namespace FE::Editor
                 const char* preview = isValid ? shape.m_alternatives[current]->m_name.data() : "";
 
                 BeginRow(context.m_label, context);
-                if (ImGui::BeginCombo("##value", preview))
+                if (UI::BeginCombo("##value", preview))
                 {
                     for (uint32_t index = 0; index < shape.m_alternatives.size(); ++index)
                     {
@@ -924,7 +914,7 @@ namespace FE::Editor
                 const festd::inline_string preview = current ? GetDisplayName(*current) : festd::inline_string("None");
 
                 BeginRow(context.m_label, context);
-                if (ImGui::BeginCombo("##value", preview.c_str()))
+                if (UI::BeginCombo("##value", preview.c_str()))
                 {
                     if (ImGui::Selectable("None", current == nullptr) && current != nullptr)
                         SetDynamicType(nullptr);
@@ -1172,10 +1162,37 @@ namespace FE::Editor
     {
         if (type)
         {
-            if (const auto* icon = type->TryGetAttribute<Rtti::Icon>())
+            if (const auto* icon = type->TryGetAttribute<Editor::Icon>())
                 return icon->m_glyph;
         }
 
-        return FE_ICON_COMPONENT;
+        return FE_ICON_MD_CUBE;
+    }
+
+
+    ImU32 GetIconColor(const Rtti::Type* type)
+    {
+        const auto* icon = type ? type->TryGetAttribute<Editor::Icon>() : nullptr;
+        return UI::GetTintColor(icon ? icon->m_tint : Editor::IconTint::kDefault);
+    }
+
+
+    const Rtti::Type* FindEntityIconType(const festd::span<const Framework::EntityComponentInfo* const> components)
+    {
+        // Runtime companions are not authored, so they never decide the icon.
+        const Rtti::Type* transform = nullptr;
+        for (const Framework::EntityComponentInfo* component : components)
+        {
+            if (component->m_type->m_id == Rtti::GetTypeID<GameFramework::TransformComponent>())
+            {
+                transform = component->m_type;
+                continue;
+            }
+
+            if (!component->m_policy.m_transient)
+                return component->m_type;
+        }
+
+        return transform;
     }
 } // namespace FE::Editor

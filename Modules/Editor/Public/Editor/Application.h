@@ -8,6 +8,7 @@
 #include <Editor/AssetBrowser.h>
 #include <Editor/CameraMovementSystem.h>
 #include <Editor/Gizmos.h>
+#include <Editor/LightVisualizationSystem.h>
 #include <Editor/SelectionSystem.h>
 #include <Editor/ViewportCapture.h>
 #include <GameFramework/Application.h>
@@ -102,6 +103,9 @@ namespace FE::Editor
         void DrawServicesWindow();
         void DrawComponent(Framework::Entity& entity, const Framework::EntityComponentInfo& component);
         void DrawEntity(Framework::Entity& entity, uint32_t depth);
+        //! @brief Draw the bar of tools below the main menu; the dock space starts below it.
+        void DrawToolbar();
+        void DrawGizmoModeButtons();
         void DrawViewport();
         void DrawOpenWorld();
 
@@ -127,7 +131,7 @@ namespace FE::Editor
         Commands::InteractionID m_inspectorInteraction;
         Commands::InteractionID m_gizmoInteraction;
         AssetBrowser m_assets;
-        TranslationGizmo m_gizmo;
+        TransformGizmo m_gizmo;
         IO::Path m_assetDirectory;
         festd::string m_serviceSettingsError;
         Uuid m_cameraUuid = Uuid::kNull;
@@ -135,10 +139,10 @@ namespace FE::Editor
         Rc<Graphics::Core::Texture> m_viewportTexture;
         SelectionSystem m_selection;
         CameraMovementSystem m_cameraMovement;
+        LightVisualizationSystem m_lightVisualization;
         Input::ContextHandle m_inputContext;
         bool m_editorSystemsRegistered = false;
         Vector2UInt m_viewportSize{ 1, 1 };
-        float m_uiScale = 1.0f;
         bool m_viewportHovered = false;
         bool m_viewportFocused = false;
         bool m_openWorldDialog = false;

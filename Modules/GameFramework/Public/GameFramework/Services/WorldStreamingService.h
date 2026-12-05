@@ -1,10 +1,12 @@
 ﻿#pragma once
+#include <Core/RTTI/EditorAttributes.h>
+#include <Core/Utils/Icons.h>
 #include <Framework/Entities/EntityWorld.h>
 
 namespace FE::GameFramework
 {
     //! @brief Main-thread placement streaming controller; registries remain part of one shared world schedule.
-    struct WorldStreamingService final : public Framework::WorldService
+    struct FE_META(Editor::Icon(FE_ICON_MD_DATABASE)) WorldStreamingService final : public Framework::WorldService
     {
         FE_RTTI("F38C1DBE-58DF-4C53-8335-3FFADB6DDE2D");
 

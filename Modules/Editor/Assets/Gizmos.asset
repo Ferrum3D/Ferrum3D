@@ -1,0 +1,187 @@
+{
+    "$type": "196D6B77-484F-429B-A74F-0E99C4F367B2",
+    "$typename": "FE::IO::AssetFile",
+    "$version": 0,
+    "$schema": "0xd8a64605b3d4dfc8",
+    "$value": {
+        "m_sourcePath": "Gizmos.glb",
+        "m_sourceDependencies": [],
+        "m_artifacts": [
+            {
+                "m_productKey": "Mesh/CenterCube",
+                "m_name": "Mesh/CenterCube",
+                "m_assetId": "5EE326E4-AE40-4ABD-980C-27968C906531",
+                "m_assetTypeId": "44EBC248-FD5E-4CF4-AB4C-09511B78362C",
+                "m_buildSettings": {
+                    "m_typeId": "534CD65C-1645-484D-B124-37E908676F00",
+                    "m_value": {
+                        "m_sourceObjectIndex": 0,
+                        "m_generateLods": false
+                    }
+                },
+                "m_dependencies": [],
+                "m_isRemoved": false
+            },
+            {
+                "m_productKey": "Model/CenterCube",
+                "m_name": "Model/CenterCube",
+                "m_assetId": "88BAB6F1-7149-4DAD-B8FE-FE77F3A32430",
+                "m_assetTypeId": "2D0926A6-8312-4D3C-8675-F67BB9A62B67",
+                "m_buildSettings": {
+                    "m_typeId": "80D1A492-1C42-4C3C-9913-DF8085E9655A",
+                    "m_value": {
+                        "m_sourceObjectIndex": 0
+                    }
+                },
+                "m_dependencies": [
+                    {
+                        "m_assetId": "5EE326E4-AE40-4ABD-980C-27968C906531",
+                        "m_expectedTypeId": "44EBC248-FD5E-4CF4-AB4C-09511B78362C",
+                        "m_kind": 0
+                    }
+                ],
+                "m_isRemoved": false
+            },
+            {
+                "m_productKey": "Mesh/CenterSphere",
+                "m_name": "Mesh/CenterSphere",
+                "m_assetId": "4CA93367-A5D6-4B3F-96E5-97825777C9D3",
+                "m_assetTypeId": "44EBC248-FD5E-4CF4-AB4C-09511B78362C",
+                "m_buildSettings": {
+                    "m_typeId": "534CD65C-1645-484D-B124-37E908676F00",
+                    "m_value": {
+                        "m_sourceObjectIndex": 1,
+                        "m_generateLods": false
+                    }
+                },
+                "m_dependencies": [],
+                "m_isRemoved": false
+            },
+            {
+                "m_productKey": "Model/CenterSphere",
+                "m_name": "Model/CenterSphere",
+                "m_assetId": "C58D127F-52A5-4628-844D-2E6C2159B3AD",
+                "m_assetTypeId": "2D0926A6-8312-4D3C-8675-F67BB9A62B67",
+                "m_buildSettings": {
+                    "m_typeId": "80D1A492-1C42-4C3C-9913-DF8085E9655A",
+                    "m_value": {
+                        "m_sourceObjectIndex": 1
+                    }
+                },
+                "m_dependencies": [
+                    {
+                        "m_assetId": "4CA93367-A5D6-4B3F-96E5-97825777C9D3",
+                        "m_expectedTypeId": "44EBC248-FD5E-4CF4-AB4C-09511B78362C",
+                        "m_kind": 0
+                    }
+                ],
+                "m_isRemoved": false
+            },
+            {
+                "m_productKey": "Mesh/RotateRing",
+                "m_name": "Mesh/RotateRing",
+                "m_assetId": "2B937EAD-D9FE-45B8-BFD6-BDF51385E513",
+                "m_assetTypeId": "44EBC248-FD5E-4CF4-AB4C-09511B78362C",
+                "m_buildSettings": {
+                    "m_typeId": "534CD65C-1645-484D-B124-37E908676F00",
+                    "m_value": {
+                        "m_sourceObjectIndex": 2,
+                        "m_generateLods": false
+                    }
+                },
+                "m_dependencies": [],
+                "m_isRemoved": false
+            },
+            {
+                "m_productKey": "Model/RotateRing",
+                "m_name": "Model/RotateRing",
+                "m_assetId": "F2BC6563-BA78-411C-989D-7EF97986BF4F",
+                "m_assetTypeId": "2D0926A6-8312-4D3C-8675-F67BB9A62B67",
+                "m_buildSettings": {
+                    "m_typeId": "80D1A492-1C42-4C3C-9913-DF8085E9655A",
+                    "m_value": {
+                        "m_sourceObjectIndex": 2
+                    }
+                },
+                "m_dependencies": [
+                    {
+                        "m_assetId": "2B937EAD-D9FE-45B8-BFD6-BDF51385E513",
+                        "m_expectedTypeId": "44EBC248-FD5E-4CF4-AB4C-09511B78362C",
+                        "m_kind": 0
+                    }
+                ],
+                "m_isRemoved": false
+            },
+            {
+                "m_productKey": "Mesh/ScaleHandle",
+                "m_name": "Mesh/ScaleHandle",
+                "m_assetId": "42B58EC4-25EC-4210-9532-B71EBA4ADCEC",
+                "m_assetTypeId": "44EBC248-FD5E-4CF4-AB4C-09511B78362C",
+                "m_buildSettings": {
+                    "m_typeId": "534CD65C-1645-484D-B124-37E908676F00",
+                    "m_value": {
+                        "m_sourceObjectIndex": 3,
+                        "m_generateLods": false
+                    }
+                },
+                "m_dependencies": [],
+                "m_isRemoved": false
+            },
+            {
+                "m_productKey": "Model/ScaleHandle",
+                "m_name": "Model/ScaleHandle",
+                "m_assetId": "0BBAB6F9-E4C9-440D-BC87-597080CC567C",
+                "m_assetTypeId": "2D0926A6-8312-4D3C-8675-F67BB9A62B67",
+                "m_buildSettings": {
+                    "m_typeId": "80D1A492-1C42-4C3C-9913-DF8085E9655A",
+                    "m_value": {
+                        "m_sourceObjectIndex": 3
+                    }
+                },
+                "m_dependencies": [
+                    {
+                        "m_assetId": "42B58EC4-25EC-4210-9532-B71EBA4ADCEC",
+                        "m_expectedTypeId": "44EBC248-FD5E-4CF4-AB4C-09511B78362C",
+                        "m_kind": 0
+                    }
+                ],
+                "m_isRemoved": false
+            },
+            {
+                "m_productKey": "Mesh/TranslateArrow",
+                "m_name": "Mesh/TranslateArrow",
+                "m_assetId": "FECECA94-0D6D-454C-BC86-F66E5AB0A9C8",
+                "m_assetTypeId": "44EBC248-FD5E-4CF4-AB4C-09511B78362C",
+                "m_buildSettings": {
+                    "m_typeId": "534CD65C-1645-484D-B124-37E908676F00",
+                    "m_value": {
+                        "m_sourceObjectIndex": 4,
+                        "m_generateLods": false
+                    }
+                },
+                "m_dependencies": [],
+                "m_isRemoved": false
+            },
+            {
+                "m_productKey": "Model/TranslateArrow",
+                "m_name": "Model/TranslateArrow",
+                "m_assetId": "4FBB1B2A-2DD0-4499-A58C-7B5CB1486968",
+                "m_assetTypeId": "2D0926A6-8312-4D3C-8675-F67BB9A62B67",
+                "m_buildSettings": {
+                    "m_typeId": "80D1A492-1C42-4C3C-9913-DF8085E9655A",
+                    "m_value": {
+                        "m_sourceObjectIndex": 4
+                    }
+                },
+                "m_dependencies": [
+                    {
+                        "m_assetId": "FECECA94-0D6D-454C-BC86-F66E5AB0A9C8",
+                        "m_expectedTypeId": "44EBC248-FD5E-4CF4-AB4C-09511B78362C",
+                        "m_kind": 0
+                    }
+                ],
+                "m_isRemoved": false
+            }
+        ]
+    }
+}

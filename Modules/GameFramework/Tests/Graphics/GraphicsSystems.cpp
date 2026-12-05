@@ -565,10 +565,14 @@ TEST_F(GraphicsFixture, EditorGizmoDragsPublishTransformEdits)
     io.DeltaTime = 1.0f / 60.0f;
     io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
     auto* entity = m_world.Find(m_meshUuid);
-    const Transform before = entity->FindComponent<const TransformComponent>()->m_local;
+    const auto local = [entity] {
+        return entity->FindComponent<const TransformComponent>()->m_local;
+    };
+
+    const Transform before = local();
     Vector2 origin(0, 0);
     const Vector2 size(640, 480);
-    Editor::TranslationGizmo gizmo;
+    Editor::TransformGizmo gizmo;
     const auto update = [&] {
         EntityCommandList commands(m_world);
         if (gizmo.RecordPendingEdit(m_world, commands))
@@ -595,38 +599,118 @@ TEST_F(GraphicsFixture, EditorGizmoDragsPublishTransformEdits)
         return active;
     };
 
+    const auto project = [&](const Vector3 point) {
+        const Vector4 clip = Vector4(point, 1) * CameraView().GetViewProjectionMatrix();
+        return origin + Vector2(clip.x / clip.w * 0.5f + 0.5f, 0.5f - clip.y / clip.w * 0.5f) * size;
+    };
+
+    const auto moveMouse = [&io](const Vector2 position) {
+        io.AddMousePosEvent(position.x, position.y);
+    };
+
     EXPECT_FALSE(frame());
     const Vector3 position = before.Translation();
-    const float distance = Math::Length(position - CameraView().GetCameraTransform().Translation());
-    const float length = Math::Max(0.25f, distance * 0.12f);
-    const Vector4 clip = Vector4(position + Vector3(length, 0, 0), 1) * CameraView().GetViewProjectionMatrix();
-    const Vector2 endpoint = origin + Vector2(clip.x / clip.w * 0.5f + 0.5f, 0.5f - clip.y / clip.w * 0.5f) * size;
-    const Vector4 centerClip = Vector4(position, 1) * CameraView().GetViewProjectionMatrix();
-    const Vector2 center =
-        origin + Vector2(centerClip.x / centerClip.w * 0.5f + 0.5f, 0.5f - centerClip.y / centerClip.w * 0.5f) * size;
-    io.AddMousePosEvent(endpoint.x, endpoint.y);
+    const float length = Editor::TransformGizmo::GetHandleLength(CameraView(), position);
+    const Vector2 endpoint = project(position + Vector3(length * 0.9f, 0, 0));
+    moveMouse(endpoint);
     EXPECT_FALSE(frame());
     io.AddMouseButtonEvent(ImGuiMouseButton_Left, true);
     EXPECT_TRUE(frame());
-    io.AddMousePosEvent(endpoint.x + 20, endpoint.y);
+    moveMouse(endpoint + Vector2(20, 0));
     EXPECT_TRUE(frame());
     update();
-    EXPECT_GT(entity->FindComponent<const TransformComponent>()->m_local.Translation().x, position.x);
+    const float moved20 = local().Translation().x;
+    EXPECT_GT(moved20, position.x);
 
     // Without world updates between frames, the drag keeps its total offset and records only the latest result.
     tickBeforeFrame = false;
-    io.AddMousePosEvent(endpoint.x + 30, endpoint.y);
+    moveMouse(endpoint + Vector2(30, 0));
     EXPECT_TRUE(frame());
-    io.AddMousePosEvent(endpoint.x + 40, endpoint.y);
+    moveMouse(endpoint + Vector2(40, 0));
     EXPECT_TRUE(frame());
     tickBeforeFrame = true;
     update();
-    const Vector2 direction = endpoint - center;
-    const float expected = position.x + 40 * direction.x / Math::Dot(direction, direction) * length;
-    EXPECT_NEAR(entity->FindComponent<const TransformComponent>()->m_local.Translation().x, expected, 1e-3f);
+    const float moved40 = local().Translation().x;
+    EXPECT_GT(moved40, moved20);
+
+    // Results depend on the mouse position only, not on the edits that committed in between.
+    moveMouse(endpoint + Vector2(20, 0));
+    EXPECT_TRUE(frame());
+    update();
+    EXPECT_NEAR(local().Translation().x, moved20, 1e-4f);
+    moveMouse(endpoint + Vector2(40, 0));
+    EXPECT_TRUE(frame());
+    update();
+    EXPECT_NEAR(local().Translation().x, moved40, 1e-4f);
+    EXPECT_NEAR(local().Translation().y, position.y, 1e-4f);
+    EXPECT_NEAR(local().Translation().z, position.z, 1e-4f);
 
     io.AddMouseButtonEvent(ImGuiMouseButton_Left, false);
     EXPECT_FALSE(frame());
+
+    // A rotation ring turns the entity about its world axis.
+    gizmo.SetMode(Editor::GizmoMode::kRotate);
+    const Transform beforeRotation = local();
+    const Vector3 center = beforeRotation.Translation();
+    const float ringRadius = Editor::TransformGizmo::GetHandleLength(CameraView(), center);
+    const Vector2 ringPoint = project(center + Math::Normalize(Vector3(0, 1, 1)) * ringRadius);
+    moveMouse(ringPoint);
+    EXPECT_FALSE(frame());
+    io.AddMouseButtonEvent(ImGuiMouseButton_Left, true);
+    EXPECT_TRUE(frame());
+    moveMouse(ringPoint + Vector2(0, 25));
+    EXPECT_TRUE(frame());
+    io.AddMouseButtonEvent(ImGuiMouseButton_Left, false);
+    EXPECT_FALSE(frame());
+    update();
+
+    const Quaternion delta = local().Rotation() * Math::Invert(beforeRotation.Rotation());
+    EXPECT_GT(Math::Abs(delta.x), 1e-3f);
+    EXPECT_NEAR(delta.y, 0.0f, 1e-4f);
+    EXPECT_NEAR(delta.z, 0.0f, 1e-4f);
+    EXPECT_NEAR(local().Translation().x, center.x, 1e-4f);
+
+    // The center scale handle scales uniformly with the mouse motion to the right.
+    gizmo.SetMode(Editor::GizmoMode::kScale);
+    const float scaleBefore = local().Scale();
+    const Vector2 centerPoint = project(center);
+    moveMouse(centerPoint);
+    EXPECT_FALSE(frame());
+    io.AddMouseButtonEvent(ImGuiMouseButton_Left, true);
+    EXPECT_TRUE(frame());
+    moveMouse(centerPoint + Vector2(50, 0));
+    EXPECT_TRUE(frame());
+    io.AddMouseButtonEvent(ImGuiMouseButton_Left, false);
+    EXPECT_FALSE(frame());
+    update();
+    EXPECT_NEAR(local().Scale(), scaleBefore * 1.5f, 1e-3f);
+
+    // Without a non-uniform scale, the scale handles follow the world axes like the move handles, even when the entity is
+    // turned around, and dragging one outwards scales up.
+    {
+        EntityCommandList commands(m_world);
+        const Transform current = local();
+        const Quaternion turned = Quaternion::AxisAngle(Vector3(0, 1, 0), Constants::kPI);
+        commands.ReplaceComponent(entity->GetID(),
+                                  TransformComponent{ Transform::Create(current.Translation(), turned, current.Scale()) });
+        m_world.Submit(std::move(commands));
+        Tick();
+    }
+
+    const float scaleBeforeAxis = local().Scale();
+    const float handleLength = Editor::TransformGizmo::GetHandleLength(CameraView(), center);
+    const Vector2 axisStart = project(center);
+    const Vector2 axisPoint = project(center + Vector3(handleLength * 0.9f, 0, 0));
+    moveMouse(axisPoint);
+    EXPECT_FALSE(frame());
+    io.AddMouseButtonEvent(ImGuiMouseButton_Left, true);
+    EXPECT_TRUE(frame());
+    moveMouse(axisPoint + Math::Normalize(axisPoint - axisStart) * 30.0f);
+    EXPECT_TRUE(frame());
+    io.AddMouseButtonEvent(ImGuiMouseButton_Left, false);
+    EXPECT_FALSE(frame());
+    update();
+    EXPECT_GT(local().Scale(), scaleBeforeAxis * 1.05f);
 }
 
 
@@ -906,19 +990,19 @@ TEST_F(GraphicsFixture, ExtractsHundredsOfTransformsAfterMainThreadMembership)
 TEST(LocalLights, ComponentCopiesDoNotShareSceneSlots)
 {
     PointLightComponent point;
-    point.m_intensity = 1234;
+    point.m_parameters.m_intensity = 1234;
     point.m_light = { 7, 9 };
     const PointLightComponent pointCopy(point);
-    EXPECT_EQ(pointCopy.m_intensity, 1234);
+    EXPECT_EQ(pointCopy.m_parameters.m_intensity, 1234);
     EXPECT_FALSE(pointCopy.m_light.IsValid());
 
     SpotLightComponent spot;
-    spot.m_intensity = 4321;
+    spot.m_parameters.m_intensity = 4321;
     spot.m_innerAngle = 0.2f;
     spot.m_outerAngle = 0.4f;
     spot.m_light = { 8, 10 };
     const SpotLightComponent spotCopy(spot);
-    EXPECT_EQ(spotCopy.m_intensity, 4321);
+    EXPECT_EQ(spotCopy.m_parameters.m_intensity, 4321);
     EXPECT_EQ(spotCopy.m_innerAngle, 0.2f);
     EXPECT_EQ(spotCopy.m_outerAngle, 0.4f);
     EXPECT_FALSE(spotCopy.m_light.IsValid());

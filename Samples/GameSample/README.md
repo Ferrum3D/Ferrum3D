@@ -64,13 +64,14 @@ Build the `GameSample` target. GameSample owns its asset catalog with the same l
 - `Assets/*.asset`: bunny model, texture and three material variants.
 - `Assets/Input/`: source-less movement, elevation, look actions and the world input mapping context.
 - `Assets/artifacts/`: cooked data and metadata produced by FerrumCli, including the engine's shader packages and editor
-  input assets, whose definitions live in `Modules/Graphics/Framework/Assets` and `Modules/GameFramework/Assets`.
+  input assets and gizmo meshes, whose definitions live in `Modules/Graphics/Framework/Assets`, `Modules/GameFramework/Assets`
+  and `Modules/Editor/Assets`.
 
-The catalog is built from three depots: the sample's own and the two engine module depots. From the repository root:
+The catalog is built from four depots: the sample's own and the three engine module depots. From the repository root:
 
 ```powershell
 $cli = "cmake-build/windows-debug-msvc/GameSample/Debug/ferrum.exe"
-$depots = "Samples/GameSample/Assets;Modules/GameFramework/Assets;Modules/Graphics/Framework/Assets"
+$depots = "Samples/GameSample/Assets;Modules/GameFramework/Assets;Modules/Graphics/Framework/Assets;Modules/Editor/Assets"
 & $cli build --all --depot $depots --output Samples/GameSample/Assets
 & $cli
 ```

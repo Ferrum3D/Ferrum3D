@@ -28,7 +28,7 @@ namespace FE::GameFramework
 
 
     PointLightComponent::PointLightComponent(const PointLightComponent& other)
-        : LocalLightParameters(other)
+        : m_parameters(other.m_parameters)
     {
     }
 
@@ -46,7 +46,7 @@ namespace FE::GameFramework
 
 
     SpotLightComponent::SpotLightComponent(const SpotLightComponent& other)
-        : LocalLightParameters(other)
+        : m_parameters(other.m_parameters)
         , m_innerAngle(other.m_innerAngle)
         , m_outerAngle(other.m_outerAngle)
     {
@@ -67,7 +67,7 @@ namespace FE::GameFramework
 
     bool SpotLightComponent::Validate() const
     {
-        return LocalLightParameters::Validate() && m_innerAngle >= 0 && m_outerAngle > 0 && m_innerAngle <= m_outerAngle
+        return m_parameters.Validate() && m_innerAngle >= 0 && m_outerAngle > 0 && m_innerAngle <= m_outerAngle
             && m_outerAngle < Constants::kPI * 0.5f;
     }
 } // namespace FE::GameFramework

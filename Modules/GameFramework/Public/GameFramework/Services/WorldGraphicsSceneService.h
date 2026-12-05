@@ -1,4 +1,6 @@
 #pragma once
+#include <Core/RTTI/EditorAttributes.h>
+#include <Core/Utils/Icons.h>
 #include <Framework/Entities/EntityWorld.h>
 #include <GameFramework/Graphics/MeshSceneBridge.h>
 #include <Graphics/Features/Lighting/GlobalLightingSceneModule.h>
@@ -6,7 +8,7 @@
 namespace FE::GameFramework
 {
     //! @brief Own the world's graphics scene and mesh integration until all entity membership is removed.
-    struct WorldGraphicsSceneService : Framework::WorldService
+    struct FE_META(Editor::Icon(FE_ICON_MD_VIDEO_3D)) WorldGraphicsSceneService : Framework::WorldService
     {
         FE_RTTI("09F03B91-8406-485F-A7D1-A2063CA48020");
 
@@ -21,7 +23,8 @@ namespace FE::GameFramework
         [[nodiscard]] Graphics::Scene& GetScene() const;
         [[nodiscard]] MeshSceneBridge& GetMeshes() const;
 
-        //! @brief Create a disabled camera View with the deferred scene pipeline, its diagnostics and tonemapping.
+        //! @brief Create a disabled camera View with the deferred scene pipeline, its diagnostics and tonemapping; development
+        //! builds add the debug drawer.
         [[nodiscard]] Graphics::View* CreateCameraView();
 
     protected:

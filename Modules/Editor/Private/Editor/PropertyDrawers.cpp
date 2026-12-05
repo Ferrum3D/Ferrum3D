@@ -9,8 +9,10 @@
 #include <Core/Math/Vector3UInt.h>
 #include <Core/RTTI/ReflectionContext.h>
 #include <Core/Strings/Format.h>
+#include <Editor/Controls.h>
 #include <Editor/PropertyDrawers.h>
 #include <Editor/PropertyWidgets.h>
+#include <Framework/UI/Controls.h>
 #include <cfloat>
 #include <cmath>
 #include <festd/vector.h>
@@ -37,18 +39,7 @@ namespace FE::Editor
             if (color && color->m_hdr)
                 flags |= ImGuiColorEditFlags_HDR;
 
-            const bool changed =
-                count == 3 ? ImGui::ColorEdit3("##value", values, flags) : ImGui::ColorEdit4("##value", values, flags);
-            if (!changed)
-                return false;
-
-            for (uint32_t index = 0; index < count; ++index)
-            {
-                if (!std::isfinite(values[index]))
-                    return false;
-            }
-
-            return true;
+            return count == 3 ? ImGui::ColorEdit3("##value", values, flags) : ImGui::ColorEdit4("##value", values, flags);
         }
 
 
@@ -97,15 +88,17 @@ namespace FE::Editor
             Widgets::NumberFormat format;
             format.m_speed = 0.01f;
             format.m_format = "%.6g";
+            format.m_min = -1.0;
+            format.m_max = 1.0;
+            format.m_hasRange = true;
             if (!Widgets::DragAxes("##value", ImGuiDataType_Float, value.m_values, 4, format))
                 return;
 
-            const float lengthSquared = Math::LengthSquared(value);
-            if (std::isfinite(lengthSquared) && lengthSquared > 0)
-            {
-                value = Math::Normalize(value);
-                context.Assign(&value);
-            }
+            if (Math::LengthSquared(value) < 1e-12f)
+                return;
+
+            value = Math::Normalize(value);
+            context.Assign(&value);
         }
 
 
@@ -208,6 +201,58 @@ namespace FE::Editor
         }
 
 
+        //! A color temperature in kelvin on a track that shows the black-body color.
+        void DrawTemperature(const PropertyContext& context)
+        {
+            FE_AssertDebug(context.m_type->m_id == Rtti::ResolveType<float>().m_id, "Temperatures are floats");
+
+            double min = 1000.0;
+            double max = 40000.0;
+            if (const auto* range = context.FindAttribute<Range>())
+            {
+                min = range->m_min;
+                max = range->m_max;
+            }
+
+            float value = *static_cast<const float*>(context.m_value);
+            if (UI::TemperatureSlider("##value", &value, static_cast<float>(min), static_cast<float>(max)))
+                context.Assign(&value);
+        }
+
+
+        //! Every option of a small enum side by side.
+        void DrawSegmented(const PropertyContext& context)
+        {
+            constexpr uint32_t kMaxOptions = 4;
+
+            const Rtti::Type& type = *context.m_type;
+            const auto* shape = type.TryGetShape<Rtti::EnumShape>();
+            FE_AssertDebug(shape && !type.m_enumValues.empty() && type.m_enumValues.size() <= kMaxOptions,
+                           "Segmented fields show enums of up to four values");
+
+            const uint32_t count = Math::Min<uint32_t>(type.m_enumValues.size(), kMaxOptions);
+            const int64_t current = shape->m_get(context.m_value);
+            festd::inline_string labels[kMaxOptions];
+            UI::SegmentOption options[kMaxOptions];
+            uint32_t selected = kInvalidIndex;
+            for (uint32_t index = 0; index < count; ++index)
+            {
+                labels[index] = GetEnumLabel(type, type.m_enumValues[index]);
+                options[index].m_label = labels[index].c_str();
+                if (type.m_enumValues[index] == current)
+                    selected = index;
+            }
+
+            if (!UI::SegmentedControl("##value", &selected, festd::span<const UI::SegmentOption>{ options, count }))
+                return;
+
+            alignas(16) std::byte candidate[InspectorEdit::kMaxSize];
+            memcpy(candidate, context.m_value, type.m_size);
+            shape->m_set(candidate, type.m_enumValues[selected]);
+            context.Assign(candidate);
+        }
+
+
         template<class T>
         PropertyDrawer MakeDrawer(const DrawPropertyFunc draw, const bool isMultiRow = false)
         {
@@ -248,15 +293,9 @@ namespace FE::Editor
             drawers.push_back(MakeDrawer<Obb>(DrawObb, true));
             drawers.push_back(MakeDrawer<Sphere>(DrawSphere, true));
 
-            PropertyDrawer components;
-            components.m_name = "Quaternion";
-            components.m_draw = DrawQuaternionComponents;
-            drawers.push_back(components);
-
-            PropertyDrawer euler;
-            euler.m_name = "Euler";
-            euler.m_draw = DrawEulerRotation;
-            drawers.push_back(euler);
+            drawers.push_back(PropertyDrawer::SelectedBy<QuaternionComponents>(DrawQuaternionComponents));
+            drawers.push_back(PropertyDrawer::SelectedBy<Temperature>(DrawTemperature));
+            drawers.push_back(PropertyDrawer::SelectedBy<Segmented>(DrawSegmented));
             return drawers;
         }
 
@@ -268,12 +307,15 @@ namespace FE::Editor
         }
 
 
-        const PropertyDrawer* FindByName(const festd::ascii_view name)
+        const PropertyDrawer* FindByAttribute(const festd::span<const Rtti::Attribute> attributes)
         {
-            for (const PropertyDrawer& drawer : GetDrawers())
+            for (const Rtti::Attribute& attribute : attributes)
             {
-                if (drawer.m_name == name)
-                    return &drawer;
+                for (const PropertyDrawer& drawer : GetDrawers())
+                {
+                    if (drawer.m_attribute == attribute.m_typeNameHash)
+                        return &drawer;
+                }
             }
 
             return nullptr;
@@ -290,13 +332,13 @@ namespace FE::Editor
 
     void RegisterPropertyDrawer(const PropertyDrawer& drawer)
     {
-        FE_Assert(drawer.m_draw && (drawer.m_type != Rtti::TypeID::kNull || !drawer.m_name.empty()));
+        FE_Assert(drawer.m_draw && (drawer.m_type != Rtti::TypeID::kNull || drawer.m_attribute != 0));
 
         for (PropertyDrawer& existing : GetDrawers())
         {
-            const bool sameName = !drawer.m_name.empty() && existing.m_name == drawer.m_name;
-            const bool sameType = drawer.m_name.empty() && existing.m_name.empty() && existing.m_type == drawer.m_type;
-            if (sameName || sameType)
+            const bool sameAttribute = drawer.m_attribute != 0 && existing.m_attribute == drawer.m_attribute;
+            const bool sameType = drawer.m_attribute == 0 && existing.m_attribute == 0 && existing.m_type == drawer.m_type;
+            if (sameAttribute || sameType)
             {
                 existing = drawer;
                 return;
@@ -309,17 +351,15 @@ namespace FE::Editor
 
     const PropertyDrawer* FindPropertyDrawer(const Rtti::Type& type, const Rtti::FieldInfo* field)
     {
-        const auto* fieldDrawer = field ? field->TryGetAttribute<Drawer>() : nullptr;
-        if (const PropertyDrawer* drawer = fieldDrawer ? FindByName(fieldDrawer->m_name) : nullptr)
+        if (const PropertyDrawer* drawer = field ? FindByAttribute(field->m_attributes) : nullptr)
             return drawer;
 
-        const auto* typeDrawer = type.TryGetAttribute<Drawer>();
-        if (const PropertyDrawer* drawer = typeDrawer ? FindByName(typeDrawer->m_name) : nullptr)
+        if (const PropertyDrawer* drawer = FindByAttribute(type.m_attributes))
             return drawer;
 
         for (const PropertyDrawer& drawer : GetDrawers())
         {
-            if (drawer.m_name.empty() && drawer.m_type == type.m_id)
+            if (drawer.m_attribute == 0 && drawer.m_type == type.m_id)
                 return &drawer;
         }
 

@@ -52,6 +52,8 @@ namespace FE::GameSample
 
         static void DrawPostProcess(Framework::EntityWorld& world, const Graphics::Scene& scene);
         void PlaceDebugWindow() const;
+        void DrawTextureStreaming();
+        void DrawShadowSettings();
         void DrawDebugModeSelector(const Graphics::Scene& scene);
         void DrawCullingSettings();
         static void DrawStatRow(const char* label, uint32_t value, uint32_t total);

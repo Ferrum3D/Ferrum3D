@@ -18,15 +18,51 @@ namespace FE::Editor
     };
 
 
-    //! @brief Draw the value with a property drawer registered under this name, e.g. "Quaternion" for raw components.
-    struct Drawer final : public Rtti::MetaAttributeBase
+    //! @brief Semantic color of an icon; the UI theme decides the actual color.
+    enum class IconTint : uint8_t
     {
-        constexpr explicit Drawer(const festd::ascii_view name)
-            : m_name(name)
+        kDefault,
+        kLight,
+        kCamera,
+        kPhysics,
+        kMesh,
+        kTexture,
+        kMaterial,
+        kWorld,
+        kInput,
+        kScript,
+    };
+
+
+    //! @brief Glyph that represents a type in the UI, e.g. an FE_ICON_* string from Core/Utils/Icons.h.
+    struct Icon final : public Rtti::MetaAttributeBase
+    {
+        constexpr explicit Icon(const festd::ascii_view glyph, const IconTint tint = IconTint::kDefault)
+            : m_glyph(glyph)
+            , m_tint(tint)
         {
         }
 
-        festd::ascii_view m_name;
+        festd::ascii_view m_glyph;
+        IconTint m_tint;
+    };
+
+
+    //! @brief Edit the raw components of a quaternion instead of Euler angles; the result is renormalized.
+    struct QuaternionComponents final : public Rtti::MetaAttributeBase
+    {
+    };
+
+
+    //! @brief Edit a color temperature in kelvin on a track that shows the black-body color.
+    struct Temperature final : public Rtti::MetaAttributeBase
+    {
+    };
+
+
+    //! @brief Show every option of an enum with up to four values side by side.
+    struct Segmented final : public Rtti::MetaAttributeBase
+    {
     };
 
 

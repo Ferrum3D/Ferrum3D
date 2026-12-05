@@ -2415,6 +2415,31 @@ bool ImGui::DataTypeApplyFromText(const char* buf, ImGuiDataType data_type, void
     int v32 = 0;
     if (sscanf(buf, format, type_info->Size >= 4 ? p_data : &v32) < 1)
         return false;
+
+    // Ferrum3D: reject "inf", "nan" and overflowing numbers such as 1e39 for a float, so no widget can produce a
+    // non-finite value. The exponent bits are tested instead of isfinite(), which fast-math builds may fold to true.
+    if (data_type == ImGuiDataType_Float || data_type == ImGuiDataType_Double)
+    {
+        bool is_finite;
+        if (data_type == ImGuiDataType_Float)
+        {
+            ImU32 bits;
+            memcpy(&bits, p_data, sizeof(bits));
+            is_finite = (bits & 0x7F800000u) != 0x7F800000u;
+        }
+        else
+        {
+            ImU64 bits;
+            memcpy(&bits, p_data, sizeof(bits));
+            is_finite = (bits & 0x7FF0000000000000ull) != 0x7FF0000000000000ull;
+        }
+        if (!is_finite)
+        {
+            memcpy(p_data, &data_backup, type_info->Size);
+            return false;
+        }
+    }
+
     if (type_info->Size < 4)
     {
         if (data_type == ImGuiDataType_S8)

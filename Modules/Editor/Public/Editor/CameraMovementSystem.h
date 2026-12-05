@@ -1,10 +1,12 @@
 ﻿#pragma once
+#include <Core/RTTI/EditorAttributes.h>
+#include <Core/Utils/Icons.h>
 #include <GameFramework/Components/CameraMovementComponent.h>
 #include <GameFramework/Systems/CameraMovementSystem.h>
 
 namespace FE::Editor
 {
-    struct CameraMovementComponent final
+    struct FE_META(Editor::Icon(FE_ICON_MD_PAN)) CameraMovementComponent final
     {
         FE_RTTI_Reflect("EC3E5A9D-9D92-40BF-B106-99DBEBD8AAEF");
         FE_RTTI_Serialize();

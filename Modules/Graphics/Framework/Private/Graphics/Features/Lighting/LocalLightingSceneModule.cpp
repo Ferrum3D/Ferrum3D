@@ -1,6 +1,6 @@
+#include <Core/Math/Colorimetry.h>
 #include <Core/Math/Packing.h>
 #include <Graphics/Core/PipelineVariantSet.h>
-#include <Graphics/Features/Lighting/HosekSky.h>
 #include <Graphics/Features/Lighting/LocalLightingSceneModule.h>
 #include <Graphics/Passes/DeferredShadingPass.h>
 #include <Graphics/Passes/ForwardTransparencyPass.h>
@@ -45,7 +45,7 @@ namespace FE::Graphics
         if (m_colorMode == LightColorMode::kRGB)
             return m_color;
 
-        return BlackbodyLinearColor(m_temperature);
+        return PackedVector3F(Math::BlackbodyLinearColor(m_temperature));
     }
 
 

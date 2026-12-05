@@ -1,5 +1,7 @@
 #pragma once
 #include <Core/IO/Assets.h>
+#include <Core/RTTI/EditorAttributes.h>
+#include <Core/Utils/Icons.h>
 #include <Graphics/Core/PrecompiledShaders.h>
 #include <Graphics/Core/ShaderSourceDirectory.h>
 #include <festd/string.h>
@@ -37,7 +39,7 @@ namespace FE::Graphics
     //!
     //! Executables read shader sources from registered directories during development. A package carries the same files, so
     //! that a build without the source tree can still compile its shaders. Shaders keep referring to files by virtual path.
-    struct ShaderPackageAsset final
+    struct FE_META(Editor::Icon(FE_ICON_MD_PACKAGE_VARIANT)) ShaderPackageAsset final
     {
         FE_RTTI("17DBC832-13C2-404E-8DB8-112CDB1C3EBC");
         FE_RTTI_Reflect();
@@ -53,7 +55,7 @@ namespace FE::Graphics
 
 
     //! @brief Shaders compiled ahead of time for the permutations a project uses, built by `ferrum build-shader-cache`.
-    struct ShaderCacheAsset final
+    struct FE_META(Editor::Icon(FE_ICON_MD_PACKAGE_VARIANT)) ShaderCacheAsset final
     {
         FE_RTTI("4408C5FE-3A99-4F64-98ED-CCC25312FEEF");
         FE_RTTI_Reflect();

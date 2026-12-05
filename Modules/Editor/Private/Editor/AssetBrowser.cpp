@@ -3,6 +3,7 @@
 #include <Core/Serialization/Document.h>
 #include <Editor/AssetBrowser.h>
 #include <Editor/Controls.h>
+#include <Framework/UI/Controls.h>
 #include <imgui.h>
 
 namespace FE::Editor
@@ -75,38 +76,41 @@ namespace FE::Editor
     IO::AssetID AssetBrowser::Draw(const Rtti::TypeID activationType, const bool filterType)
     {
         IO::AssetID opened = IO::AssetID::kNull;
-        ImGui::InputTextWithHint("##Filter", "Filter assets", m_filter, sizeof(m_filter));
-        const float scale = ImGui::GetWindowDpiScale();
-        const int columns = Math::Max(1, static_cast<int>(ImGui::GetContentRegionAvail().x / (120.0f * scale)));
-        if (!ImGui::BeginTable("AssetGrid", columns))
-            return opened;
+        UI::SearchField("##Filter", m_filter, sizeof(m_filter), "Filter assets");
+        ImGui::Spacing();
 
+        const float spacing = UI::Scaled(4.0f);
+        const float minTileWidth = UI::Scaled(92.0f);
+        const float available = ImGui::GetContentRegionAvail().x;
+        const auto columns = static_cast<uint32_t>(Math::Max(1.0f, (available + spacing) / (minTileWidth + spacing)));
+        const float tileWidth =
+            Math::Max(minTileWidth, (available - spacing * static_cast<float>(columns - 1)) / static_cast<float>(columns));
+
+        uint32_t column = 0;
         for (const AssetEntry& asset : m_assets)
         {
             const bool accepted = !activationType.IsValid() || asset.m_type == activationType;
             if (filterType && !accepted)
                 continue;
 
-            if (m_filter[0] && !strstr(asset.m_name.c_str(), m_filter))
+            if (m_filter[0] && asset.m_name.find(m_filter) == asset.m_name.end())
                 continue;
 
-            ImGui::TableNextColumn();
+            if (column > 0)
+                ImGui::SameLine(0.0f, spacing);
+
             ImGui::PushID(Fmt::FixedFormat("{}", asset.m_id).c_str());
             const auto* type = Rtti::TypeRegistry::FindType(asset.m_type);
-            ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 2);
-            ImGui::Button(festd::inline_string(GetIcon(type)).c_str(), ImVec2(100 * scale, 62 * scale));
-            ImGui::PopFont();
+            const festd::inline_string icon(GetIcon(type));
+            UI::AssetTile("##Tile", icon.c_str(), GetIconColor(type), asset.m_name.c_str(), tileWidth, false);
             if (accepted && ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
                 opened = asset.m_id;
 
-            if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("%s\n%s", asset.m_name.c_str(), asset.m_path.data());
-
-            ImGui::TextWrapped("%s", asset.m_name.c_str());
+            ImGui::SetItemTooltip("%s\n%s", asset.m_name.c_str(), asset.m_path.data());
             ImGui::PopID();
+            column = (column + 1) % columns;
         }
 
-        ImGui::EndTable();
         return opened;
     }
 

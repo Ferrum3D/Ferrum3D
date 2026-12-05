@@ -4,7 +4,7 @@
     "$version": 0,
     "$schema": "0x4d3ae890a4a739c5",
     "$value": {
-        "m_artifactId": "04FDFDCB-0374-4BC6-87AA-DAB3E53A0A6A",
+        "m_artifactId": "B72F7239-6DF6-431E-B479-5C01DBB89103",
         "m_assetId": "AAA69126-4427-4055-B1C4-04013AAE10A0",
         "m_assetTypeId": "AB1B29E1-D167-43AA-8718-B3F8693FE184",
         "m_payloads": [
@@ -21,7 +21,7 @@
                         "m_uncompressedSize": 86380,
                         "m_compressionMethod": 2,
                         "m_checksum": {
-                            "m_current": 1035447330
+                            "m_current": 4159909719
                         }
                     }
                 ]

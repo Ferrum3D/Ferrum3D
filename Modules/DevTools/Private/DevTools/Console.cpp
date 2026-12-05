@@ -2,6 +2,7 @@
 #include <Core/Utils/Icons.h>
 #include <DevTools/Console.h>
 #include <DevTools/ScriptHost.h>
+#include <Framework/UI/Controls.h>
 #include <imgui.h>
 #include <mutex>
 
@@ -17,26 +18,79 @@ namespace FE::Commands
         thread_local ConsoleOrigin GOrigin = ConsoleOrigin::kLog;
 
 
-        ImVec4 GetColor(const ConsoleEntry& entry)
+        //! Lines are counted per level for the toolbar's level filters.
+        enum class Level : uint32_t
         {
-            if (entry.m_origin == ConsoleOrigin::kInput)
-                return ImVec4(0.55f, 0.75f, 1.0f, 1.0f);
+            kDebug,
+            kInfo,
+            kWarning,
+            kError,
+            kCount,
+        };
 
-            switch (entry.m_severity)
+
+        Level GetLevel(const Logger::Severity severity)
+        {
+            switch (severity)
             {
             case Logger::Severity::kTrace:
             case Logger::Severity::kDebug:
-                return ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled);
+                return Level::kDebug;
             case Logger::Severity::kWarning:
-                return ImVec4(0.97f, 0.82f, 0.49f, 1.0f);
+                return Level::kWarning;
             case Logger::Severity::kError:
             case Logger::Severity::kCritical:
-                return ImVec4(1.0f, 0.45f, 0.45f, 1.0f);
+                return Level::kError;
             case Logger::Severity::kInfo:
                 break;
             }
 
-            return ImGui::GetStyleColorVec4(ImGuiCol_Text);
+            return Level::kInfo;
+        }
+
+
+        ImU32 GetColor(const ConsoleEntry& entry)
+        {
+            if (entry.m_origin == ConsoleOrigin::kInput)
+                return UI::Colors::kAccentHovered;
+
+            switch (GetLevel(entry.m_severity))
+            {
+            case Level::kDebug:
+                return UI::Colors::kTextMuted;
+            case Level::kWarning:
+                return UI::Colors::kWarning;
+            case Level::kError:
+                return UI::Colors::kError;
+            case Level::kInfo:
+            case Level::kCount:
+                break;
+            }
+
+            // Results of console input are secondary to the input that produced them.
+            return entry.m_origin == ConsoleOrigin::kOutput ? UI::Colors::kTextSecondary : UI::Colors::kText;
+        }
+
+
+        const char* GetIcon(const ConsoleEntry& entry)
+        {
+            if (entry.m_origin == ConsoleOrigin::kInput)
+                return FE_ICON_COD_CHEVRON_RIGHT;
+
+            switch (GetLevel(entry.m_severity))
+            {
+            case Level::kDebug:
+                return FE_ICON_MD_BUG;
+            case Level::kWarning:
+                return FE_ICON_COD_WARNING;
+            case Level::kError:
+                return FE_ICON_COD_ERROR;
+            case Level::kInfo:
+            case Level::kCount:
+                break;
+            }
+
+            return FE_ICON_COD_INFO;
         }
 
 
@@ -53,6 +107,18 @@ namespace FE::Commands
                 --position;
 
             return position;
+        }
+
+
+        //! Tint the full width of an error line, behind the text that is drawn next.
+        void DrawErrorRowBackground(const festd::string& text)
+        {
+            const ImVec2 position = ImGui::GetCursorScreenPos();
+            const float height = ImGui::CalcTextSize(text.data(), text.data() + text.size()).y;
+            const float right = ImGui::GetWindowPos().x + ImGui::GetWindowWidth() + ImGui::GetScrollX();
+            const ImVec2 min(ImGui::GetWindowPos().x, position.y - 1.0f);
+            const ImVec2 max(right, position.y + height + 1.0f);
+            ImGui::GetWindowDrawList()->AddRectFilled(min, max, UI::WithAlpha(UI::Colors::kError, 0.07f));
         }
 
 
@@ -188,7 +254,10 @@ namespace FE::Commands
             footer += ImGui::GetTextLineHeightWithSpacing();
 
         if (ImGui::BeginChild("Lines", ImVec2(0.0f, -footer), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar))
+        {
+            const UI::FontScope font(UI::Font::kMono, UI::FontSize::kMono);
             DrawLines();
+        }
 
         ImGui::EndChild();
         ImGui::Separator();
@@ -270,25 +339,33 @@ namespace FE::Commands
 
     void ConsoleWindow::DrawToolbar()
     {
-        if (ImGui::Button("Clear"))
+        uint32_t counts[festd::to_underlying(Level::kCount)] = {};
+        for (const Line& line : m_lines)
+            counts[festd::to_underlying(GetLevel(line.m_entry.m_severity))] += line.m_repeats;
+
+        const auto levelLabel = [&counts](const char* icon, const Level level) {
+            return Fmt::FixedFormat("{} {}##{}", icon, counts[festd::to_underlying(level)], festd::to_underlying(level));
+        };
+
+        if (UI::IconButton(FE_ICON_COD_CLEAR_ALL, "Clear"))
             m_lines.clear();
 
         ImGui::SameLine();
-        ImGui::Checkbox("Info", &m_showInfo);
+        UI::ToggleButton(levelLabel(FE_ICON_COD_INFO, Level::kInfo).c_str(), &m_showInfo, "Info");
+        ImGui::SameLine(0.0f, 1.0f);
+        UI::ToggleButton(levelLabel(FE_ICON_COD_WARNING, Level::kWarning).c_str(), &m_showWarnings, "Warnings");
+        ImGui::SameLine(0.0f, 1.0f);
+        UI::ToggleButton(levelLabel(FE_ICON_COD_ERROR, Level::kError).c_str(), &m_showErrors, "Errors");
+        ImGui::SameLine(0.0f, 1.0f);
+        UI::ToggleButton(levelLabel(FE_ICON_MD_BUG, Level::kDebug).c_str(), &m_showDebug, "Debug");
         ImGui::SameLine();
-        ImGui::Checkbox("Warnings", &m_showWarnings);
+        UI::ToggleButton(FE_ICON_COD_TERMINAL " Console only", &m_consoleOnly, "Show only console input and its output");
         ImGui::SameLine();
-        ImGui::Checkbox("Errors", &m_showErrors);
+        if (UI::IconButton(FE_ICON_COD_ARROW_DOWN, "Auto-scroll", m_autoScroll))
+            m_autoScroll = !m_autoScroll;
+
         ImGui::SameLine();
-        ImGui::Checkbox("Debug", &m_showDebug);
-        ImGui::SameLine();
-        ImGui::Checkbox("Console only", &m_consoleOnly);
-        ImGui::SetItemTooltip("Show only console input and its output");
-        ImGui::SameLine();
-        ImGui::Checkbox("Auto-scroll", &m_autoScroll);
-        ImGui::SameLine();
-        ImGui::SetNextItemWidth(Math::Max(ImGui::GetContentRegionAvail().x, 80.0f));
-        ImGui::InputTextWithHint("##Filter", "Filter", m_filter, sizeof(m_filter));
+        UI::SearchField("##Filter", m_filter, sizeof(m_filter), "Filter", Math::Max(ImGui::GetContentRegionAvail().x, 80.0f));
     }
 
 
@@ -304,16 +381,28 @@ namespace FE::Commands
         for (const uint32_t index : m_visible)
         {
             const Line& line = m_lines[index];
+            const festd::string& text = line.m_entry.m_text;
+            const ImU32 color = GetColor(line.m_entry);
             ImGui::PushID(static_cast<int32_t>(index));
-            ImGui::PushStyleColor(ImGuiCol_Text, GetColor(line.m_entry));
+
+            if (GetLevel(line.m_entry.m_severity) == Level::kError)
+                DrawErrorRowBackground(text);
+
+            ImGui::PushStyleColor(ImGuiCol_Text, color);
+            ImGui::TextUnformatted(GetIcon(line.m_entry));
+            ImGui::SameLine();
             if (line.m_repeats > 1)
             {
-                ImGui::TextDisabled("(%u)", line.m_repeats);
+                UI::Badge(Fmt::FixedFormat("{}", line.m_repeats).c_str());
                 ImGui::SameLine();
             }
 
-            const festd::string& text = line.m_entry.m_text;
-            ImGui::TextUnformatted(text.data(), text.data() + text.size());
+            // The icon of input lines is their prompt, so the prompt that the log line starts with is not repeated.
+            const char* textBegin = text.data();
+            if (line.m_entry.m_origin == ConsoleOrigin::kInput && festd::string_view{ text }.starts_with("> "))
+                textBegin += 2;
+
+            ImGui::TextUnformatted(textBegin, text.data() + text.size());
             ImGui::PopStyleColor();
 
             const SourceLocation& location = line.m_entry.m_location;
@@ -348,10 +437,11 @@ namespace FE::Commands
             m_focusInput = false;
         }
 
+        const UI::FontScope font(UI::Font::kMono, UI::FontSize::kMono);
         constexpr ImGuiInputTextFlags kFlags =
             ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackCompletion | ImGuiInputTextFlags_CallbackHistory;
         ImGui::SetNextItemWidth(-FLT_MIN);
-        const char* hint = FE_ICON_CONSOLE " Luau, e.g. sel().name or entity.create(\"Lamp\")";
+        const char* hint = FE_ICON_COD_CHEVRON_RIGHT " Luau, e.g. sel().name or entity.create(\"Lamp\")";
         if (ImGui::InputTextWithHint("##Input", hint, m_input, sizeof(m_input), kFlags, &ConsoleWindow::HandleInput, this))
         {
             Submit();

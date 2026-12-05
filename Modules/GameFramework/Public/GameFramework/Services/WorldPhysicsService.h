@@ -1,11 +1,14 @@
 ﻿#pragma once
+#include <Core/RTTI/EditorAttributes.h>
+#include <Core/Utils/Icons.h>
 #include <Framework/Entities/WorldService.h>
 #include <GameFramework/Components/PhysicsBodyComponent.h>
 
 namespace FE::GameFramework
 {
     //! @brief Own rigid bodies and Jolt integration for one world. All API calls require a world safe point or physics stage.
-    struct WorldPhysicsService final : public Framework::WorldService
+    struct FE_META(Editor::Icon(FE_ICON_MD_ATOM, Editor::IconTint::kPhysics)) WorldPhysicsService final
+        : public Framework::WorldService
     {
         FE_RTTI("B37E58C0-D8E1-41F8-968A-5E5F9F03EE86");
 

@@ -9,11 +9,11 @@
 #include <Editor/Controls.h>
 #include <Editor/Gizmos.h>
 #include <Editor/InputAssets.h>
-#include <Editor/Theme.h>
 #include <Framework/Application/Core/PlatformEvent.h>
 #include <Framework/Application/Core/PlatformMonitor.h>
 #include <Framework/Entities/WorldTimeService.h>
 #include <Framework/Input/WorldInputService.h>
+#include <Framework/UI/Controls.h>
 #include <GameFramework/Components/CameraComponent.h>
 #include <GameFramework/Components/MeshComponent.h>
 #include <GameFramework/Components/TransformComponents.h>
@@ -134,10 +134,6 @@ namespace FE::Editor
 
         ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable;
         ImGui::GetIO().IniFilename = "editor.ini";
-        const auto monitors = m_platformApplication->GetMonitors();
-        const uint32_t monitor = m_mainWindow->GetMonitorIndex();
-        m_uiScale = monitor < monitors.size() ? monitors[monitor].m_dpiScale : 1.0f;
-        ApplyTheme(m_uiScale);
         m_assets.Refresh(m_assetDirectory);
         return true;
     }
@@ -194,7 +190,9 @@ namespace FE::Editor
         auto& world = GetWorld();
         world.AddSystem(m_cameraMovement);
         world.AddSystem(m_selection);
+        world.AddSystem(m_lightVisualization);
         m_editorSystemsRegistered = true;
+        m_gizmo.LoadMeshes();
         m_inputContext =
             world.FindService<Input::WorldInputService>()->Activate(IO::Link<Input::MappingTable>(InputAssets::kMappings),
                                                                     100,
@@ -266,12 +264,15 @@ namespace FE::Editor
         m_inspectorInteraction = {};
         m_gizmoInteraction = {};
         m_entityNameOwner = Uuid::kNull;
-        m_gizmo = {};
+        m_gizmo.Reset();
+        m_gizmo.ReleaseMeshes();
+        m_lightVisualization.m_view = nullptr;
         m_cameraUuid = Uuid::kNull;
         if (m_editorSystemsRegistered)
         {
             auto& world = GetWorld();
             world.FindService<Input::WorldInputService>()->Deactivate(m_inputContext);
+            world.RemoveSystem(m_lightVisualization);
             world.RemoveSystem(m_selection);
             world.RemoveSystem(m_cameraMovement);
             m_editorSystemsRegistered = false;
@@ -327,6 +328,15 @@ namespace FE::Editor
             if (m_consoleVisible)
                 m_console->FocusInput();
         });
+        bindings.AddAction("gizmo.translate", [this] {
+            m_gizmo.SetMode(GizmoMode::kTranslate);
+        });
+        bindings.AddAction("gizmo.rotate", [this] {
+            m_gizmo.SetMode(GizmoMode::kRotate);
+        });
+        bindings.AddAction("gizmo.scale", [this] {
+            m_gizmo.SetMode(GizmoMode::kScale);
+        });
 
         const Env::Name global{ "global" };
         bindings.Bind(global, "Ctrl+Z", "history.undo");
@@ -342,6 +352,12 @@ namespace FE::Editor
             bindings.SetLayer(Env::Name{ context }, 10);
             bindings.Bind(Env::Name{ context }, "Delete", kDestroySelection, "selection.any", "Destroy entity");
         }
+
+        // While the right mouse button is held, the same keys fly the camera.
+        const Env::Name viewport{ "viewport" };
+        bindings.Bind(viewport, "W", "gizmo.translate", "not viewport.flying");
+        bindings.Bind(viewport, "E", "gizmo.rotate", "not viewport.flying");
+        bindings.Bind(viewport, "R", "gizmo.scale", "not viewport.flying");
 
         // An open popup owns the keyboard.
         bindings.SetLayer(Env::Name{ "popup" }, 1000, true);
@@ -379,6 +395,7 @@ namespace FE::Editor
         context.SetFact("selection.count", static_cast<double>(selected));
         context.SetFact("viewport.focused", m_viewportFocused);
         context.SetFact("viewport.hovered", m_viewportHovered);
+        context.SetFact("viewport.flying", m_viewportFocused && ImGui::IsMouseDown(ImGuiMouseButton_Right));
         context.SetFact("world.canSave", CanSave());
 
         for (const Framework::Core::PlatformEvent& event : m_platformApplication->GetEvents())
@@ -452,6 +469,7 @@ namespace FE::Editor
 
         // The frame loop already joined scene reads; view modules finished pass setup before the scene was released.
         auto* view = GetEditorView();
+        m_lightVisualization.m_view = view;
         if (!view)
             return;
 
@@ -471,6 +489,8 @@ namespace FE::Editor
         m_cameraMovement.m_viewportSize = m_viewportSize;
         m_selection.m_selected = GetSelection();
         m_selection.m_view = view;
+        const auto* selected = GetWorld().Find(GetSelection());
+        m_lightVisualization.m_selected = selected ? selected->GetID() : Framework::EntityID{};
     }
 
 
@@ -487,23 +507,33 @@ namespace FE::Editor
             return;
 
         ImGui::PushID(Fmt::FixedFormat("{}", entity.GetUuid()).c_str());
-        ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth;
+        ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow;
         if (!entity.GetFirstChild())
             flags |= ImGuiTreeNodeFlags_Leaf;
 
         if (m_commands.GetSelection().IsSelected(entity.GetUuid()))
             flags |= ImGuiTreeNodeFlags_Selected;
 
-        const bool expanded = ImGui::TreeNodeEx("##Entity",
-                                                flags,
-                                                FE_ICON_ENTITY " %s",
-                                                entity.GetName().IsValid() ? entity.GetName().c_str() : "Entity");
+        // The entity shows the icon of the component that best describes it; inactive entities are dimmed.
+        const Rtti::Type* iconType = FindEntityIconType(GetWorld().GetComponents(entity));
+        const festd::inline_string icon(iconType ? GetIcon(iconType) : festd::ascii_view{ FE_ICON_MD_CURSOR_DEFAULT });
+        const bool isActive = entity.IsActive();
+        ImU32 iconColor = iconType ? GetIconColor(iconType) : UI::Colors::kTextMuted;
+        if (!isActive)
+            iconColor = UI::Colors::kTextDisabled;
+
+        const bool expanded = UI::TreeRow("##Entity",
+                                          icon.c_str(),
+                                          iconColor,
+                                          entity.GetName().IsValid() ? entity.GetName().c_str() : "Entity",
+                                          flags,
+                                          isActive ? UI::Colors::kText : UI::Colors::kTextDisabled);
         if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen())
             Select(entity.GetID());
 
         if (ImGui::BeginPopupContextItem("EntityContext"))
         {
-            if (ImGui::MenuItem(FE_ICON_ENTITY " Create Child"))
+            if (ImGui::MenuItem(FE_ICON_MD_CURSOR_DEFAULT " Create Child"))
             {
                 Commands::CreateEntityCommand command;
                 command.m_name = Env::Name("Entity");
@@ -511,7 +541,7 @@ namespace FE::Editor
                 m_commands.Enqueue(std::move(command));
             }
 
-            if (ImGui::MenuItem(FE_ICON_REMOVE " Destroy", "Delete"))
+            if (ImGui::MenuItem(FE_ICON_COD_TRASH " Destroy", "Delete"))
             {
                 Commands::DestroyEntityCommand command;
                 command.m_entity = entity.GetUuid();
@@ -545,7 +575,7 @@ namespace FE::Editor
             constexpr ImGuiPopupFlags kBackgroundPopup = ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems;
             if (ImGui::BeginPopupContextWindow("WorldContext", kBackgroundPopup))
             {
-                if (ImGui::MenuItem(FE_ICON_ENTITY " Create Entity"))
+                if (ImGui::MenuItem(FE_ICON_MD_CURSOR_DEFAULT " Create Entity"))
                 {
                     Commands::CreateEntityCommand command;
                     command.m_name = Env::Name("Entity");
@@ -594,7 +624,7 @@ namespace FE::Editor
         }
 
         bool active = entity.IsActive();
-        if (ImGui::Checkbox("##Active", &active))
+        if (UI::Checkbox("##Active", &active))
         {
             Commands::SetActiveCommand command;
             command.m_entity = entity.GetUuid();
@@ -602,9 +632,22 @@ namespace FE::Editor
             m_commands.Enqueue(std::move(command));
         }
 
+        ImGui::SetItemTooltip("Active");
+
+        const Rtti::Type* iconType = FindEntityIconType(GetWorld().GetComponents(entity));
+        const festd::inline_string icon(iconType ? GetIcon(iconType) : festd::ascii_view{ FE_ICON_MD_CURSOR_DEFAULT });
+        ImGui::SameLine();
+        ImGui::PushStyleColor(ImGuiCol_Text, iconType ? GetIconColor(iconType) : UI::Colors::kTextMuted);
+        ImGui::TextUnformatted(icon.c_str());
+        ImGui::PopStyleColor();
+
         ImGui::SameLine();
         ImGui::SetNextItemWidth(-FLT_MIN);
-        ImGui::InputText("##Name", m_entityName, sizeof(m_entityName));
+        {
+            const UI::FontScope font(UI::Font::kSemiBold);
+            ImGui::InputText("##Name", m_entityName, sizeof(m_entityName));
+        }
+
         if (ImGui::IsItemDeactivatedAfterEdit())
         {
             Commands::RenameEntityCommand command;
@@ -613,7 +656,7 @@ namespace FE::Editor
             m_commands.Enqueue(std::move(command));
         }
 
-        ImGui::Separator();
+        ImGui::Spacing();
     }
 
 
@@ -631,13 +674,14 @@ namespace FE::Editor
     void Application::DrawComponent(Framework::Entity& entity, const Framework::EntityComponentInfo& component)
     {
         const Rtti::Type& type = *component.m_type;
-        const auto label = Fmt::FixedFormat("{} {}", GetIcon(&type), GetDisplayName(type));
+        const festd::inline_string label = GetDisplayName(type);
+        const festd::inline_string icon(GetIcon(&type));
         ImGui::PushID(Fmt::FixedFormat("{}", type.m_id).c_str());
         const auto popID = festd::defer([] {
             ImGui::PopID();
         });
 
-        if (!ImGui::CollapsingHeader(label.c_str(), ImGuiTreeNodeFlags_DefaultOpen))
+        if (!UI::BeginSection(label.c_str(), icon.c_str(), GetIconColor(&type)))
             return;
 
         // Controls show the authored value: a replacement that waits for its assets, otherwise the live value.
@@ -686,8 +730,9 @@ namespace FE::Editor
             {
                 const Rtti::Type& type = service->RTTI_GetDynamicType();
                 ImGui::PushID(service);
-                const auto label = Fmt::FixedFormat("{}", GetDisplayName(type));
-                if (ImGui::CollapsingHeader(label.c_str(), ImGuiTreeNodeFlags_DefaultOpen))
+                const festd::inline_string label = GetDisplayName(type);
+                const festd::inline_string icon(GetIcon(&type));
+                if (UI::BeginSection(label.c_str(), icon.c_str(), GetIconColor(&type)))
                 {
                     void* object = service->RTTI_GetDynamicObject();
                     Rtti::Any settings;
@@ -702,7 +747,7 @@ namespace FE::Editor
                     {
                         const bool readOnly = type.m_applyConfiguration == nullptr;
                         if (readOnly)
-                            ImGui::TextDisabled("These settings apply when the world starts.");
+                            UI::Notice(UI::Tone::kInfo, "These settings apply when the world starts.");
 
                         const Rtti::Type& configurationType = *settings.GetType();
                         InspectorEdit edit;
@@ -733,7 +778,7 @@ namespace FE::Editor
             }
 
             if (!m_serviceSettingsError.empty())
-                ImGui::TextColored(ImVec4(1, 0.4f, 0.3f, 1), "%s", m_serviceSettingsError.c_str());
+                UI::Notice(UI::Tone::kError, m_serviceSettingsError.c_str());
         }
 
         ImGui::End();
@@ -780,9 +825,11 @@ namespace FE::Editor
 
                 if (auto* view = GetEditorView())
                 {
+                    const Vector2 viewportOrigin(origin.x, origin.y);
+                    const Vector2 viewportSize(available.x, available.y);
                     bool gizmo = false;
                     if (auto* selected = GetWorld().Find(GetSelection()))
-                        gizmo = m_gizmo.Draw(*selected, *view, Vector2(origin.x, origin.y), Vector2(available.x, available.y));
+                        gizmo = m_gizmo.Draw(*selected, *view, viewportOrigin, viewportSize);
 
                     EnqueueGizmoEdit(gizmo);
 
@@ -796,11 +843,6 @@ namespace FE::Editor
                         }
                     }
                 }
-
-                ImGui::GetWindowDrawList()->AddText(
-                    ImVec2(origin.x + 12 * ImGui::GetWindowDpiScale(), origin.y + 12 * ImGui::GetWindowDpiScale()),
-                    IM_COL32_WHITE,
-                    "RMB + WASD: fly | Q/E: down/up | Shift: fast\nClick: select | Drag axes: move");
             }
         }
 
@@ -809,11 +851,54 @@ namespace FE::Editor
     }
 
 
+    void Application::DrawToolbar()
+    {
+        constexpr ImGuiWindowFlags kFlags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings;
+
+        const ImGuiStyle& style = ImGui::GetStyle();
+        const float height = ImGui::GetFrameHeight() + style.FramePadding.y * 2.0f;
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(style.WindowPadding.x, style.FramePadding.y));
+        const bool isVisible = ImGui::BeginViewportSideBar("##Toolbar", ImGui::GetMainViewport(), ImGuiDir_Up, height, kFlags);
+        ImGui::PopStyleVar();
+        if (isVisible)
+            DrawGizmoModeButtons();
+
+        ImGui::End();
+    }
+
+
+    void Application::DrawGizmoModeButtons()
+    {
+        struct ModeButton final
+        {
+            GizmoMode m_mode;
+            const char* m_icon;
+            const char* m_name;
+            const char* m_run;
+        };
+
+        constexpr ModeButton kButtons[] = { { GizmoMode::kTranslate, FE_ICON_MD_CURSOR_MOVE, "Move", "gizmo.translate" },
+                                            { GizmoMode::kRotate, FE_ICON_MD_ROTATE_3D_VARIANT, "Rotate", "gizmo.rotate" },
+                                            { GizmoMode::kScale, FE_ICON_MD_RESIZE, "Scale", "gizmo.scale" } };
+
+        for (const ModeButton& button : kButtons)
+        {
+            if (&button != kButtons)
+                ImGui::SameLine();
+
+            const festd::string shortcut = GetShortcut(button.m_run);
+            const auto tooltip =
+                shortcut.empty() ? Fmt::FixedFormat("{}", button.m_name) : Fmt::FixedFormat("{} ({})", button.m_name, shortcut);
+            if (UI::IconButton(button.m_icon, tooltip.c_str(), m_gizmo.GetMode() == button.m_mode))
+                m_gizmo.SetMode(button.m_mode);
+        }
+    }
+
+
     void Application::EnqueueGizmoEdit(const bool isDragging)
     {
-        Framework::EntityID entity;
-        Transform local;
-        const auto* target = m_gizmo.ConsumePendingEdit(entity, local) ? GetWorld().Find(entity) : nullptr;
+        GizmoEdit edit;
+        const auto* target = m_gizmo.ConsumePendingEdit(edit) ? GetWorld().Find(edit.m_entity) : nullptr;
         if (target)
         {
             if (!m_gizmoInteraction.IsValid())
@@ -821,9 +906,19 @@ namespace FE::Editor
 
             Commands::SetComponentCommand command;
             command.m_entity = target->GetUuid();
-            command.m_component = Rtti::GetTypeID<GameFramework::TransformComponent>();
-            command.m_path = "local";
-            command.m_value.Emplace<Transform>(local);
+            if (edit.m_hasScale)
+            {
+                command.m_component = Rtti::GetTypeID<GameFramework::NonUniformScaleComponent>();
+                command.m_path = "scale";
+                command.m_value.Emplace<Vector3>(edit.m_scale);
+            }
+            else
+            {
+                command.m_component = Rtti::GetTypeID<GameFramework::TransformComponent>();
+                command.m_path = "local";
+                command.m_value.Emplace<Transform>(edit.m_local);
+            }
+
             m_commands.Enqueue(std::move(command), { Commands::Source::kUi, m_gizmoInteraction });
         }
 
@@ -838,24 +933,25 @@ namespace FE::Editor
     void Application::DrawEditMenu()
     {
         const Commands::History& history = m_commands.GetHistory();
-        if (ImGui::MenuItem(FE_ICON_UNDO " Undo", GetShortcut("history.undo").c_str(), false, history.CanUndo()))
+        if (ImGui::MenuItem(FE_ICON_MD_UNDO " Undo", GetShortcut("history.undo").c_str(), false, history.CanUndo()))
             m_commands.Enqueue(Commands::UndoCommand{});
 
-        if (ImGui::MenuItem(FE_ICON_REDO " Redo", GetShortcut("history.redo").c_str(), false, history.CanRedo()))
+        if (ImGui::MenuItem(FE_ICON_MD_REDO " Redo", GetShortcut("history.redo").c_str(), false, history.CanRedo()))
             m_commands.Enqueue(Commands::RedoCommand{});
 
         ImGui::Separator();
-        ImGui::MenuItem(FE_ICON_HISTORY " History", nullptr, &m_historyVisible);
+        ImGui::MenuItem(FE_ICON_COD_HISTORY " History", nullptr, &m_historyVisible);
     }
 
 
     void Application::DrawWindowMenu()
     {
-        if (ImGui::MenuItem(FE_ICON_CONSOLE " Console", GetShortcut("console.toggle").c_str(), &m_consoleVisible)
-            && m_consoleVisible)
+        const bool isConsoleToggled =
+            ImGui::MenuItem(FE_ICON_MD_CONSOLE " Console", GetShortcut("console.toggle").c_str(), &m_consoleVisible);
+        if (isConsoleToggled && m_consoleVisible)
             m_console->FocusInput();
 
-        ImGui::MenuItem(FE_ICON_HISTORY " History", nullptr, &m_historyVisible);
+        ImGui::MenuItem(FE_ICON_COD_HISTORY " History", nullptr, &m_historyVisible);
     }
 
 
@@ -892,13 +988,15 @@ namespace FE::Editor
             m_openWorldDialog = false;
         }
 
-        ImGui::SetNextWindowSize(ImVec2(640 * m_uiScale, 440 * m_uiScale), ImGuiCond_Appearing);
+        ImGui::SetNextWindowSize(ImVec2(UI::Scaled(640.0f), UI::Scaled(440.0f)), ImGuiCond_Appearing);
         if (!ImGui::BeginPopupModal("Open World", nullptr))
             return;
 
+        const float openWidth = ImGui::CalcTextSize("Open").x + ImGui::GetStyle().FramePadding.x * 2.0f;
+        ImGui::SetNextItemWidth(-(openWidth + ImGui::GetStyle().ItemSpacing.x));
         ImGui::InputTextWithHint("##WorldPath", "World .asset path", m_worldPath, sizeof(m_worldPath));
         ImGui::SameLine();
-        if (ImGui::Button("Open"))
+        if (UI::Button("Open", UI::ButtonKind::kPrimary))
         {
             IO::Path path(m_worldPath);
             if (IO::PathView(path).is_relative())
@@ -911,7 +1009,7 @@ namespace FE::Editor
         }
 
         if (m_openFailed)
-            ImGui::TextColored(ImVec4(1, 0.4f, 0.3f, 1), "Choose a world .asset file with cooked artifacts in this project.");
+            UI::Notice(UI::Tone::kError, "Choose a world .asset file with cooked artifacts in this project.");
 
         ImGui::Separator();
         if (const auto world = m_assets.Draw(Rtti::GetTypeID<Framework::EntityWorldAsset>(), true); world.IsValid())
@@ -920,7 +1018,7 @@ namespace FE::Editor
             ImGui::CloseCurrentPopup();
         }
 
-        if (ImGui::Button("Cancel"))
+        if (UI::Button("Cancel", UI::ButtonKind::kGhost))
             ImGui::CloseCurrentPopup();
 
         ImGui::EndPopup();
@@ -929,26 +1027,19 @@ namespace FE::Editor
 
     void Application::DrawImGuiWindows()
     {
-        const float dpiScale = ImGui::GetMainViewport()->DpiScale;
-        if (m_uiScale != dpiScale)
-        {
-            m_uiScale = dpiScale;
-            ApplyTheme(m_uiScale);
-        }
-
         UpdateWindowTitle();
 
         if (ImGui::BeginMainMenuBar())
         {
             if (ImGui::BeginMenu("File"))
             {
-                if (ImGui::MenuItem(FE_ICON_OPEN " Open...", GetShortcut("world.open").c_str()))
+                if (ImGui::MenuItem(FE_ICON_COD_FOLDER_OPENED " Open...", GetShortcut("world.open").c_str()))
                     m_openWorldDialog = true;
 
-                if (ImGui::MenuItem(FE_ICON_SAVE " Save", GetShortcut("world.save").c_str(), false, CanSave()))
+                if (ImGui::MenuItem(FE_ICON_COD_SAVE " Save", GetShortcut("world.save").c_str(), false, CanSave()))
                     m_commands.Enqueue(Commands::SaveWorldCommand{});
 
-                if (ImGui::MenuItem(FE_ICON_REFRESH " Refresh Assets"))
+                if (ImGui::MenuItem(FE_ICON_COD_REFRESH " Refresh Assets"))
                     m_assets.Refresh(m_assetDirectory);
 
                 ImGui::EndMenu();
@@ -969,6 +1060,8 @@ namespace FE::Editor
             DrawGameEditorMenu();
             ImGui::EndMainMenuBar();
         }
+
+        DrawToolbar();
 
         const ImGuiID dock = ImGui::GetID("FerrumEditorDock2");
         const bool needsLayout = ImGui::DockBuilderGetNode(dock) == nullptr;

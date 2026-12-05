@@ -9,6 +9,7 @@
 #include <Graphics/Assets/MaterialAssets.h>
 #include <Graphics/Assets/ShaderAssets.h>
 #include <Graphics/Database/Database.h>
+#include <Graphics/Features/DebugDraw/DebugDraw.h>
 #include <Graphics/Features/ImGui/ImGuiSceneModule.h>
 #include <Graphics/Features/Lighting/GlobalLightingSceneModule.h>
 #include <Graphics/Features/Lighting/LocalLightingSceneModule.h>
@@ -54,6 +55,7 @@
 #include <Shaders/Lighting/GlobalLighting.h>
 #include <Shaders/Lighting/LocalLighting.h>
 #include <Shaders/Lighting/ViewLighting.h>
+#include <Shaders/Passes/DebugDraw/DebugDraw.h>
 #include <Shaders/Passes/Exposure/Exposure.h>
 #include <Shaders/Passes/Fsr3/Fsr3.h>
 #include <Shaders/Passes/ImGui/ImGui.h>
@@ -1187,6 +1189,121 @@ namespace FE::Graphics
 } // namespace FE::Graphics
 
 
+namespace FE::Graphics::DebugDraw
+{
+    const Rtti::TypeID MeshDraw::TypeID = Rtti::TypeID{
+        0x16, 0xa2, 0xb6, 0xa3, 0x05, 0x30, 0x4c, 0xcf, 0x8a, 0x5c, 0x31, 0x8d, 0x0f, 0x69, 0x55, 0x68,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_16a2b6a305304ccf8a5c318d0f695568(MeshDraw* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
+                0x16, 0xa2, 0xb6, 0xa3, 0x05, 0x30, 0x4c, 0xcf,
+                0x8a, 0x5c, 0x31, 0x8d, 0x0f, 0x69, 0x55, 0x68, // FE::Graphics::DebugDraw::MeshDraw (this type)
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_16a2b6a305304ccf8a5c318d0f695568()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& MeshDraw::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_16a2b6a305304ccf8a5c318d0f695568();
+    }
+
+    void MeshDraw::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_16a2b6a305304ccf8a5c318d0f695568();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0x16, 0xa2, 0xb6, 0xa3, 0x05, 0x30, 0x4c, 0xcf,
+            0x8a, 0x5c, 0x31, 0x8d, 0x0f, 0x69, 0x55, 0x68, // FE::Graphics::DebugDraw::MeshDraw
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_world = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_geometry = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_remapOffset = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_headerOffset = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_triangleOffset = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_color = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_occludedOpacity = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_padding = {};
+
+        static const festd::array<Rtti::FieldInfo, 8> kFields = {
+            Rtti::ReflectionContext::CreateFieldInfo("m_world",
+                                                     &MeshDraw::m_world,
+                                                     kAttributes_m_world,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_geometry",
+                                                     &MeshDraw::m_geometry,
+                                                     kAttributes_m_geometry,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_remapOffset",
+                                                     &MeshDraw::m_remapOffset,
+                                                     kAttributes_m_remapOffset,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_headerOffset",
+                                                     &MeshDraw::m_headerOffset,
+                                                     kAttributes_m_headerOffset,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_triangleOffset",
+                                                     &MeshDraw::m_triangleOffset,
+                                                     kAttributes_m_triangleOffset,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_color",
+                                                     &MeshDraw::m_color,
+                                                     kAttributes_m_color,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_occludedOpacity",
+                                                     &MeshDraw::m_occludedOpacity,
+                                                     kAttributes_m_occludedOpacity,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_padding",
+                                                     &MeshDraw::m_padding,
+                                                     kAttributes_m_padding,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        };
+
+        context.ReflectClass<MeshDraw>(typeInstance,
+                                       Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                       "FE::Graphics::DebugDraw::MeshDraw",
+                                       kBaseClassTypeIDs,
+                                       kAttributes,
+                                       kFields,
+                                       Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return RTTI_TryCastImpl_16a2b6a305304ccf8a5c318d0f695568(static_cast<MeshDraw*>(instance), target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_16a2b6a305304ccf8a5c318d0f695568(&MeshDraw::Reflect);
+} // namespace FE::Graphics::DebugDraw
+
+
 namespace FE::Graphics
 {
     const Rtti::TypeID MeshSubmeshAssetInfo::TypeID = Rtti::TypeID{
@@ -1552,7 +1669,8 @@ namespace FE::Graphics
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_PACKAGE_VARIANT);
+        static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_mounts = {};
 
@@ -3724,7 +3842,7 @@ namespace FE::Graphics
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Rtti::Icon(FE_ICON_MESH);
+        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_SHAPE, Editor::IconTint::kMesh);
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_meshes = {};
@@ -4388,6 +4506,97 @@ namespace FE::Graphics::DeferredShading
 } // namespace FE::Graphics::DeferredShading
 
 
+namespace FE::Graphics::DebugDraw
+{
+    const Rtti::TypeID DrawPassDesc::TypeID = Rtti::TypeID{
+        0x42, 0x22, 0xd3, 0x45, 0x54, 0x67, 0x4c, 0xc8, 0xb9, 0xb6, 0xc9, 0x48, 0x8f, 0xe4, 0x95, 0xf3,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_4222d34554674cc8b9b6c9488fe495f3(DrawPassDesc* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
+                0x42, 0x22, 0xd3, 0x45, 0x54, 0x67, 0x4c, 0xc8,
+                0xb9, 0xb6, 0xc9, 0x48, 0x8f, 0xe4, 0x95, 0xf3, // FE::Graphics::DebugDraw::DrawPassDesc (this type)
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_4222d34554674cc8b9b6c9488fe495f3()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& DrawPassDesc::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_4222d34554674cc8b9b6c9488fe495f3();
+    }
+
+    void DrawPassDesc::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_4222d34554674cc8b9b6c9488fe495f3();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0x42, 0x22, 0xd3, 0x45, 0x54, 0x67, 0x4c, 0xc8,
+            0xb9, 0xb6, 0xc9, 0x48, 0x8f, 0xe4, 0x95, 0xf3, // FE::Graphics::DebugDraw::DrawPassDesc
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_colorTarget = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_depthTarget = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_sceneDepth = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_lines = {};
+
+        static const festd::array<Rtti::FieldInfo, 4> kFields = {
+            Rtti::ReflectionContext::CreateFieldInfo("m_colorTarget",
+                                                     &DrawPassDesc::m_colorTarget,
+                                                     kAttributes_m_colorTarget,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_depthTarget",
+                                                     &DrawPassDesc::m_depthTarget,
+                                                     kAttributes_m_depthTarget,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_sceneDepth",
+                                                     &DrawPassDesc::m_sceneDepth,
+                                                     kAttributes_m_sceneDepth,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_lines",
+                                                     &DrawPassDesc::m_lines,
+                                                     kAttributes_m_lines,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        };
+
+        context.ReflectClass<DrawPassDesc>(typeInstance,
+                                           Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                           "FE::Graphics::DebugDraw::DrawPassDesc",
+                                           kBaseClassTypeIDs,
+                                           kAttributes,
+                                           kFields,
+                                           Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return RTTI_TryCastImpl_4222d34554674cc8b9b6c9488fe495f3(static_cast<DrawPassDesc*>(instance), target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_4222d34554674cc8b9b6c9488fe495f3(&DrawPassDesc::Reflect);
+} // namespace FE::Graphics::DebugDraw
+
+
 namespace FE::Graphics
 {
     const Rtti::TypeID MeshLodInfoTable::TypeID = Rtti::TypeID{
@@ -4535,7 +4744,8 @@ namespace FE::Graphics
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_PACKAGE_VARIANT);
+        static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_shaders = {};
 
@@ -4667,7 +4877,7 @@ namespace FE::Graphics
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Rtti::Icon(FE_ICON_MESH);
+        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_CUBE_OUTLINE, Editor::IconTint::kMesh);
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_vertexStride = {};
@@ -4834,7 +5044,7 @@ namespace FE::Graphics
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Rtti::Icon(FE_ICON_MATERIAL);
+        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_SPHERE, Editor::IconTint::kMaterial);
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_material = {};
@@ -8380,7 +8590,7 @@ namespace FE::Graphics
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Rtti::Icon(FE_ICON_IMAGE);
+        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_IMAGE, Editor::IconTint::kTexture);
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_desc = {};
@@ -9699,7 +9909,7 @@ namespace FE::Graphics
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Rtti::Icon(FE_ICON_MATERIAL);
+        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_SPHERE, Editor::IconTint::kMaterial);
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_name = {};
@@ -10227,14 +10437,17 @@ namespace FE::Graphics
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
 
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_unit = {};
+        static constexpr auto kAttributeValues_m_unit = Editor::Segmented();
+        static constexpr auto kAttributes_m_unit = Rtti::DescribeAttributes(kAttributeValues_m_unit);
 
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_colorMode = {};
+        static constexpr auto kAttributeValues_m_colorMode = Editor::Segmented();
+        static constexpr auto kAttributes_m_colorMode = Rtti::DescribeAttributes(kAttributeValues_m_colorMode);
 
         static constexpr auto kAttributeValues_m_intensity = Editor::Range(0.0, 1e9);
         static constexpr auto kAttributes_m_intensity = Rtti::DescribeAttributes(kAttributeValues_m_intensity);
 
-        static constexpr auto kAttributeValues_m_temperature = Editor::Range(1000.0, 40000.0) + Editor::Units("K");
+        static constexpr auto kAttributeValues_m_temperature =
+            Editor::Range(1000.0, 40000.0) + Editor::Units("K") + Editor::Temperature();
         static constexpr auto kAttributes_m_temperature = Rtti::DescribeAttributes(kAttributeValues_m_temperature);
 
         static constexpr auto kAttributeValues_m_color = Editor::Color{};
@@ -11020,6 +11233,103 @@ namespace FE::Graphics
 
     static Rtti::TypeRegistrar GTypeRegistrar_9b59a41ac75b452ab41f790705e9a653(&TransparencyResolveConstants::Reflect);
 } // namespace FE::Graphics
+
+
+namespace FE::Graphics::DebugDraw
+{
+    const Rtti::TypeID DrawConstants::TypeID = Rtti::TypeID{
+        0x9c, 0x10, 0xb0, 0xfc, 0xcf, 0xdf, 0x45, 0xba, 0xa7, 0x52, 0xb4, 0xcd, 0x1f, 0x1c, 0x86, 0x17,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_9c10b0fccfdf45baa752b4cd1f1c8617(DrawConstants* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
+                0x9c, 0x10, 0xb0, 0xfc, 0xcf, 0xdf, 0x45, 0xba,
+                0xa7, 0x52, 0xb4, 0xcd, 0x1f, 0x1c, 0x86, 0x17, // FE::Graphics::DebugDraw::DrawConstants (this type)
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_9c10b0fccfdf45baa752b4cd1f1c8617()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& DrawConstants::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_9c10b0fccfdf45baa752b4cd1f1c8617();
+    }
+
+    void DrawConstants::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_9c10b0fccfdf45baa752b4cd1f1c8617();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0x9c, 0x10, 0xb0, 0xfc, 0xcf, 0xdf, 0x45, 0xba,
+            0xa7, 0x52, 0xb4, 0xcd, 0x1f, 0x1c, 0x86, 0x17, // FE::Graphics::DebugDraw::DrawConstants
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_pass = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_meshDraws = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_lines = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_sceneDepth = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_drawIndex = {};
+
+        static const festd::array<Rtti::FieldInfo, 5> kFields = {
+            Rtti::ReflectionContext::CreateFieldInfo("m_pass",
+                                                     &DrawConstants::m_pass,
+                                                     kAttributes_m_pass,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_meshDraws",
+                                                     &DrawConstants::m_meshDraws,
+                                                     kAttributes_m_meshDraws,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_lines",
+                                                     &DrawConstants::m_lines,
+                                                     kAttributes_m_lines,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_sceneDepth",
+                                                     &DrawConstants::m_sceneDepth,
+                                                     kAttributes_m_sceneDepth,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_drawIndex",
+                                                     &DrawConstants::m_drawIndex,
+                                                     kAttributes_m_drawIndex,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        };
+
+        context.ReflectClass<DrawConstants>(typeInstance,
+                                            Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                            "FE::Graphics::DebugDraw::DrawConstants",
+                                            kBaseClassTypeIDs,
+                                            kAttributes,
+                                            kFields,
+                                            Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return RTTI_TryCastImpl_9c10b0fccfdf45baa752b4cd1f1c8617(static_cast<DrawConstants*>(instance), target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_9c10b0fccfdf45baa752b4cd1f1c8617(&DrawConstants::Reflect);
+} // namespace FE::Graphics::DebugDraw
 
 
 namespace FE::Graphics::Fsr3
@@ -13322,6 +13632,98 @@ namespace FE::Graphics::MeshPass
 
     static Rtti::TypeRegistrar GTypeRegistrar_c3621d2994e842daa4d8ba3fd6ebec1e(&PassDesc::Reflect);
 } // namespace FE::Graphics::MeshPass
+
+
+namespace FE::Graphics::DebugDraw
+{
+    const Rtti::TypeID ViewModule::TypeID = Rtti::TypeID{
+        0xc3, 0x90, 0xe3, 0x2f, 0x5b, 0xa4, 0x4e, 0x43, 0x93, 0xf5, 0xfd, 0x10, 0xcd, 0x3e, 0x55, 0xd5,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_c390e32f5ba44e4393f5fd10cd3e55d5(ViewModule* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[3 * sizeof(Rtti::TypeID)] = {
+                0xc3, 0x90, 0xe3, 0x2f, 0x5b, 0xa4, 0x4e, 0x43,
+                0x93, 0xf5, 0xfd, 0x10, 0xcd, 0x3e, 0x55, 0xd5, // FE::Graphics::DebugDraw::ViewModule (this type)
+                0x77, 0xbc, 0x4d, 0xe9, 0xa7, 0x92, 0x4a, 0x65,
+                0xbc, 0xb8, 0xf2, 0x35, 0x56, 0x55, 0x17, 0x74, // FE::Graphics::ViewModuleBase
+                0xb4, 0xfa, 0x5c, 0x63, 0x69, 0xc0, 0x46, 0x66,
+                0x8a, 0x92, 0x72, 0x6f, 0x07, 0x0d, 0x76, 0x9b, // FE::Memory::RefCountedObjectBase
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 1 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::Graphics::ViewModuleBase*>(thisPtr);
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 2 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::Memory::RefCountedObjectBase*>(thisPtr);
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_c390e32f5ba44e4393f5fd10cd3e55d5()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& ViewModule::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_c390e32f5ba44e4393f5fd10cd3e55d5();
+    }
+
+    void* FE_VECTORCALL ViewModule::RTTI_TryCast(const Rtti::TypeID typeID)
+    {
+        return RTTI_TryCastImpl_c390e32f5ba44e4393f5fd10cd3e55d5(this, typeID);
+    }
+
+    const void* FE_VECTORCALL ViewModule::RTTI_TryCast(const Rtti::TypeID typeID) const
+    {
+        return RTTI_TryCastImpl_c390e32f5ba44e4393f5fd10cd3e55d5(const_cast<ViewModule*>(this), typeID);
+    }
+    void ViewModule::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_c390e32f5ba44e4393f5fd10cd3e55d5();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0xc3, 0x90, 0xe3, 0x2f, 0x5b, 0xa4, 0x4e, 0x43,
+            0x93, 0xf5, 0xfd, 0x10, 0xcd, 0x3e, 0x55, 0xd5, // FE::Graphics::DebugDraw::ViewModule
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 2 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
+            0x77, 0xbc, 0x4d, 0xe9, 0xa7, 0x92, 0x4a, 0x65,
+            0xbc, 0xb8, 0xf2, 0x35, 0x56, 0x55, 0x17, 0x74, // FE::Graphics::ViewModuleBase
+            0xb4, 0xfa, 0x5c, 0x63, 0x69, 0xc0, 0x46, 0x66,
+            0x8a, 0x92, 0x72, 0x6f, 0x07, 0x0d, 0x76, 0x9b, // FE::Memory::RefCountedObjectBase
+        };
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+
+        static const festd::array<Rtti::FieldInfo, 0> kFields = {};
+
+        context.ReflectClass<ViewModule>(typeInstance,
+                                         Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                         "FE::Graphics::DebugDraw::ViewModule",
+                                         kBaseClassTypeIDs,
+                                         kAttributes,
+                                         kFields,
+                                         Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return static_cast<ViewModule*>(instance)->RTTI_TryCast(target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_c390e32f5ba44e4393f5fd10cd3e55d5(&ViewModule::Reflect);
+} // namespace FE::Graphics::DebugDraw
 
 
 namespace FE::Graphics
@@ -15982,6 +16384,97 @@ namespace FE::Graphics::GBufferDebug
 
     static Rtti::TypeRegistrar GTypeRegistrar_ec61e888a82548058320bb01d72013a0(&ViewModule::Reflect);
 } // namespace FE::Graphics::GBufferDebug
+
+
+namespace FE::Graphics::DebugDraw
+{
+    const Rtti::TypeID PassData::TypeID = Rtti::TypeID{
+        0xec, 0x9f, 0x15, 0x25, 0xd8, 0x48, 0x47, 0xc5, 0xa3, 0x9c, 0xaf, 0x3b, 0x73, 0xeb, 0x84, 0x1a,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_ec9f1525d84847c5a39caf3b73eb841a(PassData* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
+                0xec, 0x9f, 0x15, 0x25, 0xd8, 0x48, 0x47, 0xc5,
+                0xa3, 0x9c, 0xaf, 0x3b, 0x73, 0xeb, 0x84, 0x1a, // FE::Graphics::DebugDraw::PassData (this type)
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_ec9f1525d84847c5a39caf3b73eb841a()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& PassData::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_ec9f1525d84847c5a39caf3b73eb841a();
+    }
+
+    void PassData::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_ec9f1525d84847c5a39caf3b73eb841a();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0xec, 0x9f, 0x15, 0x25, 0xd8, 0x48, 0x47, 0xc5,
+            0xa3, 0x9c, 0xaf, 0x3b, 0x73, 0xeb, 0x84, 0x1a, // FE::Graphics::DebugDraw::PassData
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_viewProjection = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_cameraPosition = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_sceneDepthScale = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_outputSize = {};
+
+        static const festd::array<Rtti::FieldInfo, 4> kFields = {
+            Rtti::ReflectionContext::CreateFieldInfo("m_viewProjection",
+                                                     &PassData::m_viewProjection,
+                                                     kAttributes_m_viewProjection,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_cameraPosition",
+                                                     &PassData::m_cameraPosition,
+                                                     kAttributes_m_cameraPosition,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_sceneDepthScale",
+                                                     &PassData::m_sceneDepthScale,
+                                                     kAttributes_m_sceneDepthScale,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_outputSize",
+                                                     &PassData::m_outputSize,
+                                                     kAttributes_m_outputSize,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        };
+
+        context.ReflectClass<PassData>(typeInstance,
+                                       Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                       "FE::Graphics::DebugDraw::PassData",
+                                       kBaseClassTypeIDs,
+                                       kAttributes,
+                                       kFields,
+                                       Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return RTTI_TryCastImpl_ec9f1525d84847c5a39caf3b73eb841a(static_cast<PassData*>(instance), target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_ec9f1525d84847c5a39caf3b73eb841a(&PassData::Reflect);
+} // namespace FE::Graphics::DebugDraw
 
 
 namespace FE::Graphics::ImGuiPass

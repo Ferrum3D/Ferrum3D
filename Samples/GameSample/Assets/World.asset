@@ -4586,7 +4586,7 @@
                                                 {
                                                     "m_typeId": "01983C05-87C8-410F-9ED1-822A133691B9",
                                                     "m_value": {
-                                                        "$base:FE::Graphics::LocalLightParameters": {
+                                                        "m_parameters": {
                                                             "m_unit": 0,
                                                             "m_colorMode": 0,
                                                             "m_intensity": "0080bb44",
@@ -4633,7 +4633,7 @@
                                                 {
                                                     "m_typeId": "01983C05-87C8-410F-9ED1-822A133691B9",
                                                     "m_value": {
-                                                        "$base:FE::Graphics::LocalLightParameters": {
+                                                        "m_parameters": {
                                                             "m_unit": 0,
                                                             "m_colorMode": 0,
                                                             "m_intensity": "00401c45",
@@ -4699,7 +4699,7 @@
                                                 {
                                                     "m_typeId": "8FE31BCE-BAAD-4AE8-8437-BA465D5B1773",
                                                     "m_value": {
-                                                        "$base:FE::Graphics::LocalLightParameters": {
+                                                        "m_parameters": {
                                                             "m_unit": 1,
                                                             "m_colorMode": 1,
                                                             "m_intensity": "00606a46",

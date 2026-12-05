@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <gtest/gtest.h>
 #include <imgui.h>
+#include <imgui_internal.h>
 
 using namespace FE;
 
@@ -189,6 +190,8 @@ TEST(EditorInspector, ResetRestoresTheFieldDefault)
 
 TEST(EditorInspector, DrawersResolveByAttributeAndType)
 {
+    CallLinkerAnchor_Graphics();
+
     const Rtti::Type& quaternion = Rtti::GetType<Quaternion>();
     const Editor::PropertyDrawer* euler = Editor::FindPropertyDrawer(quaternion);
     ASSERT_NE(euler, nullptr);
@@ -197,6 +200,15 @@ TEST(EditorInspector, DrawersResolveByAttributeAndType)
     const Editor::PropertyDrawer* transform = Editor::FindPropertyDrawer(Rtti::GetType<Transform>());
     ASSERT_NE(transform, nullptr);
     EXPECT_TRUE(transform->m_isMultiRow);
+
+    // An attribute of the field selects a drawer for a type that has none.
+    const Rtti::Type& light = Rtti::GetType<Graphics::LocalLightParameters>();
+    const Rtti::Type& floatType = Rtti::GetType<float>();
+    EXPECT_EQ(Editor::FindPropertyDrawer(floatType), nullptr);
+    const Editor::PropertyDrawer* temperature = Editor::FindPropertyDrawer(floatType, &FindField(light, "m_temperature"));
+    ASSERT_NE(temperature, nullptr);
+    EXPECT_EQ(temperature->m_attribute, TypeNameHash<Editor::Temperature>);
+    EXPECT_EQ(Editor::FindPropertyDrawer(floatType, &FindField(light, "m_intensity")), nullptr);
 
     // Games replace drawers by type; later registrations win.
     static bool s_drawn = false;
@@ -326,4 +338,23 @@ TEST(EditorInspector, NamesAreSplitIntoWords)
     const Rtti::Type& colorMode = Rtti::ResolveType<Graphics::LightColorMode>();
     EXPECT_EQ(Editor::GetEnumLabel(colorMode, static_cast<int64_t>(Graphics::LightColorMode::kRGB)), "RGB");
     EXPECT_EQ(Editor::GetEnumLabel(unit, 12345), "12345");
+}
+
+
+TEST(EditorInspector, TypedNumbersAreAlwaysFinite)
+{
+    // Every ImGui number field parses typed text here; non-finite results keep the previous value.
+    float value = 1.0f;
+    EXPECT_FALSE(ImGui::DataTypeApplyFromText("inf", ImGuiDataType_Float, &value, "%f", nullptr));
+    EXPECT_FALSE(ImGui::DataTypeApplyFromText("nan", ImGuiDataType_Float, &value, "%f", nullptr));
+    EXPECT_FALSE(ImGui::DataTypeApplyFromText("1e39", ImGuiDataType_Float, &value, "%f", nullptr));
+    EXPECT_EQ(value, 1.0f);
+
+    double precise = 1.0;
+    EXPECT_FALSE(ImGui::DataTypeApplyFromText("-inf", ImGuiDataType_Double, &precise, "%f", nullptr));
+    EXPECT_FALSE(ImGui::DataTypeApplyFromText("1e400", ImGuiDataType_Double, &precise, "%f", nullptr));
+    EXPECT_EQ(precise, 1.0);
+
+    EXPECT_TRUE(ImGui::DataTypeApplyFromText("2.5", ImGuiDataType_Float, &value, "%f", nullptr));
+    EXPECT_EQ(value, 2.5f);
 }

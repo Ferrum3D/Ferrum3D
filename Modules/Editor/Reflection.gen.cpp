@@ -7,6 +7,7 @@
 
 #include <Editor/Application.h>
 #include <Editor/CameraMovementSystem.h>
+#include <Editor/LightVisualizationSystem.h>
 #include <Editor/Selection.h>
 #include <Editor/SelectionSystem.h>
 
@@ -296,6 +297,90 @@ namespace FE::Editor
 
 namespace FE::Editor
 {
+    const Rtti::TypeID LightVisualizationSystem::TypeID = Rtti::TypeID{
+        0x8f, 0x3d, 0x4d, 0xa1, 0x69, 0xf8, 0x44, 0xb5, 0xb8, 0x12, 0x24, 0x14, 0xb1, 0xd5, 0x6d, 0x09,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_8f3d4da169f844b5b8122414b1d56d09(LightVisualizationSystem* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[2 * sizeof(Rtti::TypeID)] = {
+                0x8f, 0x3d, 0x4d, 0xa1, 0x69, 0xf8, 0x44, 0xb5,
+                0xb8, 0x12, 0x24, 0x14, 0xb1, 0xd5, 0x6d, 0x09, // FE::Editor::LightVisualizationSystem (this type)
+                0x94, 0x36, 0xea, 0x35, 0x32, 0xdc, 0x4a, 0x82,
+                0xbe, 0xb3, 0x18, 0xc9, 0xd4, 0xec, 0xc7, 0x6f, // FE::Framework::WorldSystem
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 1 * sizeof(Rtti::TypeID)));
+            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return static_cast<FE::Framework::WorldSystem*>(thisPtr);
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_8f3d4da169f844b5b8122414b1d56d09()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& LightVisualizationSystem::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_8f3d4da169f844b5b8122414b1d56d09();
+    }
+
+    void* FE_VECTORCALL LightVisualizationSystem::RTTI_TryCast(const Rtti::TypeID typeID)
+    {
+        return RTTI_TryCastImpl_8f3d4da169f844b5b8122414b1d56d09(this, typeID);
+    }
+
+    const void* FE_VECTORCALL LightVisualizationSystem::RTTI_TryCast(const Rtti::TypeID typeID) const
+    {
+        return RTTI_TryCastImpl_8f3d4da169f844b5b8122414b1d56d09(const_cast<LightVisualizationSystem*>(this), typeID);
+    }
+    void LightVisualizationSystem::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_8f3d4da169f844b5b8122414b1d56d09();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0x8f, 0x3d, 0x4d, 0xa1, 0x69, 0xf8, 0x44, 0xb5,
+            0xb8, 0x12, 0x24, 0x14, 0xb1, 0xd5, 0x6d, 0x09, // FE::Editor::LightVisualizationSystem
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 1 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
+            0x94, 0x36, 0xea, 0x35, 0x32, 0xdc, 0x4a, 0x82,
+            0xbe, 0xb3, 0x18, 0xc9, 0xd4, 0xec, 0xc7, 0x6f, // FE::Framework::WorldSystem
+        };
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+
+        static const festd::array<Rtti::FieldInfo, 0> kFields = {};
+
+        context.ReflectClass<LightVisualizationSystem>(typeInstance,
+                                                       Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                       "FE::Editor::LightVisualizationSystem",
+                                                       kBaseClassTypeIDs,
+                                                       kAttributes,
+                                                       kFields,
+                                                       Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return static_cast<LightVisualizationSystem*>(instance)->RTTI_TryCast(target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_8f3d4da169f844b5b8122414b1d56d09(&LightVisualizationSystem::Reflect);
+} // namespace FE::Editor
+
+
+namespace FE::Editor
+{
     const Rtti::TypeID CameraMovementSystem::TypeID = Rtti::TypeID{
         0xcc, 0x47, 0x20, 0xa6, 0x57, 0x62, 0x49, 0x24, 0xac, 0xdc, 0xc0, 0x75, 0x9e, 0x3a, 0xff, 0xaf,
     };
@@ -424,7 +509,8 @@ namespace FE::Editor
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_PAN);
+        static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_movement = {};
 

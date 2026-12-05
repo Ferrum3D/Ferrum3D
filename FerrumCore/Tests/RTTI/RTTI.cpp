@@ -147,11 +147,11 @@ TEST(RTTI, TypedAttributes)
     ASSERT_NE(valueName, nullptr);
     EXPECT_EQ(valueName->m_value, "path");
 
-    const Rtti::IntRange* range = assetField.TryGetAttribute<Rtti::IntRange>();
+    const Editor::Range* range = assetField.TryGetAttribute<Editor::Range>();
     ASSERT_NE(range, nullptr);
-    EXPECT_EQ(range->m_min, 2);
-    EXPECT_EQ(range->m_max, 3);
-    EXPECT_EQ(type.m_fields[0].TryGetAttribute<Rtti::IntRange>(), nullptr);
+    EXPECT_EQ(range->m_min, 2.0);
+    EXPECT_EQ(range->m_max, 3.0);
+    EXPECT_EQ(type.m_fields[0].TryGetAttribute<Editor::Range>(), nullptr);
 }
 
 TEST(RTTI, TypeEnumeration)

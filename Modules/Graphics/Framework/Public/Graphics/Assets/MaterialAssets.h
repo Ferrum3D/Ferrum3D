@@ -1,6 +1,7 @@
 #pragma once
 #include <Core/IO/Assets.h>
 #include <Core/Math/Vector4.h>
+#include <Core/RTTI/EditorAttributes.h>
 #include <Core/Utils/Icons.h>
 #include <Graphics/Assets/Assets.h>
 #include <Graphics/Core/GraphicsPipeline.h>
@@ -107,7 +108,7 @@ namespace FE::Graphics
     };
 
 
-    struct FE_META(Rtti::Icon(FE_ICON_MATERIAL)) MaterialAsset final
+    struct FE_META(Editor::Icon(FE_ICON_MD_SPHERE, Editor::IconTint::kMaterial)) MaterialAsset final
     {
         festd::string m_name;
         festd::vector<MaterialSpecializerDesc> m_specializers;
@@ -131,7 +132,7 @@ namespace FE::Graphics
     };
 
 
-    struct FE_META(Rtti::Icon(FE_ICON_MATERIAL)) MaterialInstanceAsset final
+    struct FE_META(Editor::Icon(FE_ICON_MD_SPHERE, Editor::IconTint::kMaterial)) MaterialInstanceAsset final
     {
         IO::Link<MaterialAsset> m_material;
         festd::string m_permutationKey;

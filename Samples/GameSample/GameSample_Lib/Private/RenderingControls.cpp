@@ -1,4 +1,5 @@
 #include <Framework/Entities/EntityCommandList.h>
+#include <Framework/UI/Controls.h>
 #include <GameFramework/Components/CameraComponent.h>
 #include <GameFramework/Components/PostProcessComponent.h>
 #include <GameFramework/Services/WorldGraphicsSceneService.h>
@@ -18,6 +19,37 @@ namespace FE::GameSample
 
         constexpr ImU32 kFrozenFrustumColor = IM_COL32(255, 200, 40, 255);
         constexpr float kFrustumLineThickness = 2.0f;
+        constexpr float kWindowWidth = 440.0f;
+
+
+        bool CheckboxRow(const char* label, bool* value, const char* tooltip = nullptr)
+        {
+            UI::PropertyRow(label, { .m_tooltip = tooltip });
+            return UI::Checkbox(Fmt::FixedFormat("##{}", label).c_str(), value);
+        }
+
+
+        bool SliderIntRow(const char* label, int32_t* value, const int32_t min, const int32_t max, const char* tooltip)
+        {
+            UI::PropertyRow(label, { .m_tooltip = tooltip });
+            return UI::SliderInt(Fmt::FixedFormat("##{}", label).c_str(), value, min, max);
+        }
+
+
+        bool SliderFloatRow(const char* label, float* value, const float min, const float max, const char* format,
+                            const char* units, const char* tooltip, const ImGuiSliderFlags flags = ImGuiSliderFlags_None)
+        {
+            UI::PropertyRow(label, { .m_tooltip = tooltip });
+            return UI::SliderFloat(Fmt::FixedFormat("##{}", label).c_str(), value, min, max, format, units, flags);
+        }
+
+
+        void TextRow(const char* label, const char* text)
+        {
+            UI::PropertyRow(label);
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(text);
+        }
 
 
         //! Projects the frozen culling frustum into the current camera, clipping its edges against the camera plane.
@@ -140,57 +172,37 @@ namespace FE::GameSample
         }
 
         PlaceDebugWindow();
+        const float width = UI::Scaled(kWindowWidth);
+        ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0.0f), ImVec2(width, FLT_MAX));
         if (ImGui::Begin("Rendering", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
         {
-            ImGui::Text("%.1f FPS", ImGui::GetIO().Framerate);
-            if (auto* textures = Graphics::Renderer::Get().GetTextureStreamer())
+            char framerate[32];
+            snprintf(framerate, sizeof(framerate), "%.1f FPS", ImGui::GetIO().Framerate);
+            UI::Badge(framerate, UI::Tone::kInfo);
+            if (UI::BeginPropertyGrid("General"))
             {
-                ImGui::SliderInt("Texture streaming cap (MiB)",
-                                 &m_textureBudgetMiB,
-                                 0,
-                                 16384,
-                                 "%d",
-                                 ImGuiSliderFlags_Logarithmic);
-                if (ImGui::IsItemDeactivatedAfterEdit())
+                DrawTextureStreaming();
+                if (scene != nullptr)
                 {
-                    const uint64_t budget = m_textureBudgetMiB == 0 ? std::numeric_limits<uint64_t>::max()
-                                                                    : uint64_t(m_textureBudgetMiB) * 1024 * 1024;
-                    textures->SetMemoryBudgetCap(budget);
+                    DrawDebugModeSelector(*scene);
+                    DrawShadowSettings();
                 }
-                ImGui::SetItemTooltip("Limits streamed textures. 0 uses the video memory budget of the OS.");
-                ImGui::Text("Budgeted textures %.1f MiB", double(textures->GetBudgetedBytes()) / (1024 * 1024));
-                ImGui::Text("Reserved texture heaps %.1f MiB", double(textures->GetMappedHeapBytes()) / (1024 * 1024));
+
+                CheckboxRow("ImGui demo", &m_isDemoWindowVisible);
+                UI::EndPropertyGrid();
             }
+
             if (scene != nullptr)
             {
-                DrawDebugModeSelector(*scene);
                 DrawCullingSettings();
-                ImGui::Checkbox("Force coarse shadow pages", &m_forceCoarseShadowPages);
-                ImGui::SetItemTooltip("Use only coarse shadow coverage for the directional light and local lights.\n"
-                                      "Fine depth requests and transparent feedback are ignored.");
-                ImGui::Checkbox("Screen space directional shadow", &m_usesScreenSpaceShadow);
-                ImGui::SetItemTooltip("Shadow the directional light with the screen space shadow pass.\n"
-                                      "Otherwise shading traces a short ray per pixel.");
-                ImGui::SliderInt("Shadow rays", &m_shadowRayCount, 1, 16);
-                ImGui::SetItemTooltip("Rays per pixel towards the directional light and each local light.");
-                ImGui::SliderInt("Shadow ray samples", &m_shadowRaySampleCount, 1, 16);
-                ImGui::SetItemTooltip("Shadow map samples along each ray.");
-                ImGui::SliderFloat("Shadow upscale bias", &m_shadowUpscaleLevelBias, -2.0f, 1.0f, "%.2f");
-                ImGui::SetItemTooltip("Shadow levels added beyond the output resolution when the view upscales.\n"
-                                      "Negative is sharper; each level quadruples the shadow pages.");
-                ImGui::SliderFloat("Shadow kernel radius", &m_shadowKernelRadius, 0.0f, 2.0f, "%.3f m");
-                ImGui::SetItemTooltip("Largest distance around a receiver that its shadow rays cross, which bounds\n"
-                                      "the width of penumbrae. Larger radii request more shadow pages.");
                 DrawShadowStats(*scene);
                 DrawCullingStats(*scene);
                 DrawPostProcess(world, *scene);
             }
             else
             {
-                ImGui::TextDisabled("The world has no graphics scene");
+                UI::Notice(UI::Tone::kInfo, "The world has no graphics scene");
             }
-
-            ImGui::Checkbox("ImGui demo", &m_isDemoWindowVisible);
         }
 
         ImGui::End();
@@ -205,6 +217,74 @@ namespace FE::GameSample
             ApplyShadowSettings(*scene);
             DrawFrozenFrustum(*scene);
         }
+    }
+
+
+    void RenderingControls::DrawTextureStreaming()
+    {
+        auto* textures = Graphics::Renderer::Get().GetTextureStreamer();
+        if (textures == nullptr)
+            return;
+
+        constexpr int32_t kMinBudget = 0;
+        constexpr int32_t kMaxBudget = 16384;
+        UI::NumberDesc desc;
+        desc.m_min = &kMinBudget;
+        desc.m_max = &kMaxBudget;
+        desc.m_format = "%d";
+        desc.m_units = "MiB";
+        desc.m_flags = ImGuiSliderFlags_Logarithmic;
+        UI::PropertyRow("Texture streaming cap",
+                        { .m_tooltip = "Limits streamed textures. 0 uses the video memory budget of the OS." });
+        UI::SliderNumber("##TextureBudget", ImGuiDataType_S32, &m_textureBudgetMiB, desc);
+        if (ImGui::IsItemDeactivatedAfterEdit())
+        {
+            const uint64_t budget =
+                m_textureBudgetMiB == 0 ? std::numeric_limits<uint64_t>::max() : uint64_t(m_textureBudgetMiB) * 1024 * 1024;
+            textures->SetMemoryBudgetCap(budget);
+        }
+
+        constexpr double kMiB = 1024.0 * 1024.0;
+        char text[32];
+        snprintf(text, sizeof(text), "%.1f MiB", double(textures->GetBudgetedBytes()) / kMiB);
+        TextRow("Budgeted textures", text);
+        snprintf(text, sizeof(text), "%.1f MiB", double(textures->GetMappedHeapBytes()) / kMiB);
+        TextRow("Reserved texture heaps", text);
+    }
+
+
+    void RenderingControls::DrawShadowSettings()
+    {
+        CheckboxRow("Force coarse shadow pages",
+                    &m_forceCoarseShadowPages,
+                    "Use only coarse shadow coverage for the directional light and local lights.\n"
+                    "Fine depth requests and transparent feedback are ignored.");
+        CheckboxRow("Screen space directional shadow",
+                    &m_usesScreenSpaceShadow,
+                    "Shadow the directional light with the screen space shadow pass.\n"
+                    "Otherwise shading traces a short ray per pixel.");
+        SliderIntRow("Shadow rays",
+                     &m_shadowRayCount,
+                     1,
+                     16,
+                     "Rays per pixel towards the directional light and each local light.");
+        SliderIntRow("Shadow ray samples", &m_shadowRaySampleCount, 1, 16, "Shadow map samples along each ray.");
+        SliderFloatRow("Shadow upscale bias",
+                       &m_shadowUpscaleLevelBias,
+                       -2.0f,
+                       1.0f,
+                       "%.2f",
+                       nullptr,
+                       "Shadow levels added beyond the output resolution when the view upscales.\n"
+                       "Negative is sharper; each level quadruples the shadow pages.");
+        SliderFloatRow("Shadow kernel radius",
+                       &m_shadowKernelRadius,
+                       0.0f,
+                       2.0f,
+                       "%.3f",
+                       "m",
+                       "Largest distance around a receiver that its shadow rays cross, which bounds\n"
+                       "the width of penumbrae. Larger radii request more shadow pages.");
     }
 
 
@@ -359,8 +439,15 @@ namespace FE::GameSample
 
         bool isAutomatic = current->m_automatic.m_value;
         float manualEV100 = current->m_manualEV100.m_value;
-        const bool automaticChanged = ImGui::Checkbox("Automatic exposure (global)", &isAutomatic);
-        const bool manualChanged = ImGui::SliderFloat("Manual EV100 (global)", &manualEV100, 0, 20);
+        bool automaticChanged = false;
+        bool manualChanged = false;
+        if (UI::BeginPropertyGrid("GlobalExposure"))
+        {
+            automaticChanged = CheckboxRow("Automatic exposure (global)", &isAutomatic);
+            manualChanged = SliderFloatRow("Manual EV100 (global)", &manualEV100, 0.0f, 20.0f, "%.2f", "EV", nullptr);
+            UI::EndPropertyGrid();
+        }
+
         if (!automaticChanged && !manualChanged)
             return;
 
@@ -380,7 +467,10 @@ namespace FE::GameSample
 
     void RenderingControls::DrawPostProcess(Framework::EntityWorld& world, const Graphics::Scene& scene)
     {
-        if (scene.GetViewCount() == 0 || !ImGui::CollapsingHeader("Post processing"))
+        if (scene.GetViewCount() == 0)
+            return;
+
+        if (!UI::BeginSection("Post processing", FE_ICON_MD_TUNE, UI::Colors::kTextSecondary, false))
             return;
 
         const auto* stack = scene.GetView(0)->GetModules().TryFind<Graphics::PostProcessViewModule>();
@@ -400,14 +490,15 @@ namespace FE::GameSample
                 for (uint32_t index = 0; index < Graphics::Exposure::kHistogramBinCount; ++index)
                     bins[index] = static_cast<float>(readback.m_histogram[index]);
 
-                ImGui::PlotHistogram("Luminance histogram",
+                ImGui::PlotHistogram("##LuminanceHistogram",
                                      bins,
                                      Graphics::Exposure::kHistogramBinCount,
                                      0,
                                      nullptr,
                                      0,
                                      FLT_MAX,
-                                     ImVec2(260, 60));
+                                     ImVec2(-FLT_MIN, UI::Scaled(60.0f)));
+                ImGui::SetItemTooltip("Luminance histogram");
             }
         }
 
@@ -419,8 +510,10 @@ namespace FE::GameSample
                 ImGui::Text("Box priority %.0f: %.0f%%", influence.m_volume->m_priority, influence.m_weight * 100);
         }
 
+        ImGui::PushStyleColor(ImGuiCol_Text, UI::Colors::kTextSecondary);
         ImGui::TextWrapped("Move forward from the starting camera: priority 10 desaturates and darkens; "
                            "the overlapping priority 20 box restores color and brightens. Both fade at their boundaries.");
+        ImGui::PopStyleColor();
     }
 
 
@@ -442,16 +535,17 @@ namespace FE::GameSample
 
     void RenderingControls::DrawDebugModeSelector(const Graphics::Scene& scene)
     {
-        ImGui::Text("Camera views: %u", scene.GetViewCount());
+        TextRow("Camera views", Fmt::FixedFormat("{}", scene.GetViewCount()).c_str());
 
         // Names are interned after the environment is initialized.
         const Env::Name lodMode(kLodModeLabel);
         bool isLodColored = m_debugMode == lodMode;
-        if (ImGui::Checkbox("Color meshes by LOD", &isLodColored))
+        if (CheckboxRow("Color meshes by LOD", &isLodColored))
             m_debugMode = isLodColored ? lodMode : Env::Name{};
 
         const char* preview = m_debugMode.IsValid() ? m_debugMode.c_str() : kLitModeLabel;
-        if (!ImGui::BeginCombo("Debug mode", preview))
+        UI::PropertyRow("Debug mode");
+        if (!UI::BeginCombo("##DebugMode", preview))
             return;
 
         if (ImGui::Selectable(kLitModeLabel, !m_debugMode.IsValid()))
@@ -480,23 +574,35 @@ namespace FE::GameSample
 
     void RenderingControls::DrawCullingSettings()
     {
-        if (!ImGui::CollapsingHeader("Culling", ImGuiTreeNodeFlags_DefaultOpen))
+        if (!UI::BeginSection("Culling", FE_ICON_MD_CAMERA, UI::GetTintColor(Editor::IconTint::kCamera)))
+            return;
+
+        if (!UI::BeginPropertyGrid("CullingSettings"))
             return;
 
         Graphics::Culling::Settings& settings = m_cullingSettings;
-        ImGui::Checkbox("Instance frustum culling", &settings.m_instanceFrustumCulling);
-        ImGui::Checkbox("Instance occlusion culling", &settings.m_instanceOcclusionCulling);
-        ImGui::Checkbox("Meshlet frustum culling", &settings.m_meshletFrustumCulling);
-        ImGui::Checkbox("Meshlet occlusion culling", &settings.m_meshletOcclusionCulling);
-        ImGui::Checkbox("LOD selection", &settings.m_lodSelection);
+        CheckboxRow("Instance frustum culling", &settings.m_instanceFrustumCulling);
+        CheckboxRow("Instance occlusion culling", &settings.m_instanceOcclusionCulling);
+        CheckboxRow("Meshlet frustum culling", &settings.m_meshletFrustumCulling);
+        CheckboxRow("Meshlet occlusion culling", &settings.m_meshletOcclusionCulling);
+        CheckboxRow("LOD selection", &settings.m_lodSelection);
 
         ImGui::BeginDisabled(!settings.m_lodSelection);
-        ImGui::SliderFloat("LOD error (px)", &settings.m_lodErrorThreshold, 0.25f, 32.0f, "%.2f", ImGuiSliderFlags_Logarithmic);
+        SliderFloatRow("LOD error",
+                       &settings.m_lodErrorThreshold,
+                       0.25f,
+                       32.0f,
+                       "%.2f",
+                       "px",
+                       nullptr,
+                       ImGuiSliderFlags_Logarithmic);
         ImGui::EndDisabled();
 
-        ImGui::Checkbox("Freeze culling camera", &settings.m_freezeCulling);
-        ImGui::SetItemTooltip("All culling keeps the camera of the frame the freeze started.\n"
-                              "Occlusion culling tests against the depth pyramid captured in that frame.");
+        CheckboxRow("Freeze culling camera",
+                    &settings.m_freezeCulling,
+                    "All culling keeps the camera of the frame the freeze started.\n"
+                    "Occlusion culling tests against the depth pyramid captured in that frame.");
+        UI::EndPropertyGrid();
     }
 
 
@@ -504,18 +610,27 @@ namespace FE::GameSample
     {
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
+        ImGui::PushStyleColor(ImGuiCol_Text, UI::Colors::kTextSecondary);
         ImGui::TextUnformatted(label);
+        ImGui::PopStyleColor();
         ImGui::TableNextColumn();
-        ImGui::Text("%u", value);
-        ImGui::TableNextColumn();
-        if (total != 0)
-            ImGui::Text("%.1f%%", 100.0f * static_cast<float>(value) / static_cast<float>(total));
+        {
+            const UI::FontScope font(UI::Font::kMono, UI::FontSize::kMono);
+            ImGui::Text("%u", value);
+            ImGui::TableNextColumn();
+            if (total != 0)
+            {
+                ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(UI::Colors::kTextMuted),
+                                   "%.1f%%",
+                                   100.0f * static_cast<float>(value) / static_cast<float>(total));
+            }
+        }
     }
 
 
     void RenderingControls::DrawShadowStats(const Graphics::Scene& scene)
     {
-        if (!ImGui::CollapsingHeader("Shadow atlas", ImGuiTreeNodeFlags_DefaultOpen))
+        if (!UI::BeginSection("Shadow atlas", FE_ICON_COD_LAYERS))
             return;
 
         const auto* shadows =
@@ -523,7 +638,7 @@ namespace FE::GameSample
         const Graphics::Shadows::PageStats stats = shadows != nullptr ? shadows->GetPageStats() : Graphics::Shadows::PageStats{};
         if (!stats.m_isValid)
         {
-            ImGui::TextDisabled("No statistics yet");
+            UI::Notice(UI::Tone::kNeutral, "No statistics yet");
             return;
         }
 
@@ -543,14 +658,14 @@ namespace FE::GameSample
 
     void RenderingControls::DrawCullingStats(const Graphics::Scene& scene)
     {
-        if (!ImGui::CollapsingHeader("Culling statistics", ImGuiTreeNodeFlags_DefaultOpen))
+        if (!UI::BeginSection("Culling statistics", FE_ICON_MD_CHART_LINE))
             return;
 
         const auto* culling =
             scene.GetViewCount() > 0 ? scene.GetView(0)->GetModules().TryFind<Graphics::Culling::ViewModule>() : nullptr;
         if (culling == nullptr || !culling->GetStats().m_isValid)
         {
-            ImGui::TextDisabled("No statistics yet");
+            UI::Notice(UI::Tone::kNeutral, "No statistics yet");
             return;
         }
 
@@ -570,7 +685,7 @@ namespace FE::GameSample
             ImGui::EndTable();
         }
 
-        ImGui::TextUnformatted("Rendered instances per LOD");
+        UI::Caption("Rendered instances per LOD");
         for (uint32_t lodIndex = 0; lodIndex < Graphics::Culling::Stats::kMaxLodCount; ++lodIndex)
         {
             if (stats.m_lodInstances[lodIndex] != 0)

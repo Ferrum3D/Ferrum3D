@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include <Core/CLI/CommandLine.h>
+#include <Core/RTTI/EditorAttributes.h>
 
 namespace FE::Cli::Tests
 {
@@ -13,7 +14,7 @@ namespace FE::Cli::Tests
 
         FE_META(Cli::Description("Print this help message"))
         Flag m_help;
-        FE_META(Cli::Description("Asset to build") + Cli::ValueName("path") + Rtti::IntRange(2, 3))
+        FE_META(Cli::Description("Asset to build") + Cli::ValueName("path") + Editor::Range(2.0, 3.0))
         Option m_asset;
     };
 

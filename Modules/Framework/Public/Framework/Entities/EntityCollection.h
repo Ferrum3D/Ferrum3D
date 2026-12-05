@@ -1,4 +1,6 @@
 #pragma once
+#include <Core/RTTI/EditorAttributes.h>
+#include <Core/Utils/Icons.h>
 #include <Framework/Entities/Base.h>
 #include <Framework/Entities/EntityAssetRecords.h>
 
@@ -19,7 +21,7 @@ namespace FE::Framework
 
 
     //! @brief Authored placement root and concrete identity bindings for a referenced collection.
-    struct EntityCollectionInstanceAsset final
+    struct FE_META(Editor::Icon(FE_ICON_MD_PACKAGE_VARIANT)) EntityCollectionInstanceAsset final
     {
         //! @brief Concrete identity of the placement membership root.
         Uuid m_rootUuid = Uuid::kNull;

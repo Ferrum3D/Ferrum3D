@@ -27,9 +27,9 @@ gizmo drag or services setting merge into one undo step. Runtime fields are read
 and History list the recorded transactions. The World window's context menus create and destroy
 entities, and the Entity window renames and activates the selected entity.
 
-Type icons come from `FE_META(Rtti::Icon(FE_ICON_MESH))` metadata; `Rtti::DisplayName`
+Type icons come from `FE_META(Rtti::Icon(FE_ICON_MD_CUBE_OUTLINE))` metadata; `Rtti::DisplayName`
 provides optional display labels. Icons are string-literal macros from `Core/Utils/Icons.h`,
-so ImGui labels can concatenate them directly, for example `FE_ICON_OPEN " Open..."`.
+so ImGui labels can concatenate them directly, for example `FE_ICON_COD_FOLDER_OPENED " Open..."`.
 The ImGui backend merges the bundled Nerd Font into
 its vector font. The editor uses TexPak's palette and DPI-scaled metrics.
 
@@ -52,7 +52,7 @@ editor use the same catalog and nothing is copied:
 
 ```powershell
 $cli = "cmake-build/windows-debug-msvc/Debug/ferrum.exe"
-$depots = "Samples/GameSample/Assets;Modules/GameFramework/Assets;Modules/Graphics/Framework/Assets"
+$depots = "Samples/GameSample/Assets;Modules/GameFramework/Assets;Modules/Graphics/Framework/Assets;Modules/Editor/Assets"
 & $cli build --all --depot $depots --output Samples/GameSample/Assets
 ```
 
@@ -62,7 +62,11 @@ The editor camera belongs to a transient registry excluded from snapshots. Camer
 are declared ECS query accesses, so rendering updates after idle frames as well. A
 separate selection system queries rendered meshes and publishes visibility IDs for GPU
 picking and outlines; it retains the picked frame's bindings until readback completes.
-Click geometry to select it and drag the viewport axes to translate it.
+Click geometry to select it. The gizmo moves, rotates and scales the selection: W, E and R
+or the buttons in the corner of the viewport switch between the modes. It is drawn with
+`Graphics::DebugDraw`, using the handle meshes of `Modules/Editor/Assets` (modeled in
+`source/Gizmos.blend`), so the catalog also builds that depot. Local lights show their range
+through `Editor::LightVisualizationSystem`, brighter when selected.
 
 Editor worlds start paused. World services, materialization, transforms, and graphics
 extraction continue every frame; fixed simulation/physics steps are not dispatched.

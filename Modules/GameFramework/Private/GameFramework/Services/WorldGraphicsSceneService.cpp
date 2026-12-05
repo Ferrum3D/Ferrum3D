@@ -1,6 +1,7 @@
 #include <GameFramework/Components/PostProcessComponent.h>
 #include <GameFramework/Services/WorldGraphicsSceneService.h>
 #include <Graphics/Assets/Streamers.h>
+#include <Graphics/Features/DebugDraw/DebugDraw.h>
 #include <Graphics/Features/Lighting/LocalLightingSceneModule.h>
 #include <Graphics/Features/Shadows/Shadows.h>
 #include <Graphics/Passes/DeferredShadingPass.h>
@@ -109,6 +110,9 @@ namespace FE::GameFramework
         view->GetModules().Find<Graphics::PostProcessViewModule>().SetGlobalVolume(PostProcessComponent{}.m_profile);
         view->GetModules().Add<Graphics::Tonemap::ViewModule>();
         view->GetModules().Add<Graphics::Fsr3::ViewModule>();
+#if FE_DEVELOPMENT
+        view->GetModules().Add<Graphics::DebugDraw::ViewModule>();
+#endif
         view->SetEnabled(false);
         return view;
     }

@@ -26,11 +26,13 @@ namespace FE::Graphics
         FE_RTTI_Reflect("908BFF07-CD19-4EC3-8BF0-AC05B59C43AE");
         FE_RTTI_Serialize();
 
+        FE_META(Editor::Segmented())
         LightUnit m_unit = LightUnit::kLumen;
+        FE_META(Editor::Segmented())
         LightColorMode m_colorMode = LightColorMode::kTemperature;
         FE_META(Editor::Range(0.0, 1e9))
         float m_intensity = 1500.0f;
-        FE_META(Editor::Range(1000.0, 40000.0) + Editor::Units("K"))
+        FE_META(Editor::Range(1000.0, 40000.0) + Editor::Units("K") + Editor::Temperature())
         float m_temperature = 6500.0f;
         FE_META(Editor::Color{})
         PackedVector3F m_color{ 1.0f, 1.0f, 1.0f };

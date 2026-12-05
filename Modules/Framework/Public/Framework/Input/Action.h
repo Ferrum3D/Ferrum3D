@@ -1,6 +1,7 @@
 #pragma once
 #include <Core/IO/Assets.h>
 #include <Core/Math/Vector2.h>
+#include <Core/RTTI/EditorAttributes.h>
 #include <Core/Utils/Icons.h>
 
 namespace FE::Input
@@ -86,7 +87,7 @@ namespace FE::Input
     };
 
 
-    struct FE_META(Rtti::Icon(FE_ICON_INPUT)) Action final
+    struct FE_META(Editor::Icon(FE_ICON_MD_GAMEPAD_VARIANT, Editor::IconTint::kInput)) Action final
     {
         FE_RTTI_Reflect("E6382DFF-E9F2-42F7-8FF7-C044F968AAA7");
         FE_RTTI_Serialize();

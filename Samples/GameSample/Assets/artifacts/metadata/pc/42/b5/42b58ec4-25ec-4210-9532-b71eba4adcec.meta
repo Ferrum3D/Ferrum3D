@@ -1,0 +1,50 @@
+{
+    "$type": "BFCD80E4-DB85-41F2-B43D-F08EA62AA6EC",
+    "$typename": "FE::IO::ArtifactRecord",
+    "$version": 0,
+    "$schema": "0x4d3ae890a4a739c5",
+    "$value": {
+        "m_artifactId": "9AF2F521-2E4B-4704-8E5E-9FAB4757D03D",
+        "m_assetId": "42B58EC4-25EC-4210-9532-B71EBA4ADCEC",
+        "m_assetTypeId": "44EBC248-FD5E-4CF4-AB4C-09511B78362C",
+        "m_payloads": [
+            {
+                "m_resolvedDataSource": {
+                    "m_filePath": "",
+                    "m_byteOffset": 0,
+                    "m_byteSize": 248
+                },
+                "m_chunks": [
+                    {
+                        "m_offsetInPayload": 0,
+                        "m_compressedSize": 248,
+                        "m_uncompressedSize": 388,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 3538156217
+                        }
+                    }
+                ]
+            },
+            {
+                "m_resolvedDataSource": {
+                    "m_filePath": "",
+                    "m_byteOffset": 248,
+                    "m_byteSize": 1143
+                },
+                "m_chunks": [
+                    {
+                        "m_offsetInPayload": 0,
+                        "m_compressedSize": 1143,
+                        "m_uncompressedSize": 5616,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 431901173
+                        }
+                    }
+                ]
+            }
+        ],
+        "m_dependencies": []
+    }
+}

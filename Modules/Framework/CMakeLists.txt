@@ -46,4 +46,4 @@ if(FE_BUILD_TESTS)
     add_subdirectory(Tests)
 endif()
 
-target_compile_definitions(FeFramework PRIVATE FE_IMGUI_NERD_FONT_PATH="${FE_PROJECT_ROOT}/ThirdParty/nerd-fonts/SymbolsNerdFontMono-Regular.ttf")
+target_compile_definitions(FeFramework PRIVATE FE_UI_THIRD_PARTY_DIRECTORY="${FE_PROJECT_ROOT}/ThirdParty")

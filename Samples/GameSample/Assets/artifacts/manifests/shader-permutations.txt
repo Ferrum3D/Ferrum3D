@@ -92,3 +92,7 @@ ps Shaders/Materials/AlphaTestedPBRVisibility.ps.hlsl MATERIAL_ATTRIBUTES=1
 cs Shaders/Materials/EvaluateTexturedPBR.cs.hlsl
 cs Shaders/Streaming/VisibilityTextureFeedback.cs.hlsl
 cs Shaders/Streaming/ClearTextureFeedback.cs.hlsl
+vs Shaders/Passes/DebugDraw/Lines.vs.hlsl
+ps Shaders/Passes/DebugDraw/Lines.ps.hlsl
+vs Shaders/Passes/DebugDraw/Mesh.vs.hlsl
+ps Shaders/Passes/DebugDraw/Mesh.ps.hlsl
