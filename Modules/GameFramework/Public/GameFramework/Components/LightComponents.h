@@ -9,7 +9,8 @@ namespace FE::GameFramework
     using LightUnit = Graphics::LightUnit;
     using LightColorMode = Graphics::LightColorMode;
 
-    struct FE_META(Editor::Icon(FE_ICON_MD_LIGHTBULB_ON_OUTLINE, Editor::IconTint::kLight)) PointLightComponent final
+    struct FE_META(Framework::Component() + Editor::Icon(FE_ICON_MD_LIGHTBULB_ON_OUTLINE, Editor::IconTint::kLight))
+        PointLightComponent final
     {
         FE_RTTI_Reflect("01983C05-87C8-410F-9ED1-822A133691B9");
         FE_RTTI_Serialize();
@@ -32,7 +33,8 @@ namespace FE::GameFramework
 
 
     //! Emission follows local +Z. Angles are half-angles in radians; scale does not change the range.
-    struct FE_META(Editor::Icon(FE_ICON_MD_SPOTLIGHT_BEAM, Editor::IconTint::kLight)) SpotLightComponent final
+    struct FE_META(Framework::Component() + Editor::Icon(FE_ICON_MD_SPOTLIGHT_BEAM, Editor::IconTint::kLight))
+        SpotLightComponent final
     {
         FE_RTTI_Reflect("8FE31BCE-BAAD-4AE8-8437-BA465D5B1773");
         FE_RTTI_Serialize();

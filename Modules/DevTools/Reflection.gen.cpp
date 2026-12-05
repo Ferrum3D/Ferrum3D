@@ -79,7 +79,8 @@ namespace FE::Commands
             0x6b, 0xed, 0x98, 0x57, 0xb3, 0x51, 0x49, 0xaf,
             0xaa, 0x4a, 0x09, 0x24, 0x0c, 0x83, 0xac, 0x56, // FE::Commands::Command
         };
-        static constexpr auto kAttributeValues = Commands::Name("component.remove") + Commands::Description("Remove a component");
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<RemoveComponentCommand>(
+            Commands::Name("component.remove") + Commands::Description("Remove a component"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_entity = {};
@@ -177,8 +178,9 @@ namespace FE::Commands
             0x6b, 0xed, 0x98, 0x57, 0xb3, 0x51, 0x49, 0xaf,
             0xaa, 0x4a, 0x09, 0x24, 0x0c, 0x83, 0xac, 0x56, // FE::Commands::Command
         };
-        static constexpr auto kAttributeValues = Commands::Name("selection.set") + Commands::Description("Replace the selection")
-            + Commands::Flags(Commands::CommandFlags::kRuntime);
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<SetSelectionCommand>(
+            Commands::Name("selection.set") + Commands::Description("Replace the selection")
+            + Commands::Flags(Commands::CommandFlags::kRuntime));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_entities = {};
@@ -270,9 +272,9 @@ namespace FE::Commands
             0x6b, 0xed, 0x98, 0x57, 0xb3, 0x51, 0x49, 0xaf,
             0xaa, 0x4a, 0x09, 0x24, 0x0c, 0x83, 0xac, 0x56, // FE::Commands::Command
         };
-        static constexpr auto kAttributeValues = Commands::Name("world.save")
-            + Commands::Description("Save the world into the asset it was loaded from")
-            + Commands::Flags(Commands::CommandFlags::kNoHistory);
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<SaveWorldCommand>(
+            Commands::Name("world.save") + Commands::Description("Save the world into the asset it was loaded from")
+            + Commands::Flags(Commands::CommandFlags::kNoHistory));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_build = {};
@@ -364,8 +366,8 @@ namespace FE::Commands
             0x6b, 0xed, 0x98, 0x57, 0xb3, 0x51, 0x49, 0xaf,
             0xaa, 0x4a, 0x09, 0x24, 0x0c, 0x83, 0xac, 0x56, // FE::Commands::Command
         };
-        static constexpr auto kAttributeValues =
-            Commands::Name("entity.set_active") + Commands::Description("Activate or deactivate an entity");
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<SetActiveCommand>(
+            Commands::Name("entity.set_active") + Commands::Description("Activate or deactivate an entity"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_entity = {};
@@ -463,8 +465,8 @@ namespace FE::Commands
             0x6b, 0xed, 0x98, 0x57, 0xb3, 0x51, 0x49, 0xaf,
             0xaa, 0x4a, 0x09, 0x24, 0x0c, 0x83, 0xac, 0x56, // FE::Commands::Command
         };
-        static constexpr auto kAttributeValues =
-            Commands::Name("service.set") + Commands::Description("Apply settings to a world service");
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<SetServiceCommand>(
+            Commands::Name("service.set") + Commands::Description("Apply settings to a world service"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_service = {};
@@ -637,9 +639,9 @@ namespace FE::Commands
             0x6b, 0xed, 0x98, 0x57, 0xb3, 0x51, 0x49, 0xaf,
             0xaa, 0x4a, 0x09, 0x24, 0x0c, 0x83, 0xac, 0x56, // FE::Commands::Command
         };
-        static constexpr auto kAttributeValues = Commands::Name("history.redo")
-            + Commands::Description("Redo the last undone transaction")
-            + Commands::Flags(Commands::CommandFlags::kNoHistory | Commands::CommandFlags::kRuntime);
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<RedoCommand>(
+            Commands::Name("history.redo") + Commands::Description("Redo the last undone transaction")
+            + Commands::Flags(Commands::CommandFlags::kNoHistory | Commands::CommandFlags::kRuntime));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static const festd::array<Rtti::FieldInfo, 0> kFields = {};
@@ -724,9 +726,9 @@ namespace FE::Commands
             0x6b, 0xed, 0x98, 0x57, 0xb3, 0x51, 0x49, 0xaf,
             0xaa, 0x4a, 0x09, 0x24, 0x0c, 0x83, 0xac, 0x56, // FE::Commands::Command
         };
-        static constexpr auto kAttributeValues = Commands::Name("history.undo")
-            + Commands::Description("Undo the last transaction")
-            + Commands::Flags(Commands::CommandFlags::kNoHistory | Commands::CommandFlags::kRuntime);
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<UndoCommand>(
+            Commands::Name("history.undo") + Commands::Description("Undo the last transaction")
+            + Commands::Flags(Commands::CommandFlags::kNoHistory | Commands::CommandFlags::kRuntime));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static const festd::array<Rtti::FieldInfo, 0> kFields = {};
@@ -811,8 +813,8 @@ namespace FE::Commands
             0x6b, 0xed, 0x98, 0x57, 0xb3, 0x51, 0x49, 0xaf,
             0xaa, 0x4a, 0x09, 0x24, 0x0c, 0x83, 0xac, 0x56, // FE::Commands::Command
         };
-        static constexpr auto kAttributeValues =
-            Commands::Name("entity.destroy") + Commands::Description("Destroy an entity and its descendants");
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<DestroyEntityCommand>(
+            Commands::Name("entity.destroy") + Commands::Description("Destroy an entity and its descendants"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_entity = {};
@@ -904,8 +906,9 @@ namespace FE::Commands
             0x6b, 0xed, 0x98, 0x57, 0xb3, 0x51, 0x49, 0xaf,
             0xaa, 0x4a, 0x09, 0x24, 0x0c, 0x83, 0xac, 0x56, // FE::Commands::Command
         };
-        static constexpr auto kAttributeValues = Commands::Name("entity.set_parent")
-            + Commands::Description("Attach an entity to a parent, or detach it with a null parent");
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<SetParentCommand>(
+            Commands::Name("entity.set_parent")
+            + Commands::Description("Attach an entity to a parent, or detach it with a null parent"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_entity = {};
@@ -1003,8 +1006,9 @@ namespace FE::Commands
             0x6b, 0xed, 0x98, 0x57, 0xb3, 0x51, 0x49, 0xaf,
             0xaa, 0x4a, 0x09, 0x24, 0x0c, 0x83, 0xac, 0x56, // FE::Commands::Command
         };
-        static constexpr auto kAttributeValues =
-            Commands::Name("component.add") + Commands::Description("Add a component; without a value it is default-constructed");
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<AddComponentCommand>(
+            Commands::Name("component.add")
+            + Commands::Description("Add a component; without a value it is default-constructed"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_entity = {};
@@ -1108,7 +1112,8 @@ namespace FE::Commands
             0x6b, 0xed, 0x98, 0x57, 0xb3, 0x51, 0x49, 0xaf,
             0xaa, 0x4a, 0x09, 0x24, 0x0c, 0x83, 0xac, 0x56, // FE::Commands::Command
         };
-        static constexpr auto kAttributeValues = Commands::Name("entity.rename") + Commands::Description("Rename an entity");
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<RenameEntityCommand>(
+            Commands::Name("entity.rename") + Commands::Description("Rename an entity"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_entity = {};
@@ -1206,8 +1211,8 @@ namespace FE::Commands
             0x6b, 0xed, 0x98, 0x57, 0xb3, 0x51, 0x49, 0xaf,
             0xaa, 0x4a, 0x09, 0x24, 0x0c, 0x83, 0xac, 0x56, // FE::Commands::Command
         };
-        static constexpr auto kAttributeValues =
-            Commands::Name("entity.create") + Commands::Description("Create an entity; returns its UUID");
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<CreateEntityCommand>(
+            Commands::Name("entity.create") + Commands::Description("Create an entity; returns its UUID"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_name = {};
@@ -1323,8 +1328,9 @@ namespace FE::Commands
             0x6b, 0xed, 0x98, 0x57, 0xb3, 0x51, 0x49, 0xaf,
             0xaa, 0x4a, 0x09, 0x24, 0x0c, 0x83, 0xac, 0x56, // FE::Commands::Command
         };
-        static constexpr auto kAttributeValues = Commands::Name("component.set")
-            + Commands::Description("Set a component, or a value nested in it, e.g. local.translation");
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<SetComponentCommand>(
+            Commands::Name("component.set")
+            + Commands::Description("Set a component, or a value nested in it, e.g. local.translation"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_entity = {};

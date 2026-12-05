@@ -35,12 +35,6 @@ namespace FE::GameFramework
     }
 
 
-    void CameraMovementSystem::Init(Framework::EntityWorld& world)
-    {
-        world.Components().Register<CameraMovementComponent>();
-    }
-
-
     void CameraMovementSystem::Update(Framework::EntityUpdateContext& context)
     {
         FE_PROFILER_ZONE();

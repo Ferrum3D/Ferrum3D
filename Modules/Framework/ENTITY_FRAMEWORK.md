@@ -14,11 +14,18 @@ Entity addresses, IDs and UUIDs are immutable until destruction. IDs pack a proc
 
 ## Components and lifecycle
 
-Reflect component types with `FE_RTTI_Reflect`, and use `FE_RTTI_Serialize` for authored fields. Framework registration uses RTTI identity, size, alignment, default/move construction, destruction and serialization. Registration asserts that component types support move construction and destruction; lifecycle hook signatures are checked at compile time. Register transient policy before creating the first instance:
+Reflect component types with `FE_RTTI_Reflect`, and use `FE_RTTI_Serialize` for authored fields. Framework registration uses RTTI identity, size, alignment, default/move construction, destruction and serialization. Registration asserts that component types support move construction and destruction; lifecycle hook signatures are checked at compile time.
+
+Mark component types with the `Framework::Component` reflection attribute. Every world registers the marked types when it is created, so systems do not register the components they use, and worlds can load them from assets before any system runs. The attribute also carries the transient policy and runtime companions:
 
 ```cpp
-world.Components().Register<ConsumerComponent>({ .m_transient = true });
+struct FE_META(Framework::Component()) HealthComponent final { ... };
+struct FE_META(Framework::Component::Transient()) ConsumerComponent final { ... };
+// Default-constructed on every entity that has HealthComponent; transient.
+struct FE_META(Framework::Component::RuntimeCompanionOf<HealthComponent>()) HealthCacheComponent final { ... };
 ```
+
+Generated reflection binds the attribute to its type through `Rtti::BindAttributes`, so the lifecycle hooks are captured where the type is reflected. Unmarked types are registered with the default policy on first use by a query or command list. `world.Components().Register<T>(policy)` remains available for a policy or companion that only applies in a particular world; register it before creating the first instance.
 
 Optional hook pairs are `Load/Unload`, `Init/Shutdown`, and `Activate/Deactivate`. Load takes `ComponentLoadingContext&` and returns `LifecycleResult` (succeeded, pending or failed). Its paired Unload returns void. Init/Activate take `ComponentContext&` and return a result; pending is rejected at these synchronous stages. Shutdown/Deactivate return void. A failure invokes the paired undo hook to roll back partially performed work. Load can be polled repeatedly, so it must retain its own in-progress operation state. Unload must synchronously cancel outstanding uses before returning.
 

@@ -44,7 +44,6 @@ TEST(EditorWorldSaving, SavedWorldsBuildWithTheAssetPipeline)
     const IO::AssetID worldID = file.m_artifacts.front().m_assetId;
 
     Framework::EntityWorld world;
-    ASSERT_TRUE(world.Components().Register<GameFramework::TransformComponent>());
     world.CreateRegistry(Uuid::Random());
 
     Commands::CommandHost host;

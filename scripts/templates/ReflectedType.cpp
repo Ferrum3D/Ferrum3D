@@ -69,7 +69,7 @@ namespace FE::Rtti
             "{{ type.qualified_name }}", kAttributes, kEnumNames, kEnumDisplayNames, kEnumValues);
 {%- else %}
         {%- if type.attributes|length > 0 %}
-        static constexpr auto kAttributeValues = {{ type.attributes|join(' + ') }};
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<{{ type.qualified_name }}>({{ type.attributes|join(' + ') }});
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
         {%- else %}
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
@@ -169,7 +169,7 @@ namespace {{ type.namespace }}
         };
 
         {%- if type.attributes|length > 0 %}
-        static constexpr auto kAttributeValues = {{ type.attributes|join(' + ') }};
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<{{ type.name }}>({{ type.attributes|join(' + ') }});
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
         {%- else %}
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};

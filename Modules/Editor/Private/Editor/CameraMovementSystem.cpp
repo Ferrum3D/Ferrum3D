@@ -6,12 +6,6 @@
 
 namespace FE::Editor
 {
-    void CameraMovementSystem::Init(Framework::EntityWorld& world)
-    {
-        world.Components().Register<CameraMovementComponent>({ true });
-    }
-
-
     void CameraMovementSystem::Update(Framework::EntityUpdateContext& context)
     {
         auto* input = context.m_world.FindService<Input::WorldInputService>();

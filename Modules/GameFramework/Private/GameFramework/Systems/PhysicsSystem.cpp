@@ -6,14 +6,6 @@
 
 namespace FE::GameFramework
 {
-    void PhysicsSystem::Init(Framework::EntityWorld& world)
-    {
-        world.Components().Register<TransformComponent>();
-        world.Components().Register<NonUniformScaleComponent>();
-        world.Components().Register<PhysicsBodyComponent>();
-    }
-
-
     void PhysicsSystem::FixedUpdate(Framework::EntityUpdateContext& context)
     {
         using namespace Framework;

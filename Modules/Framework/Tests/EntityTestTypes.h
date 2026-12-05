@@ -5,7 +5,7 @@
 
 namespace FE::Framework::Tests
 {
-    struct SpawnFromLoad final
+    struct FE_META(Framework::Component()) SpawnFromLoad final
     {
         static inline const EntityCollection* s_collection = nullptr;
         static inline festd::fixed_vector<MaterializationToken, 16> s_operations;
@@ -27,7 +27,7 @@ namespace FE::Framework::Tests
     };
 
 
-    struct ReferenceComponent final
+    struct FE_META(Framework::Component()) ReferenceComponent final
     {
         EntityReference m_internal;
         EntityReference m_external;
@@ -37,7 +37,7 @@ namespace FE::Framework::Tests
     };
 
 
-    struct Number final
+    struct FE_META(Framework::Component()) Number final
     {
         int32_t m_value = 0;
 
@@ -103,7 +103,7 @@ namespace FE::Framework::Tests
     };
 
 
-    struct Hook final
+    struct FE_META(Framework::Component()) Hook final
     {
         static inline festd::vector<int32_t> s_trace;
         static inline int32_t s_pending = 0;
@@ -158,7 +158,7 @@ namespace FE::Framework::Tests
     };
 
 
-    struct CollectionAssets final
+    struct FE_META(Framework::Component()) CollectionAssets final
     {
         IO::Link<AssetComponent> m_hard;
         IO::Link<Number, IO::DependencyKind::kSoft> m_soft;
@@ -186,6 +186,23 @@ namespace FE::Framework::Tests
     };
 
 
+    struct FE_META(Framework::Component()) CompanionOwner final
+    {
+        int32_t m_value = 0;
+
+        FE_RTTI_Reflect("A2C98C65-009E-48A2-ABE2-3F2040D66A28");
+        FE_RTTI_Serialize();
+    };
+
+
+    struct FE_META(Framework::Component::RuntimeCompanionOf<CompanionOwner>()) OwnerCompanion final
+    {
+        int32_t m_value = 5;
+
+        FE_RTTI_Reflect("958879FD-EDFC-4D59-9A26-AD92CE3AB145");
+    };
+
+
     struct SnapshotSystem : WorldSystem
     {
         FE_RTTI("99CE9EB1-35B8-4CC5-8586-66EECF15FE12");
@@ -205,8 +222,6 @@ namespace FE::Framework::Tests
 
         void Init(EntityWorld& world) override
         {
-            world.Components().Register<Number>();
-            world.Components().Register<ReferenceComponent>();
             world.Components().Register<Extra>({ true });
             world.Components().AddRuntimeCompanion<Number, Extra>();
         }

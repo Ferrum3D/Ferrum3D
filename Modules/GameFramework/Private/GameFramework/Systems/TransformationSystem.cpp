@@ -130,11 +130,6 @@ namespace FE::GameFramework
 
     void TransformationSystem::Init(Framework::EntityWorld& world)
     {
-        world.Components().Register<TransformComponent>();
-        world.Components().Register<NonUniformScaleComponent>();
-        world.Components().Register<DynamicTagComponent>();
-        world.Components().Register<WorldTransformComponent>({ true });
-        world.Components().AddRuntimeCompanion<TransformComponent, WorldTransformComponent>();
         world.SetReparentHandler(PrepareReparent);
         m_changes = {};
     }

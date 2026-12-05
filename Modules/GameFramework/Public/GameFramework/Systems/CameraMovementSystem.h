@@ -24,7 +24,6 @@ namespace FE::GameFramework
     {
         FE_RTTI("9A548BD5-6768-49BC-9FE6-77F418F8C9C5");
 
-        void Init(Framework::EntityWorld& world) override;
         void Update(Framework::EntityUpdateContext& context) override;
     };
 } // namespace FE::GameFramework

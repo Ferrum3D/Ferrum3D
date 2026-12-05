@@ -33,10 +33,8 @@ namespace FE::GameFramework
     } // namespace
 
 
-    void LightSystem::Init(Framework::EntityWorld& world)
+    void LightSystem::Init(Framework::EntityWorld&)
     {
-        world.Components().Register<PointLightComponent>();
-        world.Components().Register<SpotLightComponent>();
         m_pointChanges = {};
         m_spotChanges = {};
     }

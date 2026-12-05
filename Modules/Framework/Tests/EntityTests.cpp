@@ -2077,7 +2077,6 @@ TEST_F(WorldFixture, CascadeOrderRebuildsAfterReparentAndSlotReuse)
 
 TEST_F(WorldFixture, RuntimeInitializationsAndActivationsAreLimitedTo32Entities)
 {
-    m_world.Components().Register<Hook>();
     EntityCommandList commands(m_world);
     for (uint32_t i = 0; i < 80; ++i)
     {
@@ -2186,4 +2185,31 @@ TEST_F(WorldFixture, PendingReplacementsAreVisibleUntilTheyBecomeActive)
     ASSERT_TRUE(m_world.CommitBootstrap());
     EXPECT_EQ(m_world.FindPendingComponent(entity, Rtti::GetTypeID<AssetComponent>()), nullptr);
     EXPECT_EQ(entity.FindComponent<const AssetComponent>()->m_hard.GetAssetID(), kOther);
+}
+
+
+TEST_F(WorldFixture, ComponentAttributeRegistersTypesAndCompanionsInEveryWorld)
+{
+    const EntityComponentInfo* owner = m_world.Components().Find(Rtti::GetTypeID<CompanionOwner>());
+    const EntityComponentInfo* companion = m_world.Components().Find(Rtti::GetTypeID<OwnerCompanion>());
+    const EntityComponentInfo* hook = m_world.Components().Find(Rtti::GetTypeID<Hook>());
+    ASSERT_NE(owner, nullptr);
+    ASSERT_NE(companion, nullptr);
+    ASSERT_NE(hook, nullptr);
+    EXPECT_EQ(m_world.Components().Find(Rtti::GetTypeID<MoveOnly>()), nullptr);
+
+    EXPECT_FALSE(owner->m_policy.m_transient);
+    EXPECT_TRUE(companion->m_policy.m_transient);
+    ASSERT_EQ(owner->m_runtimeCompanions.size(), 1);
+    EXPECT_EQ(owner->m_runtimeCompanions[0], Rtti::GetTypeID<OwnerCompanion>());
+    EXPECT_NE(hook->m_load, nullptr);
+    EXPECT_NE(hook->m_activate, nullptr);
+
+    Entity& entity = Spawn();
+    EntityCommandList commands(m_world);
+    commands.AddComponent(entity.GetID(), CompanionOwner{ 3 });
+    m_world.Submit(std::move(commands));
+    ASSERT_TRUE(m_world.CommitBootstrap());
+    ASSERT_NE(entity.FindComponent<const OwnerCompanion>(), nullptr);
+    EXPECT_EQ(entity.FindComponent<const OwnerCompanion>()->m_value, 5);
 }

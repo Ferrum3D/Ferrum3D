@@ -548,7 +548,7 @@ namespace FE::Cli::Tests
             0xb2, 0x1f, 0xb1, 0x3e, 0x51, 0xae, 0x48, 0x94, 0x95, 0xb8, 0x2d, 0x57, 0x0b, 0xf1, 0xf8, 0xe3, // FE::Cli::Extension
             0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4, 0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
         };
-        static constexpr auto kAttributeValues = Cli::Extends("FE::Cli::Tests::Build");
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<BuildExtension>(Cli::Extends("FE::Cli::Tests::Build"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr auto kAttributeValues_m_verbose = Cli::Description("Print every built product");
@@ -1087,8 +1087,8 @@ namespace FE::Cli::Tests
             0x0f, 0x01, 0xe8, 0x27, 0xc9, 0xd9, 0x43, 0xf0, 0x89, 0x69, 0x47, 0xbf, 0x6d, 0x03, 0x5b, 0x82, // FE::Cli::Subcommand
             0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4, 0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
         };
-        static constexpr auto kAttributeValues =
-            Rtti::DisplayName("Build") + Cli::Parent("FE::Cli::Tests::TestParser") + Cli::Description("Build an asset");
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<Build>(
+            Rtti::DisplayName("Build") + Cli::Parent("FE::Cli::Tests::TestParser") + Cli::Description("Build an asset"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr auto kAttributeValues_m_help = Cli::Description("Print this help message");
@@ -1683,7 +1683,7 @@ namespace FE::Cli::Tests
             0xc3, 0xc4, 0x96, 0x54, 0xfe, 0x98, 0x4c, 0xe6, 0xb7, 0x59, 0x06, 0xd7, 0xef, 0x4e, 0xaa, 0x0f, // FE::Cli::Parser
             0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4, 0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
         };
-        static constexpr auto kAttributeValues = Cli::Description("Test command line");
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<TestParser>(Cli::Description("Test command line"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr auto kAttributeValues_m_help = Cli::Description("Print this help message");

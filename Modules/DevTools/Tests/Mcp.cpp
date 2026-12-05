@@ -18,7 +18,6 @@ namespace
 
         void SetUp() override
         {
-            ASSERT_TRUE(m_world.Components().Register<GameFramework::TransformComponent>());
             m_host.Attach(m_world);
         }
 

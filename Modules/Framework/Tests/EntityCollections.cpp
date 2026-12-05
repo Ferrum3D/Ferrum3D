@@ -26,8 +26,6 @@ namespace
         EntityCollection m_collection;
         void SetUp() override
         {
-            m_world.Components().Register<Number>();
-            m_world.Components().Register<ReferenceComponent>();
             EntityRecord parent;
             parent.m_uuid = kSource;
             parent.m_name = "Parent";
@@ -348,7 +346,6 @@ TEST(CollectionMaterialization, PendingDependenciesPreventPublicationAndCancelWi
 
 TEST_F(CollectionFixture, LifecycleCanQueueMoreSpawnsWithoutInvalidatingCurrentOperation)
 {
-    m_world.Components().Register<SpawnFromLoad>();
     EntityCollection triggered;
     EntityRecord record;
     record.m_uuid = Uuid::Random();

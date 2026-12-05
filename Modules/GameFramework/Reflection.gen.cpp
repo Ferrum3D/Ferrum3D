@@ -79,7 +79,8 @@ namespace FE::GameFramework
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_LIGHTBULB_ON_OUTLINE, Editor::IconTint::kLight);
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<PointLightComponent>(
+            Framework::Component() + Editor::Icon(FE_ICON_MD_LIGHTBULB_ON_OUTLINE, Editor::IconTint::kLight));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr auto kAttributeValues_m_parameters = Editor::Inline();
@@ -204,7 +205,8 @@ namespace FE::GameFramework
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_AXIS_ARROW);
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<WorldTransformComponent>(
+            Framework::Component::RuntimeCompanionOf<TransformComponent>() + Editor::Icon(FE_ICON_MD_AXIS_ARROW));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_world = {};
@@ -296,7 +298,8 @@ namespace FE::GameFramework
             0xbb, 0x0b, 0xdf, 0xfe, 0xf2, 0x6a, 0x4e, 0x94,
             0x8a, 0x9c, 0xb8, 0x58, 0x84, 0x75, 0xd1, 0x96, // FE::Framework::WorldService
         };
-        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_VIDEO_3D);
+        static constexpr auto kAttributeValues =
+            Rtti::BindAttributes<WorldGraphicsSceneService>(Editor::Icon(FE_ICON_MD_VIDEO_3D));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static const festd::array<Rtti::FieldInfo, 0> kFields = {};
@@ -455,7 +458,8 @@ namespace FE::GameFramework
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_ATOM, Editor::IconTint::kPhysics);
+        static constexpr auto kAttributeValues =
+            Rtti::BindAttributes<PhysicsShapeAsset>(Editor::Icon(FE_ICON_MD_ATOM, Editor::IconTint::kPhysics));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_type = {};
@@ -602,7 +606,8 @@ namespace FE::GameFramework
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_PAN);
+        static constexpr auto kAttributeValues =
+            Rtti::BindAttributes<CameraMovementComponent>(Framework::Component() + Editor::Icon(FE_ICON_MD_PAN));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_moveAction = {};
@@ -749,7 +754,8 @@ namespace FE::GameFramework
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_CAMERA, Editor::IconTint::kCamera);
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<CameraComponent>(
+            Framework::Component() + Editor::Icon(FE_ICON_MD_CAMERA, Editor::IconTint::kCamera));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_view = {};
@@ -1081,7 +1087,8 @@ namespace FE::GameFramework
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_CUBE_OUTLINE);
+        static constexpr auto kAttributeValues =
+            Rtti::BindAttributes<MeshComponent>(Framework::Component() + Editor::Icon(FE_ICON_MD_CUBE_OUTLINE));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_model = {};
@@ -1243,7 +1250,8 @@ namespace FE::GameFramework
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_MOTION_PLAY_OUTLINE);
+        static constexpr auto kAttributeValues =
+            Rtti::BindAttributes<DynamicTagComponent>(Framework::Component() + Editor::Icon(FE_ICON_MD_MOTION_PLAY_OUTLINE));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static const festd::array<Rtti::FieldInfo, 0> kFields = {};
@@ -1349,7 +1357,8 @@ namespace FE::GameFramework
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_SPOTLIGHT_BEAM, Editor::IconTint::kLight);
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<SpotLightComponent>(
+            Framework::Component() + Editor::Icon(FE_ICON_MD_SPOTLIGHT_BEAM, Editor::IconTint::kLight));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr auto kAttributeValues_m_parameters = Editor::Inline();
@@ -1580,7 +1589,8 @@ namespace FE::GameFramework
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_TUNE);
+        static constexpr auto kAttributeValues =
+            Rtti::BindAttributes<PostProcessComponent>(Framework::Component() + Editor::Icon(FE_ICON_MD_TUNE));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_profile = {};
@@ -1697,7 +1707,8 @@ namespace FE::GameFramework
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_ATOM, Editor::IconTint::kPhysics);
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<PhysicsBodyComponent>(
+            Framework::Component() + Editor::Icon(FE_ICON_MD_ATOM, Editor::IconTint::kPhysics));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_shapes = {};
@@ -2074,7 +2085,8 @@ namespace FE::GameFramework
             0xbb, 0x0b, 0xdf, 0xfe, 0xf2, 0x6a, 0x4e, 0x94,
             0x8a, 0x9c, 0xb8, 0x58, 0x84, 0x75, 0xd1, 0x96, // FE::Framework::WorldService
         };
-        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_ATOM, Editor::IconTint::kPhysics);
+        static constexpr auto kAttributeValues =
+            Rtti::BindAttributes<WorldPhysicsService>(Editor::Icon(FE_ICON_MD_ATOM, Editor::IconTint::kPhysics));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static const festd::array<Rtti::FieldInfo, 0> kFields = {};
@@ -2256,7 +2268,8 @@ namespace FE::GameFramework
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_AXIS_ARROW);
+        static constexpr auto kAttributeValues =
+            Rtti::BindAttributes<TransformComponent>(Framework::Component() + Editor::Icon(FE_ICON_MD_AXIS_ARROW));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_local = {};
@@ -2373,7 +2386,8 @@ namespace FE::GameFramework
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_CUBE_SCAN);
+        static constexpr auto kAttributeValues =
+            Rtti::BindAttributes<PostProcessVolumeComponent>(Framework::Component() + Editor::Icon(FE_ICON_MD_CUBE_SCAN));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_halfExtent = {};
@@ -2621,7 +2635,8 @@ namespace FE::GameFramework
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_RESIZE);
+        static constexpr auto kAttributeValues =
+            Rtti::BindAttributes<NonUniformScaleComponent>(Framework::Component() + Editor::Icon(FE_ICON_MD_RESIZE));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_scale = {};
@@ -2840,7 +2855,7 @@ namespace FE::GameFramework
             0xbb, 0x0b, 0xdf, 0xfe, 0xf2, 0x6a, 0x4e, 0x94,
             0x8a, 0x9c, 0xb8, 0x58, 0x84, 0x75, 0xd1, 0x96, // FE::Framework::WorldService
         };
-        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_DATABASE);
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<WorldStreamingService>(Editor::Icon(FE_ICON_MD_DATABASE));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static const festd::array<Rtti::FieldInfo, 0> kFields = {};

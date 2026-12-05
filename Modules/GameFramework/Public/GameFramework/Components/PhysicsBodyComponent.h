@@ -16,7 +16,7 @@ namespace FE::GameFramework
 
 
     //! @brief Rigid body at a transform root. Collision scale is baked at activation; replace the body to rebuild it.
-    struct FE_META(Editor::Icon(FE_ICON_MD_ATOM, Editor::IconTint::kPhysics)) PhysicsBodyComponent final
+    struct FE_META(Framework::Component() + Editor::Icon(FE_ICON_MD_ATOM, Editor::IconTint::kPhysics)) PhysicsBodyComponent final
     {
         festd::vector<PhysicsBodyShape> m_shapes;
         PhysicsMotionType m_motionType = PhysicsMotionType::kDynamic;

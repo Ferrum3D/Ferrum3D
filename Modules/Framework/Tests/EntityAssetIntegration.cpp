@@ -84,7 +84,6 @@ TEST_F(CollectionAssetsIntegration, ImportedDefinitionsReleaseWhileNestedRuntime
         IO::AssetManager::Shutdown();
     });
     EntityWorld world;
-    world.Components().Register<CollectionAssets>();
     auto& registry = world.CreateRegistry();
     const auto first = world.SpawnCollection(registry, definitionId);
     const auto second = world.SpawnCollection(registry, definitionId);
@@ -135,7 +134,6 @@ TEST_F(CollectionAssetsIntegration, PersistentAssetDuplicateCancellationAndReloa
         IO::AssetManager::Shutdown();
     });
     EntityWorld world;
-    world.Components().Register<Number>();
     auto& registry = world.CreateRegistry();
     auto canceled = world.LoadPlacement(registry, placementId);
     EXPECT_EQ(canceled, world.LoadPlacement(registry, placementId));
@@ -251,7 +249,6 @@ TEST_F(CollectionAssetsIntegration, WorldAndConcreteSnapshotRoundTripThroughDefa
     auto worldRequest = IO::AssetManager::LoadAsset(IO::Link<EntityWorldAsset>(worldId));
     load(worldRequest);
     EntityWorld world;
-    world.Components().Register<Number>();
     {
         const auto value = IO::AssetHandle<EntityWorldAsset>(worldRequest.GetAssetSlot()).Read();
         ASSERT_TRUE(value);
@@ -267,7 +264,6 @@ TEST_F(CollectionAssetsIntegration, WorldAndConcreteSnapshotRoundTripThroughDefa
     auto snapshotRequest = IO::AssetManager::LoadAsset(IO::Link<EntityWorldSnapshotAsset>(snapshotId));
     load(snapshotRequest);
     EntityWorld restored;
-    restored.Components().Register<Number>();
     {
         const auto value = IO::AssetHandle<EntityWorldSnapshotAsset>(snapshotRequest.GetAssetSlot()).Read();
         ASSERT_TRUE(value);

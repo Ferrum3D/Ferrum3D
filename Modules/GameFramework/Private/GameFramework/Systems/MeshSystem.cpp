@@ -7,9 +7,8 @@
 
 namespace FE::GameFramework
 {
-    void MeshSystem::Init(Framework::EntityWorld& world)
+    void MeshSystem::Init(Framework::EntityWorld&)
     {
-        world.Components().Register<MeshComponent>();
         m_modelChanges = {};
         m_transformChanges = {};
     }

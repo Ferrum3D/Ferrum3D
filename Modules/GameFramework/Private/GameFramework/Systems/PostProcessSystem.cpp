@@ -6,9 +6,8 @@
 
 namespace FE::GameFramework
 {
-    void PostProcessSystem::Init(Framework::EntityWorld& world)
+    void PostProcessSystem::Init(Framework::EntityWorld&)
     {
-        world.Components().Register<PostProcessVolumeComponent>();
         m_changes = {};
         m_transformChanges = {};
     }

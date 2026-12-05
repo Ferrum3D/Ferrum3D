@@ -207,7 +207,8 @@ namespace FE::Framework::Tests
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<Number>(Framework::Component());
+        static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_value = {};
 
@@ -496,7 +497,8 @@ namespace FE::Framework::Tests
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<CollectionAssets>(Framework::Component());
+        static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_hard = {};
 
@@ -622,7 +624,8 @@ namespace FE::Framework::Tests
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<Hook>(Framework::Component());
+        static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_label = {};
 
@@ -1010,7 +1013,8 @@ namespace FE::Framework::Tests
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<ReferenceComponent>(Framework::Component());
+        static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_internal = {};
 
@@ -1291,6 +1295,81 @@ namespace FE::Framework::Tests
 
 namespace FE::Framework::Tests
 {
+    const Rtti::TypeID OwnerCompanion::TypeID = Rtti::TypeID{
+        0x95, 0x88, 0x79, 0xfd, 0xed, 0xfc, 0x4d, 0x59, 0x9a, 0x26, 0xad, 0x92, 0xce, 0x3a, 0xb1, 0x45,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_958879fdedfc4d599a26ad92ce3ab145(OwnerCompanion* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
+                0x95, 0x88, 0x79, 0xfd, 0xed, 0xfc, 0x4d, 0x59,
+                0x9a, 0x26, 0xad, 0x92, 0xce, 0x3a, 0xb1, 0x45, // FE::Framework::Tests::OwnerCompanion (this type)
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_958879fdedfc4d599a26ad92ce3ab145()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& OwnerCompanion::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_958879fdedfc4d599a26ad92ce3ab145();
+    }
+
+    void OwnerCompanion::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_958879fdedfc4d599a26ad92ce3ab145();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0x95, 0x88, 0x79, 0xfd, 0xed, 0xfc, 0x4d, 0x59,
+            0x9a, 0x26, 0xad, 0x92, 0xce, 0x3a, 0xb1, 0x45, // FE::Framework::Tests::OwnerCompanion
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
+        static constexpr auto kAttributeValues =
+            Rtti::BindAttributes<OwnerCompanion>(Framework::Component::RuntimeCompanionOf<CompanionOwner>());
+        static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_value = {};
+
+        static const festd::array<Rtti::FieldInfo, 1> kFields = {
+            Rtti::ReflectionContext::CreateFieldInfo("m_value",
+                                                     &OwnerCompanion::m_value,
+                                                     kAttributes_m_value,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        };
+
+        context.ReflectClass<OwnerCompanion>(typeInstance,
+                                             Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                             "FE::Framework::Tests::OwnerCompanion",
+                                             kBaseClassTypeIDs,
+                                             kAttributes,
+                                             kFields,
+                                             Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return RTTI_TryCastImpl_958879fdedfc4d599a26ad92ce3ab145(static_cast<OwnerCompanion*>(instance), target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_958879fdedfc4d599a26ad92ce3ab145(&OwnerCompanion::Reflect);
+} // namespace FE::Framework::Tests
+
+
+namespace FE::Framework::Tests
+{
     const Rtti::TypeID SnapshotSystem::TypeID = Rtti::TypeID{
         0x99, 0xce, 0x9e, 0xb1, 0x35, 0xb8, 0x4c, 0xc5, 0x85, 0x86, 0x66, 0xee, 0xcf, 0x15, 0xfe, 0x12,
     };
@@ -1370,6 +1449,123 @@ namespace FE::Framework::Tests
     }
 
     static Rtti::TypeRegistrar GTypeRegistrar_99ce9eb135b84cc5858666eecf15fe12(&SnapshotSystem::Reflect);
+} // namespace FE::Framework::Tests
+
+
+namespace FE::Framework::Tests
+{
+    const Rtti::TypeID CompanionOwner::TypeID = Rtti::TypeID{
+        0xa2, 0xc9, 0x8c, 0x65, 0x00, 0x9e, 0x48, 0xa2, 0xab, 0xe2, 0x3f, 0x20, 0x40, 0xd6, 0x6a, 0x28,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_a2c98c65009e48a2abe23f2040d66a28(CompanionOwner* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
+                0xa2, 0xc9, 0x8c, 0x65, 0x00, 0x9e, 0x48, 0xa2,
+                0xab, 0xe2, 0x3f, 0x20, 0x40, 0xd6, 0x6a, 0x28, // FE::Framework::Tests::CompanionOwner (this type)
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_a2c98c65009e48a2abe23f2040d66a28()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& CompanionOwner::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_a2c98c65009e48a2abe23f2040d66a28();
+    }
+
+    void CompanionOwner::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_a2c98c65009e48a2abe23f2040d66a28();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0xa2, 0xc9, 0x8c, 0x65, 0x00, 0x9e, 0x48, 0xa2,
+            0xab, 0xe2, 0x3f, 0x20, 0x40, 0xd6, 0x6a, 0x28, // FE::Framework::Tests::CompanionOwner
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<CompanionOwner>(Framework::Component());
+        static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_value = {};
+
+        static const festd::array<Rtti::FieldInfo, 1> kFields = {
+            Rtti::ReflectionContext::CreateFieldInfo("m_value",
+                                                     &CompanionOwner::m_value,
+                                                     kAttributes_m_value,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        };
+
+        context.ReflectClass<CompanionOwner>(typeInstance,
+                                             Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                             "FE::Framework::Tests::CompanionOwner",
+                                             kBaseClassTypeIDs,
+                                             kAttributes,
+                                             kFields,
+                                             Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return RTTI_TryCastImpl_a2c98c65009e48a2abe23f2040d66a28(static_cast<CompanionOwner*>(instance), target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_a2c98c65009e48a2abe23f2040d66a28(&CompanionOwner::Reflect);
+
+    FE::Serialization::ResultCode CompanionOwner::Serialize(FE::Serialization::SerializationContext& context) const
+    {
+        if (auto object = context.BeginObject())
+        {
+            object.Field("m_value", m_value);
+        }
+
+        return context.GetResultCode();
+    }
+
+    FE::Serialization::ResultCode CompanionOwner::Deserialize(FE::Serialization::DeserializationContext& context)
+    {
+        if (auto object = context.BeginObject())
+        {
+            object.Field("m_value", m_value);
+        }
+
+        return context.GetResultCode();
+    }
+
+    uint64_t CompanionOwner::RTTI_GetSerializationSchemaHash()
+    {
+        static const uint64_t kHash = [] {
+            static constexpr uint8_t kTypeIDBytes[] = {
+                0xa2, 0xc9, 0x8c, 0x65, 0x00, 0x9e, 0x48, 0xa2, 0xab, 0xe2, 0x3f, 0x20, 0x40, 0xd6, 0x6a, 0x28,
+            };
+            FE::Hasher hasher;
+            hasher.Update(kTypeIDBytes, sizeof(kTypeIDBytes));
+            hasher.Update("m_value", 7);
+            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_value)>());
+            hasher.Update(0);
+            return hasher.Finalize();
+        }();
+
+        return kHash;
+    }
+
+    uint32_t CompanionOwner::RTTI_GetSerializationVersion()
+    {
+        return 0;
+    }
+
 } // namespace FE::Framework::Tests
 
 
@@ -1494,7 +1690,8 @@ namespace FE::Framework::Tests
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<SpawnFromLoad>(Framework::Component());
+        static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static const festd::array<Rtti::FieldInfo, 0> kFields = {};
 

@@ -16,7 +16,7 @@ namespace FE::GameFramework
 
 
     //! @brief Authored mesh assets; copying and serialization exclude scene membership.
-    struct FE_META(Editor::Icon(FE_ICON_MD_CUBE_OUTLINE)) MeshComponent final
+    struct FE_META(Framework::Component() + Editor::Icon(FE_ICON_MD_CUBE_OUTLINE)) MeshComponent final
     {
         //! @brief Hard model dependency whose mesh products supply geometry.
         IO::Link<Graphics::ModelAsset> m_model;

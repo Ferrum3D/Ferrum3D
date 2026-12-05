@@ -108,7 +108,6 @@ TEST(EntityWorldAssets, RestoredPlacementDoesNotRespawnDeletedSourceRows)
     EntityWorldSnapshotAsset snapshot;
     {
         EntityWorld world;
-        world.Components().Register<Number>();
         auto& registry = world.CreateRegistry(registryKey);
         const auto operation = world.LoadPlacement(registry, placementId, placement, collection);
         ASSERT_TRUE(world.CommitBootstrap());
@@ -120,7 +119,6 @@ TEST(EntityWorldAssets, RestoredPlacementDoesNotRespawnDeletedSourceRows)
         EXPECT_EQ(world.GetMaterializationStatus(operation).m_state, MaterializationState::kReady);
     }
     EntityWorld restored;
-    restored.Components().Register<Number>();
     ASSERT_TRUE(restored.RestoreSnapshot(snapshot));
     ASSERT_TRUE(restored.CommitBootstrap());
     EXPECT_EQ(restored.GetEntityCount(), 2);

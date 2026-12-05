@@ -10,7 +10,7 @@ namespace FE::GameFramework
 
 
     //! @brief Perspective settings; copying and serialization exclude camera View ownership.
-    struct FE_META(Editor::Icon(FE_ICON_MD_CAMERA, Editor::IconTint::kCamera)) CameraComponent final
+    struct FE_META(Framework::Component() + Editor::Icon(FE_ICON_MD_CAMERA, Editor::IconTint::kCamera)) CameraComponent final
     {
         //! @brief View created during initialization and retained until shutdown.
         FE_SKIP_SERIALIZING Rc<Graphics::View> m_view;

@@ -1669,7 +1669,8 @@ namespace FE::Graphics
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_PACKAGE_VARIANT);
+        static constexpr auto kAttributeValues =
+            Rtti::BindAttributes<ShaderPackageAsset>(Editor::Icon(FE_ICON_MD_PACKAGE_VARIANT));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_mounts = {};
@@ -3842,7 +3843,8 @@ namespace FE::Graphics
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_SHAPE, Editor::IconTint::kMesh);
+        static constexpr auto kAttributeValues =
+            Rtti::BindAttributes<ModelAsset>(Editor::Icon(FE_ICON_MD_SHAPE, Editor::IconTint::kMesh));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_meshes = {};
@@ -4744,7 +4746,7 @@ namespace FE::Graphics
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_PACKAGE_VARIANT);
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<ShaderCacheAsset>(Editor::Icon(FE_ICON_MD_PACKAGE_VARIANT));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_shaders = {};
@@ -4877,7 +4879,8 @@ namespace FE::Graphics
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_CUBE_OUTLINE, Editor::IconTint::kMesh);
+        static constexpr auto kAttributeValues =
+            Rtti::BindAttributes<MeshAsset>(Editor::Icon(FE_ICON_MD_CUBE_OUTLINE, Editor::IconTint::kMesh));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_vertexStride = {};
@@ -5044,7 +5047,8 @@ namespace FE::Graphics
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_SPHERE, Editor::IconTint::kMaterial);
+        static constexpr auto kAttributeValues =
+            Rtti::BindAttributes<MaterialInstanceAsset>(Editor::Icon(FE_ICON_MD_SPHERE, Editor::IconTint::kMaterial));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_material = {};
@@ -8590,7 +8594,8 @@ namespace FE::Graphics
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_IMAGE, Editor::IconTint::kTexture);
+        static constexpr auto kAttributeValues =
+            Rtti::BindAttributes<TextureAsset>(Editor::Icon(FE_ICON_MD_IMAGE, Editor::IconTint::kTexture));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_desc = {};
@@ -9909,7 +9914,8 @@ namespace FE::Graphics
         };
 
         static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
-        static constexpr auto kAttributeValues = Editor::Icon(FE_ICON_MD_SPHERE, Editor::IconTint::kMaterial);
+        static constexpr auto kAttributeValues =
+            Rtti::BindAttributes<MaterialAsset>(Editor::Icon(FE_ICON_MD_SPHERE, Editor::IconTint::kMaterial));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_name = {};

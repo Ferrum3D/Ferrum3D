@@ -6,10 +6,8 @@
 
 namespace FE::GameFramework
 {
-    void CameraSystem::Init(Framework::EntityWorld& world)
+    void CameraSystem::Init(Framework::EntityWorld&)
     {
-        world.Components().Register<CameraComponent>();
-        world.Components().Register<PostProcessComponent>();
         m_postProcessChanges = {};
         m_changes = {};
     }

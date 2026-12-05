@@ -25,8 +25,6 @@ namespace
 
         void SetUp() override
         {
-            ASSERT_TRUE(m_world.Components().Register<TransformComponent>());
-            ASSERT_TRUE(m_world.Components().Register<NonUniformScaleComponent>());
             m_host.Attach(m_world);
         }
 

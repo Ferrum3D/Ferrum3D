@@ -7,7 +7,7 @@
 namespace FE::GameFramework
 {
     //! Camera-owned defaults and execution order. Scene volumes only override modules in this list.
-    struct FE_META(Editor::Icon(FE_ICON_MD_TUNE)) PostProcessComponent final
+    struct FE_META(Framework::Component() + Editor::Icon(FE_ICON_MD_TUNE)) PostProcessComponent final
     {
         FE_RTTI_Reflect("9D9E33AD-6E92-4A6A-96CA-A563A067B4C4");
         FE_RTTI_Serialize();
@@ -17,7 +17,7 @@ namespace FE::GameFramework
     };
 
 
-    struct FE_META(Editor::Icon(FE_ICON_MD_CUBE_SCAN)) PostProcessVolumeComponent final
+    struct FE_META(Framework::Component() + Editor::Icon(FE_ICON_MD_CUBE_SCAN)) PostProcessVolumeComponent final
     {
         FE_RTTI_Reflect("D0AEC669-B299-4299-8FF4-2B85EC465F4A");
         FE_RTTI_Serialize();

@@ -85,7 +85,37 @@ namespace FE::Rtti
                 result[index++] = Attribute{ .m_typeNameHash = TypeNameHash<T>, .m_value = &value };
             }
         }
+
+
+        template<class TType, class T>
+        constexpr auto BindMetaAttribute(const T& value)
+        {
+            if constexpr (kIsMetaAttributeList<T>)
+            {
+                const auto left = BindMetaAttribute<TType>(value.m_left);
+                const auto right = BindMetaAttribute<TType>(value.m_right);
+                return MetaAttributeList<std::remove_cv_t<decltype(left)>, std::remove_cv_t<decltype(right)>>(left, right);
+            }
+            else if constexpr (requires { value.template Bind<TType>(); })
+            {
+                return value.template Bind<TType>();
+            }
+            else
+            {
+                return value;
+            }
+        }
     } // namespace Internal
+
+
+    //! @brief Replace each attribute that provides `Bind<TType>()` with the value it returns for the reflected type.
+    //!
+    //! This lets an attribute capture type-dependent data, such as function pointers instantiated for TType.
+    template<class TType, class T>
+    [[nodiscard]] constexpr auto BindAttributes(const T& values)
+    {
+        return Internal::BindMetaAttribute<TType>(values);
+    }
 
 
     template<class T>

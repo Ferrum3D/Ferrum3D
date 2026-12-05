@@ -207,8 +207,9 @@ namespace FE::FerrumCli
             0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4,
             0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
         };
-        static constexpr auto kAttributeValues = Cli::Parent("FE::FerrumCli::CommandLine") + Cli::Name("run")
-            + Cli::Description("Run the game; the default command of a project");
+        static constexpr auto kAttributeValues =
+            Rtti::BindAttributes<RunCommand>(Cli::Parent("FE::FerrumCli::CommandLine") + Cli::Name("run")
+                                             + Cli::Description("Run the game; the default command of a project"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static const festd::array<Rtti::FieldInfo, 0> kFields = {};
@@ -299,7 +300,7 @@ namespace FE::FerrumCli
             0xb2, 0x1f, 0xb1, 0x3e, 0x51, 0xae, 0x48, 0x94, 0x95, 0xb8, 0x2d, 0x57, 0x0b, 0xf1, 0xf8, 0xe3, // FE::Cli::Extension
             0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4, 0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
         };
-        static constexpr auto kAttributeValues = Cli::Extends("FE::FerrumCli::Command");
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<HelpOption>(Cli::Extends("FE::FerrumCli::Command"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr auto kAttributeValues_m_help = Cli::Description("Print this help message");
@@ -398,7 +399,8 @@ namespace FE::FerrumCli
             0xb2, 0x1f, 0xb1, 0x3e, 0x51, 0xae, 0x48, 0x94, 0x95, 0xb8, 0x2d, 0x57, 0x0b, 0xf1, 0xf8, 0xe3, // FE::Cli::Extension
             0x01, 0xdd, 0xd1, 0x16, 0xd0, 0x90, 0x49, 0xe4, 0x98, 0xb9, 0x41, 0x00, 0xcf, 0xb5, 0x05, 0x09, // FE::Cli::Command
         };
-        static constexpr auto kAttributeValues = Cli::Extends("FE::FerrumCli::Launch") + Cli::Description("Launch options");
+        static constexpr auto kAttributeValues =
+            Rtti::BindAttributes<LaunchOptions>(Cli::Extends("FE::FerrumCli::Launch") + Cli::Description("Launch options"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr auto kAttributeValues_m_world =
