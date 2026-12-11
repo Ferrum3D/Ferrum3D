@@ -1,3 +1,4 @@
+#include <Core/IO/Path.h>
 #include <DevTools/DevClient.h>
 #include <imgui.h>
 
@@ -6,7 +7,7 @@ namespace FE::Commands
     DevClientExtension::DevClientExtension(const ScriptHostDesc& desc)
         : m_scripts(m_commands, MakeDesc(desc))
     {
-        m_console.SetHistoryFile("console-history.txt");
+        m_console.SetHistoryFile(IO::Directory::GetExecutableDirectory() / "console-history.txt");
     }
 
 

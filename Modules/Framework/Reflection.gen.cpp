@@ -20,12 +20,138 @@
 #include <Framework/Input/Action.h>
 #include <Framework/Input/MappingTable.h>
 #include <Framework/Input/WorldInputService.h>
+#include <Framework/UI/FontAsset.h>
 
 
 namespace FE
 {
     void CallLinkerAnchor_Framework() {}
 } // namespace FE
+
+
+namespace FE::UI
+{
+    const Rtti::TypeID FontAsset::TypeID = Rtti::TypeID{
+        0x04, 0xc6, 0xd1, 0x4d, 0x03, 0x35, 0x4d, 0xe3, 0x95, 0xdd, 0x42, 0x22, 0xc9, 0x00, 0xdd, 0x89,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_04c6d14d03354de395dd4222c900dd89(FontAsset* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
+                0x04, 0xc6, 0xd1, 0x4d, 0x03, 0x35, 0x4d, 0xe3,
+                0x95, 0xdd, 0x42, 0x22, 0xc9, 0x00, 0xdd, 0x89, // FE::UI::FontAsset (this type)
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_04c6d14d03354de395dd4222c900dd89()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& FontAsset::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_04c6d14d03354de395dd4222c900dd89();
+    }
+
+    void* FE_VECTORCALL FontAsset::RTTI_TryCast(const Rtti::TypeID typeID)
+    {
+        return RTTI_TryCastImpl_04c6d14d03354de395dd4222c900dd89(this, typeID);
+    }
+
+    const void* FE_VECTORCALL FontAsset::RTTI_TryCast(const Rtti::TypeID typeID) const
+    {
+        return RTTI_TryCastImpl_04c6d14d03354de395dd4222c900dd89(const_cast<FontAsset*>(this), typeID);
+    }
+    void FontAsset::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_04c6d14d03354de395dd4222c900dd89();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0x04, 0xc6, 0xd1, 0x4d, 0x03, 0x35, 0x4d, 0xe3, 0x95, 0xdd, 0x42, 0x22, 0xc9, 0x00, 0xdd, 0x89, // FE::UI::FontAsset
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
+        static constexpr auto kAttributeValues = Rtti::BindAttributes<FontAsset>(Editor::Icon(FE_ICON_MD_FORMAT_FONT));
+        static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_data = {};
+
+        static const festd::array<Rtti::FieldInfo, 1> kFields = {
+            Rtti::ReflectionContext::CreateFieldInfo("m_data",
+                                                     &FontAsset::m_data,
+                                                     kAttributes_m_data,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        };
+
+        context.ReflectClass<FontAsset>(typeInstance,
+                                        Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                        "FE::UI::FontAsset",
+                                        kBaseClassTypeIDs,
+                                        kAttributes,
+                                        kFields,
+                                        Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return static_cast<FontAsset*>(instance)->RTTI_TryCast(target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_04c6d14d03354de395dd4222c900dd89(&FontAsset::Reflect);
+
+    FE::Serialization::ResultCode FontAsset::Serialize(FE::Serialization::SerializationContext& context) const
+    {
+        if (auto object = context.BeginObject())
+        {
+            object.Field("m_data", m_data);
+        }
+
+        return context.GetResultCode();
+    }
+
+    FE::Serialization::ResultCode FontAsset::Deserialize(FE::Serialization::DeserializationContext& context)
+    {
+        if (auto object = context.BeginObject())
+        {
+            object.Field("m_data", m_data);
+        }
+
+        return context.GetResultCode();
+    }
+
+    uint64_t FontAsset::RTTI_GetSerializationSchemaHash()
+    {
+        static const uint64_t kHash = [] {
+            static constexpr uint8_t kTypeIDBytes[] = {
+                0x04, 0xc6, 0xd1, 0x4d, 0x03, 0x35, 0x4d, 0xe3, 0x95, 0xdd, 0x42, 0x22, 0xc9, 0x00, 0xdd, 0x89,
+            };
+            FE::Hasher hasher;
+            hasher.Update(kTypeIDBytes, sizeof(kTypeIDBytes));
+            hasher.Update("m_data", 6);
+            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_data)>());
+            hasher.Update(0);
+            return hasher.Finalize();
+        }();
+
+        return kHash;
+    }
+
+    uint32_t FontAsset::RTTI_GetSerializationVersion()
+    {
+        return 0;
+    }
+
+} // namespace FE::UI
 
 
 namespace FE::Input

@@ -84,8 +84,6 @@ namespace FE::GameSample
         project.m_name = "Ferrum3D - Game Sample";
         project.m_editorName = "Ferrum3D - Game Sample Editor";
         project.m_assetDirectory = FE_GAME_ASSET_DIRECTORY;
-        // Editor fonts and ImGui settings use paths relative to the sample build directory.
-        project.m_runtimeDirectory = FE_GAME_RUNTIME_DIRECTORY;
         project.m_world = kWorldAssetId;
         project.m_createGame = &CreateGame;
         project.m_reportSmoke = &ReportSmoke;

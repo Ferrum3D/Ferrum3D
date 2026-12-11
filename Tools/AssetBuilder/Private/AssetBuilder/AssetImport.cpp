@@ -49,12 +49,15 @@ namespace FE::AssetBuilder
             return ImportModel(sourcePath, sourceReference, sourceRoot, assetFilePath);
         if (sourceView.extension() == ".dds")
             return ImportTexture(sourcePath, sourceReference, assetFilePath);
+        if (sourceView.extension() == ".ttf" || sourceView.extension() == ".otf")
+            return ImportFont(sourcePath, sourceReference, assetFilePath);
         if (sourceView.extension() == ".luau" && sourceView.stem().ends_with(".mat"))
             return ImportMaterial(sourcePath, sourceReference, assetFilePath);
         if (sourceView.extension() == ".luau" && sourceView.stem().ends_with(".matinst"))
             return ImportMaterialInstance(sourcePath, sourceReference, assetFilePath);
 
-        Logger::LogError("Unsupported source '{}'. Expected .gltf, .glb, .dds, .mat.luau, or .matinst.luau", sourcePath);
+        Logger::LogError("Unsupported source '{}'. Expected .gltf, .glb, .dds, .ttf, .otf, .mat.luau, or .matinst.luau",
+                         sourcePath);
         return false;
     }
 } // namespace FE::AssetBuilder

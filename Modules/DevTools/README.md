@@ -100,7 +100,7 @@ return {
 
 The editor tags `viewport`, `hierarchy`, `inspector`, `console` and `popup` (a modal layer that blocks the others), sets the
 facts `selection.any`, `selection.single`, `selection.count`, `viewport.focused`, `viewport.hovered` and `world.canSave`, and
-loads `editor-keybindings.luau` from its working directory. It collects key events during its UI frame and dispatches them at
+loads `editor-keybindings.luau` from the directory of its executable. It collects key events during its UI frame and dispatches them at
 the next world safe point. Default bindings: Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z, Ctrl+S, Ctrl+O, `` ` `` (console) and Delete in
 the World panel and the viewport.
 
@@ -125,7 +125,7 @@ asset manager reloads the artifacts they replace.
 `Start` creates the pipe `\\.\pipe\ferrum-mcp-<pid>-<id>` and writes an instance file with its name and a random token to
 the server's instance directory; the first line a client sends must be the token. Edits by agents are history steps with
 `Source::kAgent`. The editor serves MCP when started with `ferrum editor --mcp`: its instance directory is
-`.ferrum/instances` in its working directory, and its `McpHost` captures the viewport with a `Graphics::Core::TextureReadback`,
+`.ferrum/instances` next to its executable, where `ferrum mcp` of the same project looks for it, and its `McpHost` captures the viewport with a `Graphics::Core::TextureReadback`,
 which `RenderRequest::AddView` schedules after the view, and encodes it with stb. Replies go only to the connection that
 sent the request; a client that disconnects before a script or screenshot finishes gets nothing, and the next client does
 not receive its replies. `ferrum mcp` is the stdio side for MCP clients: it finds the instance file of a running editor of

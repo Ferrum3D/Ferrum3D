@@ -8,6 +8,7 @@
 #include <Core/IO/MemoryStream.h>
 #include <Core/Serialization/BinarySerialization.h>
 #include <Core/Serialization/JsonSerialization.h>
+#include <Framework/UI/FontAsset.h>
 #include <Graphics/Assets/Assets.h>
 #include <Graphics/Assets/MaterialAssets.h>
 #include <Graphics/Assets/ShaderAssets.h>
@@ -88,6 +89,10 @@ namespace FE::AssetBuilder
             else if (artifact.m_assetTypeId == Rtti::GetTypeID<ShaderPackageAsset>())
             {
                 assetSchemaHash = Serialization::GetSchemaHash<ShaderPackageAsset>();
+            }
+            else if (artifact.m_assetTypeId == Rtti::GetTypeID<UI::FontAsset>())
+            {
+                assetSchemaHash = Serialization::GetSchemaHash<UI::FontAsset>();
             }
 
             if (assetSchemaHash != 0)

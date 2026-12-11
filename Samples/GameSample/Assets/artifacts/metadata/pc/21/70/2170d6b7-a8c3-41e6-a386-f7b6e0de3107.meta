@@ -1,0 +1,158 @@
+{
+    "$type": "BFCD80E4-DB85-41F2-B43D-F08EA62AA6EC",
+    "$typename": "FE::IO::ArtifactRecord",
+    "$version": 0,
+    "$schema": "0x4d3ae890a4a739c5",
+    "$value": {
+        "m_artifactId": "6782F8EF-E589-4FEF-ABA3-E2BDD16BA2EE",
+        "m_assetId": "2170D6B7-A8C3-41E6-A386-F7B6E0DE3107",
+        "m_assetTypeId": "04C6D14D-0335-4DE3-95DD-4222C900DD89",
+        "m_payloads": [
+            {
+                "m_resolvedDataSource": {
+                    "m_filePath": "",
+                    "m_byteOffset": 0,
+                    "m_byteSize": 256008
+                },
+                "m_chunks": [
+                    {
+                        "m_offsetInPayload": 0,
+                        "m_compressedSize": 14084,
+                        "m_uncompressedSize": 262144,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 2438525881
+                        }
+                    },
+                    {
+                        "m_offsetInPayload": 14084,
+                        "m_compressedSize": 6369,
+                        "m_uncompressedSize": 262144,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 3123535567
+                        }
+                    },
+                    {
+                        "m_offsetInPayload": 20453,
+                        "m_compressedSize": 13412,
+                        "m_uncompressedSize": 262144,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 1523998301
+                        }
+                    },
+                    {
+                        "m_offsetInPayload": 33865,
+                        "m_compressedSize": 17943,
+                        "m_uncompressedSize": 262144,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 3687233480
+                        }
+                    },
+                    {
+                        "m_offsetInPayload": 51808,
+                        "m_compressedSize": 16356,
+                        "m_uncompressedSize": 262144,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 3902676497
+                        }
+                    },
+                    {
+                        "m_offsetInPayload": 68164,
+                        "m_compressedSize": 18137,
+                        "m_uncompressedSize": 262144,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 574610655
+                        }
+                    },
+                    {
+                        "m_offsetInPayload": 86301,
+                        "m_compressedSize": 21685,
+                        "m_uncompressedSize": 262144,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 401507248
+                        }
+                    },
+                    {
+                        "m_offsetInPayload": 107986,
+                        "m_compressedSize": 24796,
+                        "m_uncompressedSize": 262144,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 1926062993
+                        }
+                    },
+                    {
+                        "m_offsetInPayload": 132782,
+                        "m_compressedSize": 22252,
+                        "m_uncompressedSize": 262144,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 284679331
+                        }
+                    },
+                    {
+                        "m_offsetInPayload": 155034,
+                        "m_compressedSize": 19001,
+                        "m_uncompressedSize": 262144,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 4002544038
+                        }
+                    },
+                    {
+                        "m_offsetInPayload": 174035,
+                        "m_compressedSize": 26367,
+                        "m_uncompressedSize": 262144,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 4051269659
+                        }
+                    },
+                    {
+                        "m_offsetInPayload": 200402,
+                        "m_compressedSize": 23789,
+                        "m_uncompressedSize": 262144,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 1815664699
+                        }
+                    },
+                    {
+                        "m_offsetInPayload": 224191,
+                        "m_compressedSize": 14641,
+                        "m_uncompressedSize": 262144,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 3355186319
+                        }
+                    },
+                    {
+                        "m_offsetInPayload": 238832,
+                        "m_compressedSize": 14455,
+                        "m_uncompressedSize": 262144,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 1646768304
+                        }
+                    },
+                    {
+                        "m_offsetInPayload": 253287,
+                        "m_compressedSize": 2721,
+                        "m_uncompressedSize": 34804,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 1919965629
+                        }
+                    }
+                ]
+            }
+        ],
+        "m_dependencies": []
+    }
+}

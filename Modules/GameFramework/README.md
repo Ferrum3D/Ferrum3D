@@ -58,6 +58,11 @@ $depots = "Samples/GameSample/Assets;Modules/GameFramework/Assets;Modules/Graphi
 
 CMake does not cook assets.
 
+The UI fonts of the editor and of game debug windows are `UI::FontAsset`s in the same depot, under
+`Modules/GameFramework/Assets/Fonts` with their licenses: Inter, JetBrains Mono and the Nerd Fonts symbols merged into
+both. `Application` loads them by their well-known IDs once the catalog is open; a catalog without them
+falls back to the ImGui default font and logs a warning. Import another font with `ferrum import --asset <file>.ttf`.
+
 The editor camera belongs to a transient registry excluded from snapshots. Camera writes
 are declared ECS query accesses, so rendering updates after idle frames as well. A
 separate selection system queries rendered meshes and publishes visibility IDs for GPU

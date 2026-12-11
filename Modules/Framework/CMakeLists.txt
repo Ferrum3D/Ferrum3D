@@ -45,5 +45,3 @@ source_group(TREE "${CMAKE_CURRENT_LIST_DIR}" FILES ${TARGET_SOURCE_FILES})
 if(FE_BUILD_TESTS)
     add_subdirectory(Tests)
 endif()
-
-target_compile_definitions(FeFramework PRIVATE FE_UI_THIRD_PARTY_DIRECTORY="${FE_PROJECT_ROOT}/ThirdParty")

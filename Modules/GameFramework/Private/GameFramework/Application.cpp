@@ -7,6 +7,8 @@
 #include <Framework/Entities/WorldTimeService.h>
 #include <Framework/Input/WorldInputService.h>
 #include <Framework/Reflection.gen.h>
+#include <Framework/UI/FontAsset.h>
+#include <Framework/UI/Theme.h>
 #include <GameFramework/Application.h>
 #include <GameFramework/Reflection.gen.h>
 #include <GameFramework/Services/WorldGraphicsSceneService.h>
@@ -40,6 +42,42 @@ namespace FE::GameFramework
     {
         //! Shader package of the GameFramework module, matching its shader source directory.
         const IO::AssetID kGameFrameworkShaderPackageId{ "54E07397-A31B-4CE7-8CA5-B41778F14817" };
+
+        //! UI fonts of the GameFramework depot, indexed by UI::Font, followed by the icons merged into every font.
+        const IO::AssetID kFontAssetIds[] = {
+            IO::AssetID{ "2170D6B7-A8C3-41E6-A386-F7B6E0DE3107" }, // Inter Regular
+            IO::AssetID{ "DCA5A732-1208-4B18-83FC-6333B766877C" }, // Inter SemiBold
+            IO::AssetID{ "D3B141F5-49C0-4923-B1E6-009BAFB4083D" }, // JetBrains Mono Regular
+            IO::AssetID{ "5A76C0A7-A914-4079-8C39-7B13168E841A" }, // Symbols Nerd Font Mono
+        };
+
+        constexpr uint32_t kIconFontIndex = festd::to_underlying(UI::Font::kCount);
+        static_assert(std::size(kFontAssetIds) == kIconFontIndex + 1);
+
+
+        //! Catalogs need not contain every startup asset; a missing one is not requested.
+        [[nodiscard]] bool IsCataloged(const IO::AssetID assetId)
+        {
+            return IO::File::Exists(IO::ArtifactStore::ResolveMeta(assetId).m_filePath);
+        }
+
+
+        //! Startup assets are needed before the first frame, so the main thread ticks the asset manager until they are loaded.
+        void WaitForAssets(const festd::span<const IO::AssetRequest> requests)
+        {
+            for (uint32_t iteration = 0; iteration < 10000; ++iteration)
+            {
+                bool isCompleted = true;
+                for (const IO::AssetRequest& request : requests)
+                    isCompleted &= !request.IsValid() || request.IsCompleted();
+
+                if (isCompleted)
+                    return;
+
+                IO::AssetManager::Tick();
+                Threading::Sleep(1);
+            }
+        }
     } // namespace
 
 
@@ -95,6 +133,7 @@ namespace FE::GameFramework
         IO::AssetManager::RegisterStreamer(Rtti::GetTypeID<TextureAsset>(), m_textureStreamer);
         renderer.SetTextureStreamer(m_textureStreamer);
         LoadShaderAssets();
+        LoadFonts();
 
         m_viewport = m_device->CreateViewport(pool, graphicsQueue);
         m_viewport->Init(Core::ViewportDesc::Create(m_mainWindow->GetClientRect(), m_mainWindow->GetNativeHandle().m_value));
@@ -348,29 +387,66 @@ namespace FE::GameFramework
         for (const IO::AssetID assetId : assetIds)
         {
             // Catalogs without packages or a shader cache are valid; their shaders are compiled from the directories.
-            if (IO::File::Exists(IO::ArtifactStore::ResolveMeta(assetId).m_filePath))
+            if (IsCataloged(assetId))
                 m_shaderAssetRequests.push_back(IO::AssetManager::LoadAsset(assetId));
         }
 
         // Pipelines are compiled right after initialization, so the sources and precompiled shaders must be in place first.
-        for (uint32_t iteration = 0; iteration < 10000; ++iteration)
-        {
-            bool isCompleted = true;
-            for (const IO::AssetRequest& request : m_shaderAssetRequests)
-                isCompleted &= request.IsCompleted();
-
-            if (isCompleted)
-                break;
-
-            IO::AssetManager::Tick();
-            Threading::Sleep(1);
-        }
+        WaitForAssets(m_shaderAssetRequests);
 
         for (const IO::AssetRequest& request : m_shaderAssetRequests)
         {
             if (request.GetResult() != IO::AssetLoadResult::kSucceeded)
                 Logger::LogError("Failed to load shader asset: {}", request.GetError());
         }
+    }
+
+
+    void Application::LoadFonts()
+    {
+        FE_PROFILER_ZONE();
+
+        // The atlas copies the fonts, so the assets are only needed until UI::LoadFonts returns.
+        IO::AssetRequest requests[std::size(kFontAssetIds)];
+        for (uint32_t index = 0; index < std::size(kFontAssetIds); ++index)
+        {
+            if (IsCataloged(kFontAssetIds[index]))
+                requests[index] = IO::AssetManager::LoadAsset(kFontAssetIds[index], Rtti::GetTypeID<UI::FontAsset>());
+            else
+                Logger::LogWarning("UI font {} is not in the catalog; the default font is used instead", kFontAssetIds[index]);
+        }
+
+        WaitForAssets(requests);
+
+        IO::AssetRead<UI::FontAsset> fonts[std::size(kFontAssetIds)];
+        for (uint32_t index = 0; index < std::size(kFontAssetIds); ++index)
+        {
+            if (!requests[index].IsValid())
+                continue;
+
+            if (requests[index].GetResult() != IO::AssetLoadResult::kSucceeded)
+            {
+                Logger::LogError("Failed to load UI font {}: {}", kFontAssetIds[index], requests[index].GetError());
+                continue;
+            }
+
+            fonts[index] = IO::AssetHandle<UI::FontAsset>(requests[index].GetAssetSlot()).Read();
+        }
+
+        UI::FontSources sources;
+        for (uint32_t index = 0; index < std::size(kFontAssetIds); ++index)
+        {
+            if (!fonts[index])
+                continue;
+
+            const festd::span<const std::byte> data{ fonts[index]->m_data.data(), fonts[index]->m_data.size() };
+            if (index == kIconFontIndex)
+                sources.m_icons = data;
+            else
+                sources.m_fonts[index] = data;
+        }
+
+        UI::LoadFonts(sources);
     }
 
 

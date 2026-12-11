@@ -35,8 +35,8 @@ Agents can list and execute commands, run Luau, query the world, read the log an
 their edits are undoable steps of the editor history. They build assets by running `ferrum build` or `ferrum serve` beside the
 editor, which reloads the artifacts that change.
 
-Editor shortcuts are key bindings; `editor-keybindings.luau` in `cmake-build/<preset>/Samples/GameSample` (the editor's
-working directory) adds, replaces or removes them, see "Key bindings" in `Modules/DevTools/README.md`.
+Editor shortcuts are key bindings; `editor-keybindings.luau` next to `ferrum.exe` in `cmake-build/<preset>/GameSample/<config>`
+adds, replaces or removes them, see "Key bindings" in `Modules/DevTools/README.md`.
 
 Visibility rasterization, GBuffer evaluation and deferred compute shading are the default pipeline. Each stage has its own view module and exchanges targets through the FrameGraph blackboard. Transparent materials use a clustered forward pass after deferred lighting and before tonemapping. See [Stage 5 notes](../../VISIBILITY_BUFFER_STAGE5.md).
 
@@ -122,7 +122,7 @@ the world asset and rebuild it with FerrumCli.
 
 The "Culling" section toggles instance frustum and occlusion culling, meshlet frustum and occlusion culling, and LOD selection, sets the LOD error threshold in pixels, and freezes the culling camera. While frozen, all culling (frustum, LOD selection, instance and meshlet occlusion against the depth pyramid captured when the freeze started) uses the camera of that frame, and its frustum is drawn in yellow, so moving away shows exactly what that camera would render. "Culling statistics" shows the first view's instances, meshlets and triangles tested, culled and rendered, and rendered instances per LOD. "Color meshes by LOD" (debug mode `lod`) colors meshes by their selected LOD, from green (most detailed) through yellow and red to blue. `--no-occlusion-culling` and `--no-lod-selection` set the initial settings; smoke runs log the statistics.
 
-The sample draws a Dear ImGui "Rendering" window. Its debug mode list is built from the modes published by the camera view's modules (`Visibility::DebugViewModule` for reconstruction modes, `GBufferDebug::ViewModule` for surface modes); the selection applies to every camera view at runtime. `--visibility-debug <mode>` selects the initial mode (`deferred` keeps lit output). Docking and multi-viewports are enabled: dragging a window outside the main window gives it its own platform window and swapchain. `--detach-debug-window` places the window outside the main viewport, which exercises that path in smoke runs. Window layout persists in `imgui.ini` next to the sample's build directory.
+The sample draws a Dear ImGui "Rendering" window. Its debug mode list is built from the modes published by the camera view's modules (`Visibility::DebugViewModule` for reconstruction modes, `GBufferDebug::ViewModule` for surface modes); the selection applies to every camera view at runtime. `--visibility-debug <mode>` selects the initial mode (`deferred` keeps lit output). Docking and multi-viewports are enabled: dragging a window outside the main window gives it its own platform window and swapchain. `--detach-debug-window` places the window outside the main viewport, which exercises that path in smoke runs. Window layout persists in `imgui.ini` next to `ferrum.exe`; the editor uses `editor.ini`.
 
 The editor's input assets are defined once in `Modules/GameFramework/Assets` and cooked into `Assets` by the depot build
 above, so the game and the editor use the same catalog. Gameplay input assets remain under `Assets/Input`.

@@ -23,7 +23,7 @@ namespace FE::FerrumCli
     {
         //! Interval between polls of a running asset server.
         constexpr uint32_t kServerPollMilliseconds = 50;
-        //! Directory of MCP instance files, relative to the working directory of launched applications.
+        //! Directory of MCP instance files, relative to the executable, which the editor and `ferrum mcp` share.
         constexpr festd::string_view kMcpInstanceDirectory = ".ferrum/instances";
         constexpr uint32_t kMcpLaunchPollMilliseconds = 250;
         //! Three minutes, for a first launch that compiles shaders.
@@ -138,7 +138,7 @@ namespace FE::FerrumCli
                 if (options == nullptr || !options->m_mcp || editor == nullptr)
                     return;
 
-                editor->EnableMcp(IO::GetAbsolutePath(kMcpInstanceDirectory));
+                editor->EnableMcp(IO::Directory::GetExecutableDirectory() / kMcpInstanceDirectory);
             }
 
             void Detach(GameFramework::Application&) override {}
@@ -204,7 +204,7 @@ namespace FE::FerrumCli
 
 
         //! @brief Start `ferrum editor --mcp` in a console of its own and wait for its instance file.
-        bool LaunchMcpEditor(const IO::Path& runtimeDirectory, const IO::Path& instanceDirectory, McpInstance& result)
+        bool LaunchMcpEditor(const IO::Path& instanceDirectory, McpInstance& result)
         {
             wchar_t executable[MAX_PATH];
             if (GetModuleFileNameW(nullptr, executable, MAX_PATH) == 0)
@@ -212,7 +212,6 @@ namespace FE::FerrumCli
 
             wchar_t commandLine[MAX_PATH + 64];
             swprintf_s(commandLine, L"\"%s\" editor --mcp", executable);
-            const Str::Utf8ToUtf16 workingDirectory{ runtimeDirectory.data(), runtimeDirectory.size() };
 
             // A console of its own keeps the editor's log out of this process's standard output, which carries the protocol.
             STARTUPINFOW startup = {};
@@ -227,7 +226,7 @@ namespace FE::FerrumCli
                                                   FALSE,
                                                   CREATE_NEW_CONSOLE,
                                                   nullptr,
-                                                  workingDirectory.ToWideString(),
+                                                  nullptr,
                                                   &startup,
                                                   &process);
             if (!isCreated)
@@ -645,9 +644,7 @@ namespace FE::FerrumCli
         // Standard output carries the protocol.
         Logger::SetConsoleStream(IO::StandardDescriptor::kStderr);
 
-        const IO::Path runtimeDirectory =
-            project.m_runtimeDirectory != nullptr ? IO::Path{ project.m_runtimeDirectory } : IO::GetAbsolutePath(".");
-        const IO::Path instanceDirectory = runtimeDirectory / kMcpInstanceDirectory;
+        const IO::Path instanceDirectory = IO::Directory::GetExecutableDirectory() / kMcpInstanceDirectory;
         McpInstance instance;
         if (!FindMcpInstance(instanceDirectory, 0, instance))
         {
@@ -663,7 +660,7 @@ namespace FE::FerrumCli
                 return 1;
             }
 
-            if (!LaunchMcpEditor(runtimeDirectory, instanceDirectory, instance))
+            if (!LaunchMcpEditor(instanceDirectory, instance))
                 return 1;
         }
 

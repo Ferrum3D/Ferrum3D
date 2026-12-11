@@ -4,6 +4,7 @@
 #include <AssetBuilder/PipelineInternal.h>
 #include <AssetBuilder/ShaderProcessor.h>
 #include <AssetBuilder/TextureProcessor.h>
+#include <Framework/UI/FontAsset.h>
 #include <Graphics/Assets/Assets.h>
 #include <Graphics/Assets/MaterialAssets.h>
 
@@ -152,6 +153,7 @@ namespace FE::AssetBuilder::Internal
             { Rtti::GetTypeID<MaterialAsset>(), { BuildMaterialArtifact, 1 } },
             { Rtti::GetTypeID<MaterialInstanceAsset>(), { BuildMaterialInstanceArtifact, 1 } },
             { Rtti::GetTypeID<ShaderPackageAsset>(), { BuildShaderPackageArtifact, 2 } },
+            { Rtti::GetTypeID<UI::FontAsset>(), { BuildFontArtifact, 1 } },
         };
         for (const BuilderEntry& builder : builders)
         {

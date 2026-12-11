@@ -1,0 +1,23 @@
+{
+    "$type": "196D6B77-484F-429B-A74F-0E99C4F367B2",
+    "$typename": "FE::IO::AssetFile",
+    "$version": 0,
+    "$schema": "0xd8a64605b3d4dfc8",
+    "$value": {
+        "m_sourcePath": "Assets/Fonts/inter/Inter-SemiBold.ttf",
+        "m_sourceDependencies": [],
+        "m_artifacts": [
+            {
+                "m_productKey": "Font/Primary",
+                "m_name": "Font",
+                "m_assetId": "DCA5A732-1208-4B18-83FC-6333B766877C",
+                "m_assetTypeId": "04C6D14D-0335-4DE3-95DD-4222C900DD89",
+                "m_buildSettings": {
+                    "m_typeId": "00000000-0000-0000-0000-000000000000"
+                },
+                "m_dependencies": [],
+                "m_isRemoved": false
+            }
+        ]
+    }
+}

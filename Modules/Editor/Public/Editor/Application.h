@@ -133,6 +133,8 @@ namespace FE::Editor
         AssetBrowser m_assets;
         TransformGizmo m_gizmo;
         IO::Path m_assetDirectory;
+        //! ImGui reads the file name for as long as the context exists.
+        IO::Path m_imguiSettingsFile;
         festd::string m_serviceSettingsError;
         Uuid m_cameraUuid = Uuid::kNull;
         Transform m_initialCamera = Transform::Translation(Vector3(0, 2, -6));

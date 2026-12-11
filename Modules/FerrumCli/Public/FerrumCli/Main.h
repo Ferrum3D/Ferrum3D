@@ -46,8 +46,6 @@ namespace FE::FerrumCli
         const char* m_editorName = nullptr;
         //! Cooked artifact catalog of the project.
         const char* m_assetDirectory = nullptr;
-        //! Working directory of launched applications, with the editor fonts and ImGui settings.
-        const char* m_runtimeDirectory = nullptr;
         IO::AssetID m_world = IO::AssetID::kNull;
         CreateApplicationFunc m_createGame = nullptr;
         //! Null in shipping builds, which do not have the editor.

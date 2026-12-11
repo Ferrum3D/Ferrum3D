@@ -1,9 +1,11 @@
 ﻿#pragma once
 #include <Core/RTTI/EditorAttributes.h>
+#include <festd/span.h>
 #include <imgui.h>
 
 //! The visual language shared by the editor and the debug UI of games: color tokens, fonts and ImGui style metrics.
-//! ImGuiPlatform loads the fonts and applies the theme, so every ImGui window of the engine looks the same.
+//! ImGuiPlatform applies the theme and applications load the fonts from their catalog, so every ImGui window of the engine
+//! looks the same.
 namespace FE::UI
 {
     //! @brief Pack a 0xRRGGBB color and an opacity in ImGui's color layout.
@@ -109,8 +111,19 @@ namespace FE::UI
     } // namespace FontSize
 
 
-    //! @brief Load the UI fonts with the icon font merged into each; called once by ImGuiPlatform.
-    void LoadFonts();
+    //! @brief TrueType data of the UI fonts. A font without data falls back to the ImGui default font.
+    struct FontSources final
+    {
+        //! Indexed by Font.
+        festd::span<const std::byte> m_fonts[festd::to_underlying(Font::kCount)];
+
+        //! Merged into every font.
+        festd::span<const std::byte> m_icons;
+    };
+
+
+    //! @brief Load the UI fonts with the icon font merged into each; the atlas keeps copies of their data.
+    void LoadFonts(const FontSources& sources);
 
     //! @brief Apply the palette and metrics at a content scale.
     void ApplyTheme(float scale);

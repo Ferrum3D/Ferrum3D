@@ -109,7 +109,7 @@ namespace FE::Editor
         m_scripts = festd::make_unique<Commands::ScriptHost>(m_commands, scriptDesc);
         AddExtension(*m_scripts);
         m_console = festd::make_unique<Commands::ConsoleWindow>(m_consoleSink, *m_scripts);
-        m_console->SetHistoryFile("editor-console-history.txt");
+        m_console->SetHistoryFile(IO::Directory::GetExecutableDirectory() / "editor-console-history.txt");
         m_keyBindings = festd::make_unique<Commands::KeyBindings>(*m_scripts);
         RegisterKeyBindings();
 
@@ -133,7 +133,8 @@ namespace FE::Editor
             return false;
 
         ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable;
-        ImGui::GetIO().IniFilename = "editor.ini";
+        m_imguiSettingsFile = IO::Directory::GetExecutableDirectory() / "editor.ini";
+        ImGui::GetIO().IniFilename = m_imguiSettingsFile.data();
         m_assets.Refresh(m_assetDirectory);
         return true;
     }
@@ -362,12 +363,12 @@ namespace FE::Editor
         // An open popup owns the keyboard.
         bindings.SetLayer(Env::Name{ "popup" }, 1000, true);
 
-        constexpr festd::string_view kOverrideFile = "editor-keybindings.luau";
-        if (!IO::File::Exists(kOverrideFile))
+        const IO::Path overrideFile = IO::Directory::GetExecutableDirectory() / "editor-keybindings.luau";
+        if (!IO::File::Exists(overrideFile))
             return;
 
         festd::string error;
-        if (!bindings.LoadOverrideFile(IO::Path{ kOverrideFile }, error))
+        if (!bindings.LoadOverrideFile(overrideFile, error))
             Logger::LogError("{}", error);
     }
 

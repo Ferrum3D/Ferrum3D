@@ -1,0 +1,23 @@
+{
+    "$type": "196D6B77-484F-429B-A74F-0E99C4F367B2",
+    "$typename": "FE::IO::AssetFile",
+    "$version": 0,
+    "$schema": "0xd8a64605b3d4dfc8",
+    "$value": {
+        "m_sourcePath": "Assets/Fonts/nerd-fonts/SymbolsNerdFontMono-Regular.ttf",
+        "m_sourceDependencies": [],
+        "m_artifacts": [
+            {
+                "m_productKey": "Font/Primary",
+                "m_name": "Font",
+                "m_assetId": "5A76C0A7-A914-4079-8C39-7B13168E841A",
+                "m_assetTypeId": "04C6D14D-0335-4DE3-95DD-4222C900DD89",
+                "m_buildSettings": {
+                    "m_typeId": "00000000-0000-0000-0000-000000000000"
+                },
+                "m_dependencies": [],
+                "m_isRemoved": false
+            }
+        ]
+    }
+}

@@ -76,3 +76,4 @@
 #define FE_ICON_MD_SPEEDOMETER "\xf3\xb0\x93\x85"
 #define FE_ICON_MD_BUG "\xf3\xb0\x83\xa4"
 #define FE_ICON_MD_CHART_LINE "\xf3\xb0\x84\xaa"
+#define FE_ICON_MD_FORMAT_FONT "\xf3\xb0\x9b\x96"

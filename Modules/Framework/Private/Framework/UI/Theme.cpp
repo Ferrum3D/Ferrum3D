@@ -1,28 +1,11 @@
-﻿#include <Core/IO/BaseIO.h>
-#include <Core/Strings/Format.h>
-#include <Framework/UI/Theme.h>
+﻿#include <Framework/UI/Theme.h>
+#include <cstring>
 #include <iterator>
 
 namespace FE::UI
 {
     namespace
     {
-        struct FontFile final
-        {
-            const char* m_directory;
-            const char* m_name;
-        };
-
-
-        constexpr FontFile kIconFont{ "nerd-fonts", "SymbolsNerdFontMono-Regular.ttf" };
-        constexpr FontFile kFontFiles[] = {
-            { "inter", "Inter-Regular.ttf" },
-            { "inter", "Inter-SemiBold.ttf" },
-            { "jetbrains-mono", "JetBrainsMono-Regular.ttf" },
-        };
-
-        static_assert(std::size(kFontFiles) == festd::to_underlying(Font::kCount));
-
         //! Codicons and the private use area, then the Material Design icons above U+FFFF.
         constexpr ImWchar kIconRanges[] = { 0xe000, 0xf8ff, 0xf0000, 0xf2000, 0 };
 
@@ -34,26 +17,19 @@ namespace FE::UI
         float GScale = 0.0f;
 
 
-        //! Games and the editor run next to a copy of the fonts; a development build falls back to the repository.
-        festd::fixed_string FindFontFile(const FontFile& file)
+        //! The atlas reads font data for as long as it exists, so it gets a copy of its own, freed with the ImGui context.
+        ImFont* AddFont(ImFontAtlas& atlas, const festd::span<const std::byte> data, const ImFontConfig& config,
+                        const ImWchar* glyphRanges = nullptr)
         {
-            const festd::fixed_string local = Fmt::FixedFormat("Editor/Fonts/{}", file.m_name);
-            if (IO::File::Exists(local))
-                return local;
-
-            const festd::fixed_string repository =
-                Fmt::FixedFormat("{}/{}/{}", FE_UI_THIRD_PARTY_DIRECTORY, file.m_directory, file.m_name);
-            if (IO::File::Exists(repository))
-                return repository;
-
-            return {};
+            void* copy = IM_ALLOC(data.size());
+            memcpy(copy, data.data(), data.size());
+            return atlas.AddFontFromMemoryTTF(copy, static_cast<int>(data.size()), FontSize::kBody, &config, glyphRanges);
         }
 
 
-        void MergeIcons(ImFontAtlas& atlas)
+        void MergeIcons(ImFontAtlas& atlas, const festd::span<const std::byte> data)
         {
-            const festd::fixed_string path = FindFontFile(kIconFont);
-            if (path.empty())
+            if (data.empty())
                 return;
 
             ImFontConfig config;
@@ -62,22 +38,20 @@ namespace FE::UI
             config.ExtraSizeScale = kIconSizeScale;
             config.GlyphMinAdvanceX = kIconCellWidth;
             config.GlyphOffset = ImVec2(0.0f, 1.0f);
-            atlas.AddFontFromFileTTF(path.c_str(), FontSize::kBody, &config, kIconRanges);
+            AddFont(atlas, data, config, kIconRanges);
         }
 
 
-        ImFont* LoadFont(ImFontAtlas& atlas, const FontFile& file)
+        ImFont* LoadFont(ImFontAtlas& atlas, const festd::span<const std::byte> data, const festd::span<const std::byte> icons)
         {
-            const festd::fixed_string path = FindFontFile(file);
-            ImFontConfig config;
             ImFont* font = nullptr;
-            if (!path.empty())
-                font = atlas.AddFontFromFileTTF(path.c_str(), FontSize::kBody, &config);
+            if (!data.empty())
+                font = AddFont(atlas, data, ImFontConfig{});
 
             if (font == nullptr)
-                font = atlas.AddFontDefaultVector(&config);
+                font = atlas.AddFontDefaultVector();
 
-            MergeIcons(atlas);
+            MergeIcons(atlas, icons);
             return font;
         }
 
@@ -208,11 +182,11 @@ namespace FE::UI
     } // namespace
 
 
-    void LoadFonts()
+    void LoadFonts(const FontSources& sources)
     {
         ImFontAtlas& atlas = *ImGui::GetIO().Fonts;
-        for (uint32_t index = 0; index < std::size(kFontFiles); ++index)
-            GFonts[index] = LoadFont(atlas, kFontFiles[index]);
+        for (uint32_t index = 0; index < std::size(GFonts); ++index)
+            GFonts[index] = LoadFont(atlas, sources.m_fonts[index], sources.m_icons);
 
         ImGui::GetIO().FontDefault = GFonts[festd::to_underlying(Font::kRegular)];
     }

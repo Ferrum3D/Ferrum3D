@@ -1,0 +1,113 @@
+{
+    "$type": "BFCD80E4-DB85-41F2-B43D-F08EA62AA6EC",
+    "$typename": "FE::IO::ArtifactRecord",
+    "$version": 0,
+    "$schema": "0x4d3ae890a4a739c5",
+    "$value": {
+        "m_artifactId": "3585CF35-12B8-4E91-B63F-864CB21C1B34",
+        "m_assetId": "D3B141F5-49C0-4923-B1E6-009BAFB4083D",
+        "m_assetTypeId": "04C6D14D-0335-4DE3-95DD-4222C900DD89",
+        "m_payloads": [
+            {
+                "m_resolvedDataSource": {
+                    "m_filePath": "",
+                    "m_byteOffset": 0,
+                    "m_byteSize": 186229
+                },
+                "m_chunks": [
+                    {
+                        "m_offsetInPayload": 0,
+                        "m_compressedSize": 15729,
+                        "m_uncompressedSize": 262144,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 3692526855
+                        }
+                    },
+                    {
+                        "m_offsetInPayload": 15729,
+                        "m_compressedSize": 19458,
+                        "m_uncompressedSize": 262144,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 1355244313
+                        }
+                    },
+                    {
+                        "m_offsetInPayload": 35187,
+                        "m_compressedSize": 24438,
+                        "m_uncompressedSize": 262144,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 603956215
+                        }
+                    },
+                    {
+                        "m_offsetInPayload": 59625,
+                        "m_compressedSize": 23008,
+                        "m_uncompressedSize": 262144,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 1107198606
+                        }
+                    },
+                    {
+                        "m_offsetInPayload": 82633,
+                        "m_compressedSize": 24608,
+                        "m_uncompressedSize": 262144,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 3797758484
+                        }
+                    },
+                    {
+                        "m_offsetInPayload": 107241,
+                        "m_compressedSize": 17853,
+                        "m_uncompressedSize": 262144,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 1428686868
+                        }
+                    },
+                    {
+                        "m_offsetInPayload": 125094,
+                        "m_compressedSize": 23147,
+                        "m_uncompressedSize": 262144,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 2379797962
+                        }
+                    },
+                    {
+                        "m_offsetInPayload": 148241,
+                        "m_compressedSize": 17668,
+                        "m_uncompressedSize": 262144,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 2224940072
+                        }
+                    },
+                    {
+                        "m_offsetInPayload": 165909,
+                        "m_compressedSize": 14856,
+                        "m_uncompressedSize": 262144,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 1486792942
+                        }
+                    },
+                    {
+                        "m_offsetInPayload": 180765,
+                        "m_compressedSize": 5464,
+                        "m_uncompressedSize": 105864,
+                        "m_compressionMethod": 2,
+                        "m_checksum": {
+                            "m_current": 443843447
+                        }
+                    }
+                ]
+            }
+        ],
+        "m_dependencies": []
+    }
+}

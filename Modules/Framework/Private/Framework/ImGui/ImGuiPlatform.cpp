@@ -1,4 +1,5 @@
 ﻿#include <Core/IO/BaseIO.h>
+#include <Core/IO/Path.h>
 #include <Core/Time/BaseTime.h>
 #include <Framework/Application/Core/PlatformEvent.h>
 #include <Framework/Application/Core/PlatformMonitor.h>
@@ -249,11 +250,13 @@ namespace FE::Framework
         ImGui::SetAllocatorFunctions(&AllocateImGuiMemory, &FreeImGuiMemory);
         m_context = ImGui::CreateContext();
 
-        // The editor and the debug UI of games share one theme; it follows the content scale of the main viewport.
-        UI::LoadFonts();
+        // The editor and the debug UI of games share one theme; it follows the content scale of the main viewport. Fonts come
+        // from the asset catalog, which the application loads later.
         UI::ApplyTheme(1.0f);
 
         ImGuiIO& io = ImGui::GetIO();
+        m_settingsFile = IO::Directory::GetExecutableDirectory() / "imgui.ini";
+        io.IniFilename = m_settingsFile.data();
         io.BackendPlatformName = "Ferrum3D";
         io.BackendPlatformUserData = this;
         io.BackendFlags |= kPlatformBackendFlags;

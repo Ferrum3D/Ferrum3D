@@ -28,6 +28,7 @@ namespace FE::AssetBuilder::Internal
     bool LoadPreviousAssetFile(const IO::Path& path, AssetFile& previous, const AssetFile*& previousPtr);
 
     bool ImportTexture(const IO::Path& sourcePath, const IO::Path& sourceReference, const IO::Path& assetFilePath);
+    bool ImportFont(const IO::Path& sourcePath, const IO::Path& sourceReference, const IO::Path& assetFilePath);
     bool ImportMaterial(const IO::Path& sourcePath, const IO::Path& sourceReference, const IO::Path& assetFilePath);
     bool ImportMaterialInstance(const IO::Path& sourcePath, const IO::Path& sourceReference, const IO::Path& assetFilePath);
     bool ImportModel(const IO::Path& sourcePath, const IO::Path& sourceReference, const IO::Path& sourceRoot,
@@ -64,6 +65,7 @@ namespace FE::AssetBuilder::Internal
                                  festd::vector<std::byte>& result);
 
     bool BuildShaderPackageArtifact(const BuildRequest& request);
+    bool BuildFontArtifact(const BuildRequest& request);
 
 
     struct BuildInputs final

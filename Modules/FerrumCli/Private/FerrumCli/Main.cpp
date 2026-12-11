@@ -258,9 +258,6 @@ namespace FE::FerrumCli
             return 1;
         }
 
-        if (project.m_runtimeDirectory != nullptr)
-            IO::Directory::SetCurrentDirectory(project.m_runtimeDirectory);
-
         LaunchContext context{ command, project, settings };
         GameFramework::Application* application = create(context);
         if (application == nullptr)

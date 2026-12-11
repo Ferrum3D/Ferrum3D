@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include <Core/IO/Path.h>
 #include <Framework/Application/Core/PlatformApplication.h>
 #include <Framework/Application/Core/PlatformWindow.h>
 
@@ -52,6 +53,8 @@ namespace FE::Framework
         Core::PlatformApplication* m_application = nullptr;
         Rc<Core::PlatformWindow> m_mainWindow;
         ImGuiContext* m_context = nullptr;
+        //! Window layout of the UI, next to the executable; ImGui reads the file name for as long as the context exists.
+        IO::Path m_settingsFile;
         uint64_t m_previousFrameTicks = 0;
         //! Held left and right modifier keys, which ImGui reports as one modifier.
         uint32_t m_heldModifierSides = 0;

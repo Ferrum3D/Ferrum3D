@@ -128,6 +128,7 @@ namespace FE::GameFramework
         void DrawFrameImGui();
         bool UpdateWorldLoading();
         void LoadShaderAssets();
+        void LoadFonts();
         void DoRelease() override;
 
         Rc<Graphics::Core::Device> m_device;
