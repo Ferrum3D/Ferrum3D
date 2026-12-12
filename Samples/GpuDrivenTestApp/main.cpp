@@ -140,12 +140,14 @@ namespace
             m_unsupportedRequest.Reset();
 
             m_modelRequest.Reset();
+            m_shaderPackageRequests.clear();
             IO::AssetManager::Shutdown();
 
             Memory::DefaultDelete(m_materialStreamer);
             Renderer::Get().SetTextureStreamer(nullptr);
             Memory::DefaultDelete(m_textureStreamer);
             Memory::DefaultDelete(m_meshStreamer);
+            Memory::DefaultDelete(m_shaderPackageStreamer);
 
             m_pipelineFactory.Reset();
             m_device.Reset();
@@ -190,6 +192,11 @@ namespace
             IO::AssetManager::RegisterStreamer(Rtti::GetTypeID<TextureAsset>(), m_textureStreamer);
             renderer.SetTextureStreamer(m_textureStreamer);
 
+            // Without the engine's shader sources, shaders compile from the packages in the catalog.
+            m_shaderPackageStreamer = Memory::DefaultNew<ShaderPackageStreamer>();
+            IO::AssetManager::RegisterStreamer(Rtti::GetTypeID<ShaderPackageAsset>(), m_shaderPackageStreamer);
+            LoadShaderPackages(m_shaderPackageRequests);
+
             const RectInt clientRect = m_mainWindow->GetClientRect();
             m_viewport = m_device->CreateViewport(resourcePool, graphicsQueue);
             m_viewport->Init(Core::ViewportDesc::Create(clientRect, m_mainWindow->GetNativeHandle().m_value));
@@ -232,11 +239,7 @@ namespace
 
             const IO::Link<ModelAsset> modelLink(kBunnyModelAssetId);
             m_modelRequest = IO::AssetManager::LoadAsset(modelLink);
-            while (!m_modelRequest.IsCompleted())
-            {
-                IO::AssetManager::Tick();
-                Threading::Sleep(1);
-            }
+            IO::AssetManager::TickUntilCompleted({ &m_modelRequest, 1 });
             FE_Assert(m_modelRequest.GetResult() == IO::AssetLoadResult::kSucceeded, "Failed to load bunny model asset");
 
             const IO::AssetHandle<ModelAsset> modelHandle(m_modelRequest.GetAssetSlot());
@@ -260,11 +263,7 @@ namespace
             {
                 m_triangleRequest =
                     IO::AssetManager::LoadAsset(IO::Link<ModelAsset>(IO::AssetID("7511C08B-7226-42DA-AFD7-2921A7EDC06A")));
-                while (!m_triangleRequest.IsCompleted())
-                {
-                    IO::AssetManager::Tick();
-                    Threading::Sleep(1);
-                }
+                IO::AssetManager::TickUntilCompleted({ &m_triangleRequest, 1 });
                 FE_Assert(m_triangleRequest.GetResult() == IO::AssetLoadResult::kSucceeded);
                 const auto triangle = IO::AssetHandle<ModelAsset>(m_triangleRequest.GetAssetSlot()).Read();
                 FE_Assert(triangle && triangle->m_meshes.size() == 1);
@@ -274,12 +273,8 @@ namespace
             m_materialRequest = IO::AssetManager::LoadAsset(IO::Link<MaterialInstanceAsset>(kBunnyMaterialAssetId));
             m_warmMaterialRequest = IO::AssetManager::LoadAsset(IO::Link<MaterialInstanceAsset>(kWarmBunnyMaterialAssetId));
             m_coolMaterialRequest = IO::AssetManager::LoadAsset(IO::Link<MaterialInstanceAsset>(kCoolBunnyMaterialAssetId));
-            while (!m_materialRequest.IsCompleted() || !m_warmMaterialRequest.IsCompleted()
-                   || !m_coolMaterialRequest.IsCompleted())
-            {
-                IO::AssetManager::Tick();
-                Threading::Sleep(1);
-            }
+            for (const IO::AssetRequest* request : { &m_materialRequest, &m_warmMaterialRequest, &m_coolMaterialRequest })
+                IO::AssetManager::TickUntilCompleted({ request, 1 });
 
             FE_Assert(m_materialRequest.GetResult() == IO::AssetLoadResult::kSucceeded, "Failed to load bunny material instance");
             FE_Assert(m_warmMaterialRequest.GetResult() == IO::AssetLoadResult::kSucceeded,
@@ -290,11 +285,8 @@ namespace
             {
                 m_noVisibilityRequest = IO::AssetManager::LoadAsset(IO::AssetID("6C22D94D-661E-45CE-8AA3-F55783855D58"));
                 m_unsupportedRequest = IO::AssetManager::LoadAsset(IO::AssetID("FDB669B8-4BC3-4DB9-82B2-7CF7D47B68D1"));
-                while (!m_noVisibilityRequest.IsCompleted() || !m_unsupportedRequest.IsCompleted())
-                {
-                    IO::AssetManager::Tick();
-                    Threading::Sleep(1);
-                }
+                for (const IO::AssetRequest* request : { &m_noVisibilityRequest, &m_unsupportedRequest })
+                    IO::AssetManager::TickUntilCompleted({ request, 1 });
                 FE_Assert(m_noVisibilityRequest.GetResult() == IO::AssetLoadResult::kSucceeded);
                 FE_Assert(m_unsupportedRequest.GetResult() == IO::AssetLoadResult::kSucceeded);
             }
@@ -490,11 +482,9 @@ namespace
                     auto meshReload = IO::AssetManager::ReloadAsset(model->m_meshes[0].GetAssetID());
                     auto materialReload = IO::AssetManager::ReloadAsset(kWarmBunnyMaterialAssetId);
                     FE_Assert(meshReload.IsValid() && materialReload.IsValid());
-                    while (!meshReload.IsCompleted() || !materialReload.IsCompleted())
-                    {
-                        IO::AssetManager::Tick();
-                        Threading::Sleep(1);
-                    }
+                    for (const IO::AssetRequest* request : { &meshReload, &materialReload })
+                        IO::AssetManager::TickUntilCompleted({ request, 1 });
+
                     FE_Assert(meshReload.GetResult() == IO::AssetLoadResult::kSucceeded);
                     FE_Assert(materialReload.GetResult() == IO::AssetLoadResult::kSucceeded);
                 }
@@ -613,6 +603,8 @@ namespace
         IO::AssetRequest m_unsupportedRequest;
         MaterialStreamer* m_materialStreamer = nullptr;
         MeshStreamer* m_meshStreamer = nullptr;
+        ShaderPackageStreamer* m_shaderPackageStreamer = nullptr;
+        festd::vector<IO::AssetRequest> m_shaderPackageRequests;
         TextureStreamer* m_textureStreamer = nullptr;
         festd::vector<MeshHandle> m_meshInstances;
         festd::vector<MeshHandle> m_stressInstances;

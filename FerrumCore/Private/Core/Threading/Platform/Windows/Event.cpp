@@ -22,6 +22,14 @@ namespace FE::Threading
     }
 
 
+    bool Event::Wait(const uint32_t timeoutMilliseconds)
+    {
+        const DWORD result = WaitForSingleObject(reinterpret_cast<HANDLE>(m_nativeEvent), timeoutMilliseconds);
+        FE_Assert(result == WAIT_OBJECT_0 || result == WAIT_TIMEOUT);
+        return result == WAIT_OBJECT_0;
+    }
+
+
     void Event::Close()
     {
         if (m_nativeEvent == 0)

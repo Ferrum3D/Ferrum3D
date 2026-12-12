@@ -13,40 +13,6 @@ namespace FE::AssetBuilder
 
     namespace
     {
-        bool HasPackageExtension(const ShaderPackageBuildSettings& settings, const festd::string_view path)
-        {
-            if (settings.m_extensions.empty())
-                return true;
-
-            const festd::string_view extension = IO::PathView{ path }.extension();
-            for (const festd::string& candidate : settings.m_extensions)
-            {
-                if (festd::string_view{ candidate } == extension)
-                    return true;
-            }
-
-            return false;
-        }
-
-
-        //! Read the next length-prefixed block written by AppendLogicalInput.
-        bool ReadLogicalInput(const festd::span<const std::byte> data, uint32_t& offset, festd::string_view& result)
-        {
-            uint64_t size = 0;
-            if (offset + sizeof(size) > data.size())
-                return false;
-
-            memcpy(&size, data.data() + offset, sizeof(size));
-            offset += sizeof(size);
-            if (size > data.size() - offset)
-                return false;
-
-            result = festd::string_view{ reinterpret_cast<const char*>(data.data() + offset), static_cast<uint32_t>(size) };
-            offset += static_cast<uint32_t>(size);
-            return true;
-        }
-
-
         bool PublishShaderCache(const IO::Path& outputDirectory, Graphics::ShaderCacheAsset& asset)
         {
             // The artifact is staged like any build, then published with the data first and an atomic metadata replace.
@@ -85,51 +51,37 @@ namespace FE::AssetBuilder
 
     namespace Internal
     {
-        bool ReadShaderPackageInputs(const ShaderPackageBuildSettings& settings, const IO::Path& sourceRoot,
-                                     festd::vector<std::byte>& result)
+        void CollectShaderPackageInputs(const AssetFileArtifact& artifact, const IO::Path& sourceRoot, festd::vector<IO::Path>&,
+                                        festd::vector<IO::Path>& directories)
         {
+            const auto* settings = artifact.m_buildSettings.TryGet<ShaderPackageBuildSettings>();
             IO::Path root;
-            if (!ResolveSourceReference(sourceRoot, settings.m_rootDirectory, root))
-                return false;
+            if (settings != nullptr && !sourceRoot.empty() && ResolveSourceReference(sourceRoot, settings->m_rootDirectory, root))
+                directories.push_back(std::move(root));
+        }
 
-            festd::vector<IO::Path> files;
-            IO::Directory::TraverseRecursively(root, [&files](const IO::DirectoryEntry& entry) {
-                if (!Bit::AnySet(entry.m_attributes, IO::FileAttributeFlags::kDirectory))
-                    files.push_back(IO::NormalizePath(festd::string_view{ entry.m_path }));
 
-                return true;
-            });
-
-            // Sorting makes the package, and therefore its build key and artifact, independent of the traversal order.
-            eastl::sort(files.begin(), files.end(), [](const IO::Path& lhs, const IO::Path& rhs) {
-                return festd::string_view{ lhs.data(), lhs.size() } < festd::string_view{ rhs.data(), rhs.size() };
-            });
-
-            for (const IO::Path& file : files)
+        bool ReadShaderPackageInputs(const AssetFileArtifact& artifact, const IO::Path& sourceRoot, BuildInputs& result)
+        {
+            const auto* settings = artifact.m_buildSettings.TryGet<ShaderPackageBuildSettings>();
+            if (settings == nullptr || sourceRoot.empty())
             {
-                const festd::string_view path{ file.data(), file.size() };
-                if (!HasPackageExtension(settings, path))
-                    continue;
-
-                const festd::string_view relativePath = path.substr_ascii(root.size() + 1);
-                festd::vector<std::byte> contents;
-                if (!ReadFile(file, contents))
-                {
-                    Logger::LogError("Failed to read shader source '{}'", file);
-                    return false;
-                }
-
-                // Checkouts differ in line endings; normalizing them makes the package the same on every machine.
-                contents.erase(eastl::remove(contents.begin(), contents.end(), std::byte{ '\r' }), contents.end());
-
-                const auto* pathBytes = reinterpret_cast<const std::byte*>(relativePath.data());
-                if (!AppendLogicalInput(result, festd::span{ pathBytes, relativePath.size() })
-                    || !AppendLogicalInput(result, contents))
-                {
-                    return false;
-                }
+                Logger::LogError("Shader package product '{}' requires a source depot root", artifact.m_name);
+                return false;
             }
 
+            IO::Path root;
+            result.m_externalSourceData.clear();
+            if (!ResolveSourceReference(sourceRoot, settings->m_rootDirectory, root)
+                || !ReadDirectoryInputs(root,
+                                        festd::span{ settings->m_extensions.data(), settings->m_extensions.size() },
+                                        result.m_externalSourceData))
+            {
+                return false;
+            }
+
+            result.m_sourceData = result.m_externalSourceData;
+            result.m_logicalInputData = result.m_externalSourceData;
             return true;
         }
 

@@ -88,9 +88,12 @@ Visual Studio passes with `--project` when debugging; optional
 launcher contains only its specified `main.cpp`. The shared library owns all application
 and editor code. Asset cooking remains an explicit FerrumCli operation.
 
-Shaders are read from their source directories at runtime; nothing is copied into the build tree.
-Engine modules register their own directories. A game with shaders passes `SHADER_DIRECTORY` and
-calls `Graphics::Core::AddShaderSourceDirectory(FE_GAME_SHADER_DIRECTORY)` before creating pipelines.
+Shaders are compiled at runtime from sources; nothing is copied into the build tree. Development builds read the engine's
+shader sources from the engine root, the nearest directory above the executable with a `.ferrum-engine-root` marker, or
+the directory `--engine-root` names. A game with shaders sets `m_shaderDirectory` in its `project.json`, relative to the
+file, and passes `SHADER_DIRECTORY` to `fe_add_game_project` for the headers its C++ code shares with them. Builds without
+those sources, shipping builds and runs with `--shader-packages` read the shader packages in the catalog, which modules
+register with `Graphics::Core::AddShaderPackage`.
 Compiled shaders and the Vulkan pipeline cache are stored in `ShaderCache/` next to the executables;
 deleting that directory only costs a recompile.
 

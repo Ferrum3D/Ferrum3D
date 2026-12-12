@@ -28,6 +28,10 @@ namespace FE::Threading
         void Send();
         void Reset();
         void Wait();
+
+        //! @brief Wait until the event is sent or the timeout elapses; returns false on timeout.
+        bool Wait(uint32_t timeoutMilliseconds);
+
         void Close();
 
         static Event CreateAutoReset(bool initialState = false);

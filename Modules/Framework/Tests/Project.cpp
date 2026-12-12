@@ -35,6 +35,7 @@ namespace FE::Framework::Tests
         Project project;
         project.m_name = "Test Project";
         project.m_assetDirectory = "Assets";
+        project.m_shaderDirectory = "Shaders";
 
         const IO::Path path = m_directory / "project.json";
         ASSERT_TRUE(SaveProject(path, project));
@@ -43,6 +44,7 @@ namespace FE::Framework::Tests
         ASSERT_TRUE(loaded.has_value()) << loaded.error().c_str();
         EXPECT_EQ(loaded->m_name, project.m_name);
         EXPECT_EQ(loaded->m_assetDirectory, project.m_assetDirectory);
+        EXPECT_EQ(loaded->m_shaderDirectory, project.m_shaderDirectory);
     }
 
 

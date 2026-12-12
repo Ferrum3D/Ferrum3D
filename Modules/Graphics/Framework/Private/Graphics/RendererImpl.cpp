@@ -1,3 +1,4 @@
+#include <Core/Env/EngineRoot.h>
 #include <Core/Env/Environment.h>
 #include <Core/Jobs/Jobs.h>
 #include <Core/Math/Colors.h>
@@ -89,8 +90,15 @@ namespace FE::Graphics
 
     void Renderer::Init(Core::Device* device)
     {
-        Core::AddShaderSourceDirectory(FE_GRAPHICS_SHADER_DIRECTORY);
-        Core::AddShaderSourceDirectory(FE_GRAPHICS_SHADER_DIRECTORY "/ThirdParty/FidelityFX");
+#if FE_DEVELOPMENT
+        if (const IO::Path& engineRoot = Env::GetEngineRoot(); !engineRoot.empty())
+        {
+            const IO::Path shaderDirectory = engineRoot / "Modules/Graphics/Framework/Shaders";
+            Core::AddShaderSourceDirectory(shaderDirectory);
+            Core::AddShaderSourceDirectory(shaderDirectory / "ThirdParty/FidelityFX");
+        }
+#endif
+
         Core::AddShaderPackage(kGraphicsShaderPackageId);
 
         GRenderer = Memory::DefaultNew<RendererImpl>(device);

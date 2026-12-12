@@ -1486,7 +1486,9 @@ namespace FE::Framework
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_assetDirectory = {};
 
-        static const festd::array<Rtti::FieldInfo, 2> kFields = {
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_shaderDirectory = {};
+
+        static const festd::array<Rtti::FieldInfo, 3> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_name",
                                                      &Project::m_name,
                                                      kAttributes_m_name,
@@ -1494,6 +1496,10 @@ namespace FE::Framework
             Rtti::ReflectionContext::CreateFieldInfo("m_assetDirectory",
                                                      &Project::m_assetDirectory,
                                                      kAttributes_m_assetDirectory,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_shaderDirectory",
+                                                     &Project::m_shaderDirectory,
+                                                     kAttributes_m_shaderDirectory,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
@@ -1517,6 +1523,7 @@ namespace FE::Framework
         {
             object.Field("m_name", m_name);
             object.Field("m_assetDirectory", m_assetDirectory);
+            object.Field("m_shaderDirectory", m_shaderDirectory);
         }
 
         return context.GetResultCode();
@@ -1528,6 +1535,7 @@ namespace FE::Framework
         {
             object.Field("m_name", m_name);
             object.Field("m_assetDirectory", m_assetDirectory);
+            object.Field("m_shaderDirectory", m_shaderDirectory);
         }
 
         return context.GetResultCode();
@@ -1545,6 +1553,8 @@ namespace FE::Framework
             hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_name)>());
             hasher.Update("m_assetDirectory", 16);
             hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_assetDirectory)>());
+            hasher.Update("m_shaderDirectory", 17);
+            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_shaderDirectory)>());
             hasher.Update(0);
             return hasher.Finalize();
         }();

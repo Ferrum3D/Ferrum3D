@@ -450,7 +450,13 @@ namespace FE::FerrumCli
             Cli::Description("Read shader sources only from the packages in the asset catalog");
         static constexpr auto kAttributes_m_shaderPackages = Rtti::DescribeAttributes(kAttributeValues_m_shaderPackages);
 
-        static const festd::array<Rtti::FieldInfo, 13> kFields = {
+        static constexpr auto kAttributeValues_m_engineRoot =
+            Cli::Description("Engine source tree whose shader sources development builds read, found from the executable "
+                             "by default")
+            + Cli::ValueName("path");
+        static constexpr auto kAttributes_m_engineRoot = Rtti::DescribeAttributes(kAttributeValues_m_engineRoot);
+
+        static const festd::array<Rtti::FieldInfo, 14> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_project",
                                                      &LaunchOptions::m_project,
                                                      kAttributes_m_project,
@@ -502,6 +508,10 @@ namespace FE::FerrumCli
             Rtti::ReflectionContext::CreateFieldInfo("m_shaderPackages",
                                                      &LaunchOptions::m_shaderPackages,
                                                      kAttributes_m_shaderPackages,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_engineRoot",
+                                                     &LaunchOptions::m_engineRoot,
+                                                     kAttributes_m_engineRoot,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 

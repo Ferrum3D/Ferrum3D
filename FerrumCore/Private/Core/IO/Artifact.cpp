@@ -33,9 +33,9 @@ namespace FE::IO
                 return false;
 
             bool isSafe = true;
-            TraversePath(sourceView, [&isSafe](const festd::string_view component) {
-                if (component == "..")
-                    isSafe = false;
+            TraversePath(sourceView, [&isSafe](const festd::string_view directory) {
+                isSafe = PathView{ directory }.filename() != "..";
+                return isSafe;
             });
 
             for (uint32_t index = 0; index < source.size(); ++index)

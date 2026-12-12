@@ -25,12 +25,11 @@ function(fe_add_game_project NAME)
     target_include_directories(${NAME}_Lib PRIVATE "${LIBRARY_DIRECTORY}/Private")
     target_link_libraries(${NAME}_Lib PUBLIC FeGameFramework FeCli ${GAME_LINK_LIBRARIES})
 
-    # Engine modules register their own shader directories. A game with shaders passes SHADER_DIRECTORY and registers
-    # FE_GAME_SHADER_DIRECTORY with Graphics::Core::AddShaderSourceDirectory during startup.
+    # A game with shaders passes SHADER_DIRECTORY for the headers that its C++ code shares with them. Development builds read
+    # the sources from m_shaderDirectory in project.json; other builds read the game's shader package in the catalog.
     if(GAME_SHADER_DIRECTORY)
         get_filename_component(SHADER_DIRECTORY "${GAME_SHADER_DIRECTORY}" ABSOLUTE)
         target_include_directories(${NAME}_Lib PUBLIC "${SHADER_DIRECTORY}")
-        target_compile_definitions(${NAME}_Lib PRIVATE FE_GAME_SHADER_DIRECTORY="${SHADER_DIRECTORY}")
     endif()
 
     set(TARGETS ${NAME}_Lib ${NAME})

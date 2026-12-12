@@ -10,10 +10,10 @@ namespace FE::Graphics::Core
     //!
     //! Shaders and includes are requested by virtual paths, e.g. "Shaders/Passes/Tools/Blit/Blit.ps.hlsl". A file at
     //! <directory>/<relative path> is visible as <virtualPrefix><relative path>. Registering the same pair again has no effect.
-    //! Modules register their directories during initialization, before creating pipelines that use them.
+    //! Development builds register the directories of the engine and project sources before creating pipelines.
     void AddShaderSourceDirectory(festd::string_view directory, festd::string_view virtualPrefix = {});
 
-    //! @brief True if every registered shader source directory exists, e.g. in a development checkout.
+    //! @brief True if shader source directories are registered and every one exists, e.g. in a development checkout.
     [[nodiscard]] bool AreShaderSourceDirectoriesAvailable();
 
 
@@ -25,7 +25,7 @@ namespace FE::Graphics::Core
     };
 
 
-    //! @brief Register the shader package asset that holds the same files as a module's shader source directory.
+    //! @brief Register the shader package asset that holds a module's shader sources.
     //!
     //! Applications load the registered packages when sources have to come from assets, see AreShaderSourceDirectoriesAvailable.
     void AddShaderPackage(IO::AssetID packageId);

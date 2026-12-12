@@ -24,4 +24,11 @@ namespace FE::Graphics
         void CancelFinalize(IO::AssetSlot& assetSlot, void* candidate) override;
         void OnAssetDestroyed(IO::AssetSlot& assetSlot, void* asset) override;
     };
+
+
+    //! @brief Load the shader packages registered with Core::AddShaderPackage unless shader source directories are available,
+    //! and wait until they are mounted.
+    //!
+    //! A ShaderPackageStreamer must be registered. The packages stay mounted while the requests appended to the vector live.
+    void LoadShaderPackages(festd::vector<IO::AssetRequest>& requests);
 } // namespace FE::Graphics

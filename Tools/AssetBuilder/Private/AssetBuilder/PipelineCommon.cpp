@@ -36,6 +36,84 @@ namespace FE::AssetBuilder
         }
 
 
+        bool ReadLogicalInput(const festd::span<const std::byte> data, uint32_t& offset, festd::string_view& result)
+        {
+            uint64_t size = 0;
+            if (offset + sizeof(size) > data.size())
+                return false;
+
+            memcpy(&size, data.data() + offset, sizeof(size));
+            offset += sizeof(size);
+            if (size > data.size() - offset)
+                return false;
+
+            result = festd::string_view{ reinterpret_cast<const char*>(data.data() + offset), static_cast<uint32_t>(size) };
+            offset += static_cast<uint32_t>(size);
+            return true;
+        }
+
+
+        bool ReadDirectoryInputs(const IO::Path& directory, const festd::span<const festd::string> extensions,
+                                 festd::vector<std::byte>& result)
+        {
+            const auto hasExtension = [extensions](const festd::string_view path) {
+                if (extensions.empty())
+                    return true;
+
+                const festd::string_view extension = IO::PathView{ path }.extension();
+                for (const festd::string& candidate : extensions)
+                {
+                    if (festd::string_view{ candidate } == extension)
+                        return true;
+                }
+
+                return false;
+            };
+
+            // Relative paths are cut from the traversed paths, which are normalized.
+            const IO::Path root = IO::NormalizePath(directory);
+            festd::vector<IO::Path> files;
+            IO::Directory::TraverseRecursively(root, [&files](const IO::DirectoryEntry& entry) {
+                if (!Bit::AnySet(entry.m_attributes, IO::FileAttributeFlags::kDirectory))
+                    files.push_back(IO::NormalizePath(festd::string_view{ entry.m_path }));
+
+                return true;
+            });
+
+            // Sorting makes the inputs, and therefore the build key and artifact, independent of the traversal order.
+            eastl::sort(files.begin(), files.end(), [](const IO::Path& lhs, const IO::Path& rhs) {
+                return festd::string_view{ lhs.data(), lhs.size() } < festd::string_view{ rhs.data(), rhs.size() };
+            });
+
+            for (const IO::Path& file : files)
+            {
+                const festd::string_view path{ file.data(), file.size() };
+                if (!hasExtension(path))
+                    continue;
+
+                const festd::string_view relativePath = path.substr_ascii(root.size() + 1);
+                festd::vector<std::byte> contents;
+                if (!ReadFile(file, contents))
+                {
+                    Logger::LogError("Failed to read source '{}'", file);
+                    return false;
+                }
+
+                // Checkouts differ in line endings; normalizing them makes the inputs the same on every machine.
+                contents.erase(eastl::remove(contents.begin(), contents.end(), std::byte{ '\r' }), contents.end());
+
+                const auto* pathBytes = reinterpret_cast<const std::byte*>(relativePath.data());
+                if (!AppendLogicalInput(result, festd::span{ pathBytes, relativePath.size() })
+                    || !AppendLogicalInput(result, contents))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+
         bool PathsHaveEqualPrefix(const festd::string_view lhs, const festd::string_view rhs)
         {
             if (lhs.size() < rhs.size())

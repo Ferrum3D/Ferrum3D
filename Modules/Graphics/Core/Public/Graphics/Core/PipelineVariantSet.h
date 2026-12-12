@@ -10,6 +10,9 @@ namespace FE::Graphics::Core
     //! @brief Wait for all global pipeline set variants that have been requested so far.
     void WaitForGlobalPipelineSets();
 
+    //! @brief Whether every global pipeline set variant requested so far finished compiling, successfully or not.
+    [[nodiscard]] bool AreGlobalPipelineSetsCompiled();
+
 
     struct PipelineVariantSetBase
     {
@@ -46,6 +49,7 @@ namespace FE::Graphics::Core
     private:
         friend void CompileGlobalPipelineSets(PipelineFactory* factory);
         friend void WaitForGlobalPipelineSets();
+        friend bool AreGlobalPipelineSetsCompiled();
 
         void Compile(PipelineFactory* factory);
     };

@@ -243,6 +243,9 @@ namespace FE::Graphics::Core
         ShaderSourceDirectoryRegistry& registry = GetDirectoryRegistry();
         std::shared_lock lock{ registry.m_lock };
 
+        if (registry.m_entries.empty())
+            return false;
+
         for (const ShaderSourceDirectoryEntry& entry : registry.m_entries)
         {
             if (!IO::Directory::Exists(entry.m_directory))

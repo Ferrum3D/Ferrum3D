@@ -71,14 +71,78 @@ TEST(PathView, RootPaths)
     EXPECT_EQ(IO::PathView{ "C:/" }.root_path(), "C:/");
     EXPECT_EQ(IO::PathView{ "/" }.root_path(), "/");
     EXPECT_EQ(IO::PathView{ "foo.txt" }.root_path(), "");
+    EXPECT_EQ(IO::PathView{ "/Foo/Bar" }.relative_path(), "Foo/Bar");
 }
+
+TEST(PathView, UNCRoot)
+{
+    const IO::PathView v{ "//server/share/File.txt" };
+    EXPECT_TRUE(v.is_absolute());
+    EXPECT_EQ(v.root_name(), "//server");
+    EXPECT_EQ(v.root_directory(), "/");
+    EXPECT_EQ(v.root_path(), "//server/");
+    EXPECT_EQ(v.relative_path(), "share/File.txt");
+
+    const IO::PathView backslashes{ "C:\\Foo" };
+    EXPECT_EQ(backslashes.root_directory(), "\\");
+    EXPECT_EQ(backslashes.root_path(), "C:\\");
+}
+
 
 TEST(PathView, Traverse)
 {
-    const festd::vector expected{ "C:", "Foo", "Bar", "File.txt" };
+    const auto collect = [](const festd::string_view path) {
+        festd::vector<festd::string> result;
+        IO::TraversePath(path, [&result](const festd::string_view directory) {
+            result.push_back(directory);
+            return true;
+        });
 
-    uint32_t tokenIndex = 0;
-    IO::TraversePath("C:/Foo/Bar////File.txt", [&](const festd::string_view token) {
-        EXPECT_EQ(token, expected[tokenIndex++]);
+        return result;
+    };
+
+    EXPECT_EQ(collect("C:/Foo/Bar////File.txt"),
+              (festd::vector<festd::string>{ "C:/", "C:/Foo", "C:/Foo/Bar", "C:/Foo/Bar////File.txt" }));
+    EXPECT_EQ(collect("/Foo/"), (festd::vector<festd::string>{ "/", "/Foo" }));
+    EXPECT_EQ(collect("Foo/Bar"), (festd::vector<festd::string>{ "Foo", "Foo/Bar" }));
+    EXPECT_TRUE(collect("").empty());
+
+    uint32_t visitCount = 0;
+    IO::TraversePath("C:/Foo/Bar", [&visitCount](const festd::string_view directory) {
+        ++visitCount;
+        return directory != "C:/Foo";
     });
+
+    EXPECT_EQ(visitCount, 2);
+
+    // Artifact payload sources are rejected when a visited directory leaves its parent.
+    EXPECT_EQ(IO::PathView{ "Foo/.." }.filename(), "..");
+    EXPECT_EQ(IO::PathView{ ".." }.filename(), "..");
+}
+
+
+TEST(PathView, TraverseUpwards)
+{
+    const auto collect = [](const festd::string_view path) {
+        festd::vector<festd::string> result;
+        IO::TraversePathUpwards(path, [&result](const festd::string_view directory) {
+            result.push_back(directory);
+            return true;
+        });
+
+        return result;
+    };
+
+    EXPECT_EQ(collect("C:/Foo//Bar/"), (festd::vector<festd::string>{ "C:/Foo//Bar", "C:/Foo", "C:/" }));
+    EXPECT_EQ(collect("/Foo"), (festd::vector<festd::string>{ "/Foo", "/" }));
+    EXPECT_EQ(collect("Foo/Bar"), (festd::vector<festd::string>{ "Foo/Bar", "Foo" }));
+    EXPECT_TRUE(collect("").empty());
+
+    uint32_t visitCount = 0;
+    IO::TraversePathUpwards("C:/Foo/Bar", [&visitCount](const festd::string_view directory) {
+        ++visitCount;
+        return directory != "C:/Foo/Bar";
+    });
+
+    EXPECT_EQ(visitCount, 1);
 }

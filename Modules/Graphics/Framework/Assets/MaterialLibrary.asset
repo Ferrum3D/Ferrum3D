@@ -1,0 +1,26 @@
+{
+    "$type": "196D6B77-484F-429B-A74F-0E99C4F367B2",
+    "$typename": "FE::AssetBuilder::AssetFile",
+    "$version": 0,
+    "$schema": "0xe4105f5e8b39350b",
+    "$value": {
+        "m_sourcePath": "",
+        "m_sourceDependencies": [],
+        "m_artifacts": [
+            {
+                "m_productKey": "MaterialLibrary/Primary",
+                "m_name": "MaterialLibrary",
+                "m_assetId": "368B9655-37F9-4C25-B929-6879FE9134B4",
+                "m_assetTypeId": "B950E854-733F-4D06-98E8-A61A82B9E216",
+                "m_buildSettings": {
+                    "m_typeId": "11D5FC65-068A-4611-975C-533034593D68",
+                    "m_value": {
+                        "m_rootDirectory": "Assets/MaterialLibrary"
+                    }
+                },
+                "m_dependencies": [],
+                "m_isRemoved": false
+            }
+        ]
+    }
+}

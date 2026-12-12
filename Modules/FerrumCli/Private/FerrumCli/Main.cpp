@@ -89,6 +89,12 @@ namespace FE::FerrumCli
         {
             settings.m_assetDirectory =
                 Framework::ResolveProjectPath(project.m_settingsFile, project.m_settings.m_assetDirectory);
+            if (!project.m_settings.m_shaderDirectory.empty())
+            {
+                settings.m_shaderDirectory =
+                    Framework::ResolveProjectPath(project.m_settingsFile, project.m_settings.m_shaderDirectory);
+            }
+
             settings.m_world = project.m_world;
             settings.m_startPaused = static_cast<bool>(options.m_paused);
             if (options.m_world && !ParseAssetID(options.m_world.Get(), settings.m_world))

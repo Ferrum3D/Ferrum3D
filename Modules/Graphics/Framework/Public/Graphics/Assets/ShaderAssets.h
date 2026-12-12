@@ -70,6 +70,6 @@ namespace FE::Graphics
     //! @brief Well-known identity of the precompiled shader cache in a project's catalog.
     inline const IO::AssetID kShaderCacheAssetId{ "06996E4C-3E3D-4678-A1CA-6CF9C303FC38" };
 
-    //! @brief Shader package of the Graphics module, matching its shader source directory.
+    //! @brief Shader package of the Graphics module.
     inline const IO::AssetID kGraphicsShaderPackageId{ "424D87C5-85EF-4B0E-8AC6-CA9AF59EB0ED" };
 } // namespace FE::Graphics

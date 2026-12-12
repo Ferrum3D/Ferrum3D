@@ -1,11 +1,8 @@
 #include <AssetBuilder/AssetDepot.h>
 #include <AssetBuilder/AssetPipeline.h>
 #include <AssetBuilder/PipelineInternal.h>
-#include <AssetBuilder/ShaderProcessor.h>
-#include <AssetBuilder/TextureProcessor.h>
 #include <Core/Jobs/Jobs.h>
 #include <Core/Logging/Logger.h>
-#include <Graphics/Assets/MaterialAssets.h>
 
 namespace FE::AssetBuilder
 {
@@ -222,7 +219,7 @@ namespace FE::AssetBuilder
 
     void AssetDepot::WatchExternalInputs()
     {
-        // Inputs outside every depot and source root, such as the material library, are watched through their directory.
+        // Inputs outside every depot and source root are watched through their directory.
         for (const DepotAsset& asset : m_assets)
         {
             for (const IO::Path& input : asset.m_inputFiles)
@@ -336,29 +333,12 @@ namespace FE::AssetBuilder
         for (const IO::Path& dependency : definition.m_sourceDependencies)
             addSource(dependency);
 
-        bool usesMaterialLibrary = false;
         for (const AssetFileArtifact& artifact : definition.m_artifacts)
         {
-            if (artifact.m_isRemoved)
-                continue;
-
-            const auto* textureSettings = artifact.m_buildSettings.TryGet<TextureBuildSettings>();
-            if (textureSettings != nullptr && !textureSettings->m_sourcePath.empty())
-                addSource(textureSettings->m_sourcePath);
-
-            const auto* packageSettings = artifact.m_buildSettings.TryGet<ShaderPackageBuildSettings>();
-            if (packageSettings != nullptr && !asset.m_sourceRoot.empty())
-            {
-                IO::Path packageRoot;
-                if (ResolveSourceReference(asset.m_sourceRoot, packageSettings->m_rootDirectory, packageRoot))
-                    asset.m_inputDirectories.push_back(std::move(packageRoot));
-            }
-
-            usesMaterialLibrary |= artifact.m_assetTypeId == Rtti::GetTypeID<Graphics::MaterialAsset>();
+            const AssetCompiler compiler = FindCompiler(artifact.m_assetTypeId);
+            if (!artifact.m_isRemoved && compiler.m_collectInputs != nullptr)
+                compiler.m_collectInputs(artifact, asset.m_sourceRoot, asset.m_inputFiles, asset.m_inputDirectories);
         }
-
-        if (usesMaterialLibrary)
-            AppendMaterialLibraryFiles(asset.m_inputFiles);
     }
 
 

@@ -96,5 +96,9 @@ namespace FE::FerrumCli
         Cli::Flag m_optimizedShaders;
         FE_META(Cli::Description("Read shader sources only from the packages in the asset catalog"))
         Cli::Flag m_shaderPackages;
+        FE_META(Cli::Description("Engine source tree whose shader sources development builds read, found from the executable "
+                                 "by default")
+                + Cli::ValueName("path"))
+        Cli::Option m_engineRoot;
     };
 } // namespace FE::FerrumCli

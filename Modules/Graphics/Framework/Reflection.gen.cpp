@@ -12037,6 +12037,132 @@ namespace FE::Graphics::MeshPass
 } // namespace FE::Graphics::MeshPass
 
 
+namespace FE::Graphics
+{
+    const Rtti::TypeID MaterialLibraryModule::TypeID = Rtti::TypeID{
+        0xa8, 0xc5, 0x7c, 0x92, 0x96, 0x6d, 0x43, 0xed, 0xa9, 0xf9, 0xb9, 0x37, 0x3e, 0x85, 0xd5, 0xbd,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_a8c57c92966d43eda9f9b9373e85d5bd(MaterialLibraryModule* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
+                0xa8, 0xc5, 0x7c, 0x92, 0x96, 0x6d, 0x43, 0xed,
+                0xa9, 0xf9, 0xb9, 0x37, 0x3e, 0x85, 0xd5, 0xbd, // FE::Graphics::MaterialLibraryModule (this type)
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_a8c57c92966d43eda9f9b9373e85d5bd()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& MaterialLibraryModule::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_a8c57c92966d43eda9f9b9373e85d5bd();
+    }
+
+    void MaterialLibraryModule::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_a8c57c92966d43eda9f9b9373e85d5bd();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0xa8, 0xc5, 0x7c, 0x92, 0x96, 0x6d, 0x43, 0xed,
+            0xa9, 0xf9, 0xb9, 0x37, 0x3e, 0x85, 0xd5, 0xbd, // FE::Graphics::MaterialLibraryModule
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_name = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_source = {};
+
+        static const festd::array<Rtti::FieldInfo, 2> kFields = {
+            Rtti::ReflectionContext::CreateFieldInfo("m_name",
+                                                     &MaterialLibraryModule::m_name,
+                                                     kAttributes_m_name,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_source",
+                                                     &MaterialLibraryModule::m_source,
+                                                     kAttributes_m_source,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        };
+
+        context.ReflectClass<MaterialLibraryModule>(typeInstance,
+                                                    Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                    "FE::Graphics::MaterialLibraryModule",
+                                                    kBaseClassTypeIDs,
+                                                    kAttributes,
+                                                    kFields,
+                                                    Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return RTTI_TryCastImpl_a8c57c92966d43eda9f9b9373e85d5bd(static_cast<MaterialLibraryModule*>(instance), target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_a8c57c92966d43eda9f9b9373e85d5bd(&MaterialLibraryModule::Reflect);
+
+    FE::Serialization::ResultCode MaterialLibraryModule::Serialize(FE::Serialization::SerializationContext& context) const
+    {
+        if (auto object = context.BeginObject())
+        {
+            object.Field("m_name", m_name);
+            object.Field("m_source", m_source);
+        }
+
+        return context.GetResultCode();
+    }
+
+    FE::Serialization::ResultCode MaterialLibraryModule::Deserialize(FE::Serialization::DeserializationContext& context)
+    {
+        if (auto object = context.BeginObject())
+        {
+            object.Field("m_name", m_name);
+            object.Field("m_source", m_source);
+        }
+
+        return context.GetResultCode();
+    }
+
+    uint64_t MaterialLibraryModule::RTTI_GetSerializationSchemaHash()
+    {
+        static const uint64_t kHash = [] {
+            static constexpr uint8_t kTypeIDBytes[] = {
+                0xa8, 0xc5, 0x7c, 0x92, 0x96, 0x6d, 0x43, 0xed, 0xa9, 0xf9, 0xb9, 0x37, 0x3e, 0x85, 0xd5, 0xbd,
+            };
+            FE::Hasher hasher;
+            hasher.Update(kTypeIDBytes, sizeof(kTypeIDBytes));
+            hasher.Update("m_name", 6);
+            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_name)>());
+            hasher.Update("m_source", 8);
+            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_source)>());
+            hasher.Update(0);
+            return hasher.Finalize();
+        }();
+
+        return kHash;
+    }
+
+    uint32_t MaterialLibraryModule::RTTI_GetSerializationVersion()
+    {
+        return 0;
+    }
+
+} // namespace FE::Graphics
+
+
 namespace FE::Graphics::MeshPass
 {
     const Rtti::TypeID DepthPyramidBinding::TypeID = Rtti::TypeID{
@@ -13455,6 +13581,133 @@ namespace FE::Graphics
     }
 
     static Rtti::TypeRegistrar GTypeRegistrar_b7797910a4a65c9b96f82f3f6e47a758(&LocalLightTable::Reflect);
+} // namespace FE::Graphics
+
+
+namespace FE::Graphics
+{
+    const Rtti::TypeID MaterialLibraryAsset::TypeID = Rtti::TypeID{
+        0xb9, 0x50, 0xe8, 0x54, 0x73, 0x3f, 0x4d, 0x06, 0x98, 0xe8, 0xa6, 0x1a, 0x82, 0xb9, 0xe2, 0x16,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_b950e854733f4d0698e8a61a82b9e216(MaterialLibraryAsset* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
+                0xb9, 0x50, 0xe8, 0x54, 0x73, 0x3f, 0x4d, 0x06,
+                0x98, 0xe8, 0xa6, 0x1a, 0x82, 0xb9, 0xe2, 0x16, // FE::Graphics::MaterialLibraryAsset (this type)
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_b950e854733f4d0698e8a61a82b9e216()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& MaterialLibraryAsset::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_b950e854733f4d0698e8a61a82b9e216();
+    }
+
+    void* FE_VECTORCALL MaterialLibraryAsset::RTTI_TryCast(const Rtti::TypeID typeID)
+    {
+        return RTTI_TryCastImpl_b950e854733f4d0698e8a61a82b9e216(this, typeID);
+    }
+
+    const void* FE_VECTORCALL MaterialLibraryAsset::RTTI_TryCast(const Rtti::TypeID typeID) const
+    {
+        return RTTI_TryCastImpl_b950e854733f4d0698e8a61a82b9e216(const_cast<MaterialLibraryAsset*>(this), typeID);
+    }
+    void MaterialLibraryAsset::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_b950e854733f4d0698e8a61a82b9e216();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0xb9, 0x50, 0xe8, 0x54, 0x73, 0x3f, 0x4d, 0x06,
+            0x98, 0xe8, 0xa6, 0x1a, 0x82, 0xb9, 0xe2, 0x16, // FE::Graphics::MaterialLibraryAsset
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
+        static constexpr auto kAttributeValues =
+            Rtti::BindAttributes<MaterialLibraryAsset>(Editor::Icon(FE_ICON_MD_SPHERE, Editor::IconTint::kMaterial));
+        static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_modules = {};
+
+        static const festd::array<Rtti::FieldInfo, 1> kFields = {
+            Rtti::ReflectionContext::CreateFieldInfo("m_modules",
+                                                     &MaterialLibraryAsset::m_modules,
+                                                     kAttributes_m_modules,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        };
+
+        context.ReflectClass<MaterialLibraryAsset>(typeInstance,
+                                                   Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                   "FE::Graphics::MaterialLibraryAsset",
+                                                   kBaseClassTypeIDs,
+                                                   kAttributes,
+                                                   kFields,
+                                                   Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return static_cast<MaterialLibraryAsset*>(instance)->RTTI_TryCast(target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_b950e854733f4d0698e8a61a82b9e216(&MaterialLibraryAsset::Reflect);
+
+    FE::Serialization::ResultCode MaterialLibraryAsset::Serialize(FE::Serialization::SerializationContext& context) const
+    {
+        if (auto object = context.BeginObject())
+        {
+            object.Field("m_modules", m_modules);
+        }
+
+        return context.GetResultCode();
+    }
+
+    FE::Serialization::ResultCode MaterialLibraryAsset::Deserialize(FE::Serialization::DeserializationContext& context)
+    {
+        if (auto object = context.BeginObject())
+        {
+            object.Field("m_modules", m_modules);
+        }
+
+        return context.GetResultCode();
+    }
+
+    uint64_t MaterialLibraryAsset::RTTI_GetSerializationSchemaHash()
+    {
+        static const uint64_t kHash = [] {
+            static constexpr uint8_t kTypeIDBytes[] = {
+                0xb9, 0x50, 0xe8, 0x54, 0x73, 0x3f, 0x4d, 0x06, 0x98, 0xe8, 0xa6, 0x1a, 0x82, 0xb9, 0xe2, 0x16,
+            };
+            FE::Hasher hasher;
+            hasher.Update(kTypeIDBytes, sizeof(kTypeIDBytes));
+            hasher.Update("m_modules", 9);
+            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_modules)>());
+            hasher.Update(0);
+            return hasher.Finalize();
+        }();
+
+        return kHash;
+    }
+
+    uint32_t MaterialLibraryAsset::RTTI_GetSerializationVersion()
+    {
+        return 0;
+    }
+
 } // namespace FE::Graphics
 
 

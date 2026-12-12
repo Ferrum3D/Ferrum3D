@@ -21,6 +21,123 @@ namespace FE
 
 namespace FE::AssetBuilder
 {
+    const Rtti::TypeID MaterialLibraryBuildSettings::TypeID = Rtti::TypeID{
+        0x11, 0xd5, 0xfc, 0x65, 0x06, 0x8a, 0x46, 0x11, 0x97, 0x5c, 0x53, 0x30, 0x34, 0x59, 0x3d, 0x68,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL
+        RTTI_TryCastImpl_11d5fc65068a4611975c533034593d68(MaterialLibraryBuildSettings* thisPtr, const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
+                0x11, 0xd5, 0xfc, 0x65, 0x06, 0x8a, 0x46, 0x11,
+                0x97, 0x5c, 0x53, 0x30, 0x34, 0x59, 0x3d, 0x68, // FE::AssetBuilder::MaterialLibraryBuildSettings (this type)
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_11d5fc65068a4611975c533034593d68()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& MaterialLibraryBuildSettings::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_11d5fc65068a4611975c533034593d68();
+    }
+
+    void MaterialLibraryBuildSettings::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_11d5fc65068a4611975c533034593d68();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0x11, 0xd5, 0xfc, 0x65, 0x06, 0x8a, 0x46, 0x11,
+            0x97, 0x5c, 0x53, 0x30, 0x34, 0x59, 0x3d, 0x68, // FE::AssetBuilder::MaterialLibraryBuildSettings
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_rootDirectory = {};
+
+        static const festd::array<Rtti::FieldInfo, 1> kFields = {
+            Rtti::ReflectionContext::CreateFieldInfo("m_rootDirectory",
+                                                     &MaterialLibraryBuildSettings::m_rootDirectory,
+                                                     kAttributes_m_rootDirectory,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        };
+
+        context.ReflectClass<MaterialLibraryBuildSettings>(typeInstance,
+                                                           Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                           "FE::AssetBuilder::MaterialLibraryBuildSettings",
+                                                           kBaseClassTypeIDs,
+                                                           kAttributes,
+                                                           kFields,
+                                                           Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return RTTI_TryCastImpl_11d5fc65068a4611975c533034593d68(static_cast<MaterialLibraryBuildSettings*>(instance),
+                                                                     target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_11d5fc65068a4611975c533034593d68(&MaterialLibraryBuildSettings::Reflect);
+
+    FE::Serialization::ResultCode MaterialLibraryBuildSettings::Serialize(FE::Serialization::SerializationContext& context) const
+    {
+        if (auto object = context.BeginObject())
+        {
+            object.Field("m_rootDirectory", m_rootDirectory);
+        }
+
+        return context.GetResultCode();
+    }
+
+    FE::Serialization::ResultCode MaterialLibraryBuildSettings::Deserialize(FE::Serialization::DeserializationContext& context)
+    {
+        if (auto object = context.BeginObject())
+        {
+            object.Field("m_rootDirectory", m_rootDirectory);
+        }
+
+        return context.GetResultCode();
+    }
+
+    uint64_t MaterialLibraryBuildSettings::RTTI_GetSerializationSchemaHash()
+    {
+        static const uint64_t kHash = [] {
+            static constexpr uint8_t kTypeIDBytes[] = {
+                0x11, 0xd5, 0xfc, 0x65, 0x06, 0x8a, 0x46, 0x11, 0x97, 0x5c, 0x53, 0x30, 0x34, 0x59, 0x3d, 0x68,
+            };
+            FE::Hasher hasher;
+            hasher.Update(kTypeIDBytes, sizeof(kTypeIDBytes));
+            hasher.Update("m_rootDirectory", 15);
+            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_rootDirectory)>());
+            hasher.Update(0);
+            return hasher.Finalize();
+        }();
+
+        return kHash;
+    }
+
+    uint32_t MaterialLibraryBuildSettings::RTTI_GetSerializationVersion()
+    {
+        return 0;
+    }
+
+} // namespace FE::AssetBuilder
+
+
+namespace FE::AssetBuilder
+{
     const Rtti::TypeID TextureBuildSettings::TypeID = Rtti::TypeID{
         0x38, 0xa7, 0xf2, 0x22, 0xc6, 0x36, 0x49, 0x47, 0xb7, 0x00, 0x9e, 0x6f, 0xa5, 0x82, 0xbc, 0x4a,
     };

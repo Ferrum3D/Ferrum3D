@@ -143,4 +143,33 @@ namespace FE::Graphics
         FE_RTTI_Reflect();
         FE_RTTI_Serialize();
     };
+
+
+    //! @brief One Luau module of a material library, which material scripts require as `@engine/<name>`.
+    struct MaterialLibraryModule final
+    {
+        festd::string m_name;
+        festd::string m_source;
+
+        FE_RTTI_Reflect("A8C57C92-966D-43ED-A9F9-B9373E85D5BD");
+        FE_RTTI_Serialize();
+    };
+
+
+    //! @brief The modules that material scripts build on, as an asset.
+    //!
+    //! Asset builds compile materials with the library in their catalog, so a material depends on the library it requires.
+    struct FE_META(Editor::Icon(FE_ICON_MD_SPHERE, Editor::IconTint::kMaterial)) MaterialLibraryAsset final
+    {
+        //! Modules sorted by name.
+        festd::vector<MaterialLibraryModule> m_modules;
+
+        FE_RTTI("B950E854-733F-4D06-98E8-A61A82B9E216");
+        FE_RTTI_Reflect();
+        FE_RTTI_Serialize();
+    };
+
+
+    //! @brief Well-known identity of the engine material library, defined in the Graphics source depot.
+    inline const IO::AssetID kEngineMaterialLibraryId{ "368B9655-37F9-4C25-B929-6879FE9134B4" };
 } // namespace FE::Graphics

@@ -52,6 +52,15 @@ namespace FE::PathParser
     }
 
 
+    //! @brief Size of the path's root with the separators after it, e.g. 3 for "C:/Foo", 1 for "/Foo" and 0 for "Foo".
+    [[nodiscard]] constexpr uint32_t GetRootSize(const char* str, const uint32_t length)
+    {
+        const char* afterRoot = SkipPathRoot(str, length);
+        const char* relativeStart = SkipSeparators(afterRoot, length - static_cast<uint32_t>(afterRoot - str));
+        return static_cast<uint32_t>(relativeStart - str);
+    }
+
+
     [[nodiscard]] constexpr const char* SkipUntilSeparator(const char* str, const uint32_t length)
     {
         const char* end = str + length;

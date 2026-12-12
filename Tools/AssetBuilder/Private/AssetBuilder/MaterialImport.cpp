@@ -6,6 +6,14 @@ using namespace FE::Graphics;
 
 namespace FE::AssetBuilder::Internal
 {
+    void AddExternalDependency(AssetFileArtifact& artifact, const IO::AssetID assetId, const Rtti::TypeID typeId)
+    {
+        AssetFileDependency& dependency = artifact.m_dependencies.emplace_back();
+        dependency.m_assetId = assetId;
+        dependency.m_expectedTypeId = typeId;
+    }
+
+
     bool ImportMaterial(const IO::Path& sourcePath, const IO::Path& sourceReference, const IO::Path& assetFilePath)
     {
         festd::vector<std::byte> sourceBytes;
@@ -23,16 +31,12 @@ namespace FE::AssetBuilder::Internal
         if (!InitializeArtifact(material, previousPtr, "Material/Primary", "Material", Rtti::GetTypeID<MaterialAsset>()))
             return false;
         material.m_buildSettings.Emplace<MaterialBuildSettings>();
+
+        // Material scripts require the modules of the engine material library, so materials build with it.
+        AddExternalDependency(material, kEngineMaterialLibraryId, Rtti::GetTypeID<MaterialLibraryAsset>());
+
         AppendRemovedArtifacts(assetFile, previousPtr);
         return SaveAssetFile(assetFilePath, assetFile);
-    }
-
-
-    void AddExternalDependency(AssetFileArtifact& artifact, const IO::AssetID assetId, const Rtti::TypeID typeId)
-    {
-        AssetFileDependency& dependency = artifact.m_dependencies.emplace_back();
-        dependency.m_assetId = assetId;
-        dependency.m_expectedTypeId = typeId;
     }
 
 

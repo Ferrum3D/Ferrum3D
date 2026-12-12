@@ -93,12 +93,14 @@ namespace
             m_modelRequest.Reset();
             m_helmetModelRequest.Reset();
             m_helmetMaterialRequest.Reset();
+            m_shaderPackageRequests.clear();
             IO::AssetManager::Shutdown();
 
             Memory::DefaultDelete(m_materialStreamer);
             Renderer::Get().SetTextureStreamer(nullptr);
             Memory::DefaultDelete(m_textureStreamer);
             Memory::DefaultDelete(m_meshStreamer);
+            Memory::DefaultDelete(m_shaderPackageStreamer);
 
             m_pipelineFactory.Reset();
             m_device.Reset();
@@ -155,6 +157,11 @@ namespace
             IO::AssetManager::RegisterStreamer(Rtti::GetTypeID<TextureAsset>(), m_textureStreamer);
             renderer.SetTextureStreamer(m_textureStreamer);
 
+            // Without the engine's shader sources, shaders compile from the packages in the catalog.
+            m_shaderPackageStreamer = Memory::DefaultNew<ShaderPackageStreamer>();
+            IO::AssetManager::RegisterStreamer(Rtti::GetTypeID<ShaderPackageAsset>(), m_shaderPackageStreamer);
+            LoadShaderPackages(m_shaderPackageRequests);
+
             const RectInt clientRect = m_mainWindow->GetClientRect();
             m_viewport = m_device->CreateViewport(resourcePool, graphicsQueue);
             m_viewport->Init(Core::ViewportDesc::Create(clientRect, m_mainWindow->GetNativeHandle().m_value));
@@ -197,11 +204,7 @@ namespace
 
             const IO::Link<ModelAsset> modelLink(kBunnyModelAssetId);
             m_modelRequest = IO::AssetManager::LoadAsset(modelLink);
-            while (!m_modelRequest.IsCompleted())
-            {
-                IO::AssetManager::Tick();
-                Threading::Sleep(1);
-            }
+            IO::AssetManager::TickUntilCompleted({ &m_modelRequest, 1 });
             FE_Assert(m_modelRequest.GetResult() == IO::AssetLoadResult::kSucceeded, "Failed to load bunny model asset");
 
             const IO::AssetHandle<ModelAsset> modelHandle(m_modelRequest.GetAssetSlot());
@@ -217,12 +220,8 @@ namespace
             m_materialRequest = IO::AssetManager::LoadAsset(IO::Link<MaterialInstanceAsset>(kBunnyMaterialAssetId));
             m_warmMaterialRequest = IO::AssetManager::LoadAsset(IO::Link<MaterialInstanceAsset>(kBunnyWarmMaterialAssetId));
             m_coolMaterialRequest = IO::AssetManager::LoadAsset(IO::Link<MaterialInstanceAsset>(kBunnyCoolMaterialAssetId));
-            while (!m_materialRequest.IsCompleted() || !m_warmMaterialRequest.IsCompleted()
-                   || !m_coolMaterialRequest.IsCompleted())
-            {
-                IO::AssetManager::Tick();
-                Threading::Sleep(1);
-            }
+            for (const IO::AssetRequest* request : { &m_materialRequest, &m_warmMaterialRequest, &m_coolMaterialRequest })
+                IO::AssetManager::TickUntilCompleted({ request, 1 });
 
             FE_Assert(m_materialRequest.GetResult() == IO::AssetLoadResult::kSucceeded, "Failed to load bunny material instance");
             FE_Assert(m_warmMaterialRequest.GetResult() == IO::AssetLoadResult::kSucceeded, "Failed to load warm bunny material");
@@ -243,11 +242,8 @@ namespace
 
             m_helmetModelRequest = IO::AssetManager::LoadAsset(IO::Link<ModelAsset>(kHelmetModelAssetId));
             m_helmetMaterialRequest = IO::AssetManager::LoadAsset(IO::Link<MaterialInstanceAsset>(kHelmetMaterialAssetId));
-            while (!m_helmetModelRequest.IsCompleted() || !m_helmetMaterialRequest.IsCompleted())
-            {
-                IO::AssetManager::Tick();
-                Threading::Sleep(1);
-            }
+            for (const IO::AssetRequest* request : { &m_helmetModelRequest, &m_helmetMaterialRequest })
+                IO::AssetManager::TickUntilCompleted({ request, 1 });
             FE_Assert(m_helmetModelRequest.GetResult() == IO::AssetLoadResult::kSucceeded, "Failed to load helmet model");
             FE_Assert(m_helmetMaterialRequest.GetResult() == IO::AssetLoadResult::kSucceeded, "Failed to load helmet material");
 
@@ -355,6 +351,8 @@ namespace
         IO::AssetRequest m_coolMaterialRequest;
         MaterialStreamer* m_materialStreamer = nullptr;
         MeshStreamer* m_meshStreamer = nullptr;
+        ShaderPackageStreamer* m_shaderPackageStreamer = nullptr;
+        festd::vector<IO::AssetRequest> m_shaderPackageRequests;
         TextureStreamer* m_textureStreamer = nullptr;
 
         //! Cooked artifact catalog of the sample's project.

@@ -1,4 +1,7 @@
 #include <Graphics/Assets/ShaderStreamers.h>
+
+#include <Core/IO/Artifact.h>
+#include <Core/Logging/Logger.h>
 #include <festd/unordered_map.h>
 
 namespace FE::Graphics
@@ -125,5 +128,36 @@ namespace FE::Graphics
             Core::SetPrecompiledShaders(nullptr);
 
         shaderCache->m_runtime.Reset();
+    }
+
+
+    void LoadShaderPackages(festd::vector<IO::AssetRequest>& requests)
+    {
+        FE_PROFILER_ZONE();
+
+        if (Core::AreShaderSourceDirectoriesAvailable())
+            return;
+
+        festd::vector<IO::AssetID> packageIds;
+        Core::GetShaderPackages(packageIds);
+
+        const uint32_t firstRequest = requests.size();
+        for (const IO::AssetID packageId : packageIds)
+        {
+            if (IO::File::Exists(IO::ArtifactStore::ResolveMeta(packageId).m_filePath))
+                requests.push_back(IO::AssetManager::LoadAsset(packageId, Rtti::GetTypeID<ShaderPackageAsset>()));
+            else
+                Logger::LogWarning("Shader package {} is not in the catalog", packageId);
+        }
+
+        // Pipelines compile right after startup, so the packages must be mounted first.
+        const festd::span packageRequests{ requests.data() + firstRequest, requests.size() - firstRequest };
+        IO::AssetManager::TickUntilCompleted(packageRequests);
+
+        for (const IO::AssetRequest& request : packageRequests)
+        {
+            if (request.GetResult() != IO::AssetLoadResult::kSucceeded)
+                Logger::LogError("Failed to load shader package: {}", request.GetError());
+        }
     }
 } // namespace FE::Graphics

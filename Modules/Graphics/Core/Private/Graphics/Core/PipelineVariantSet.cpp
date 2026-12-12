@@ -57,6 +57,21 @@ namespace FE::Graphics::Core
     }
 
 
+    bool AreGlobalPipelineSetsCompiled()
+    {
+        for (const PipelineVariantSetBase* pipelineSet = GPipelineSetList; pipelineSet; pipelineSet = pipelineSet->m_next)
+        {
+            for (const PipelineBase* pipeline : pipelineSet->m_pipelineVariants)
+            {
+                if (pipeline && !pipeline->GetCompletionWaitGroup()->IsSignaled())
+                    return false;
+            }
+        }
+
+        return true;
+    }
+
+
     void GraphicsPipelineVariantSet::Compile(const uint32_t variantIndex, PipelineFactory* factory)
     {
         Memory::FiberTempAllocator temp;

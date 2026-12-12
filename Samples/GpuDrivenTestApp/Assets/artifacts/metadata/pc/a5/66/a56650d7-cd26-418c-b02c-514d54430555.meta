@@ -4,7 +4,7 @@
     "$version": 0,
     "$schema": "0x4d3ae890a4a739c5",
     "$value": {
-        "m_artifactId": "E403D6AD-8D4F-456C-A9DC-EC07EBC9824D",
+        "m_artifactId": "1E3FBAA3-0593-445E-9729-40155326953F",
         "m_assetId": "A56650D7-CD26-418C-B02C-514D54430555",
         "m_assetTypeId": "8A685626-DFE1-4E08-A4B0-9BE046F58A5D",
         "m_payloads": [
@@ -12,16 +12,16 @@
                 "m_resolvedDataSource": {
                     "m_filePath": "",
                     "m_byteOffset": 0,
-                    "m_byteSize": 798
+                    "m_byteSize": 800
                 },
                 "m_chunks": [
                     {
                         "m_offsetInPayload": 0,
-                        "m_compressedSize": 798,
+                        "m_compressedSize": 800,
                         "m_uncompressedSize": 4264,
                         "m_compressionMethod": 2,
                         "m_checksum": {
-                            "m_current": 1753874242
+                            "m_current": 958359674
                         }
                     }
                 ]

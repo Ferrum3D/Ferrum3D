@@ -1,3 +1,4 @@
+#include <AssetBuilder/ArtifactReader.h>
 #include <AssetBuilder/ArtifactWriter.h>
 #include <AssetBuilder/MaterialProcessor.h>
 #include <AssetBuilder/ModelProcessor.h>
@@ -70,12 +71,130 @@ namespace FE::AssetBuilder::Internal
         }
 
 
+        void CollectTextureInputs(const AssetFileArtifact& artifact, const IO::Path& sourceRoot, festd::vector<IO::Path>& files,
+                                  festd::vector<IO::Path>&)
+        {
+            const auto* settings = artifact.m_buildSettings.TryGet<TextureBuildSettings>();
+            if (settings == nullptr || settings->m_sourcePath.empty())
+                return;
+
+            if (sourceRoot.empty())
+            {
+                Logger::LogWarning("Texture product '{}' references source '{}' but its depot has no source root",
+                                   artifact.m_name,
+                                   settings->m_sourcePath);
+                return;
+            }
+
+            IO::Path path;
+            if (ResolveSourceReference(sourceRoot, settings->m_sourcePath, path))
+                files.push_back(std::move(path));
+        }
+
+
+        bool ReadTextureInputs(const AssetFileArtifact& artifact, const IO::Path& sourceRoot, BuildInputs& result)
+        {
+            const auto* settings = artifact.m_buildSettings.TryGet<TextureBuildSettings>();
+            if (settings == nullptr || settings->m_sourcePath.empty())
+                return true;
+
+            if (!ResolveSourceReference(sourceRoot, settings->m_sourcePath, result.m_sourcePath))
+                return false;
+
+            if (!ReadFile(result.m_sourcePath, result.m_externalSourceData))
+            {
+                Logger::LogError("Failed to read source '{}' for product '{}'", result.m_sourcePath, artifact.m_name);
+                return false;
+            }
+
+            result.m_sourceData = result.m_externalSourceData;
+            result.m_logicalInputData = result.m_externalSourceData;
+            return true;
+        }
+
+
+        void CollectMaterialLibraryInputs(const AssetFileArtifact& artifact, const IO::Path& sourceRoot, festd::vector<IO::Path>&,
+                                          festd::vector<IO::Path>& directories)
+        {
+            const auto* settings = artifact.m_buildSettings.TryGet<MaterialLibraryBuildSettings>();
+            IO::Path root;
+            if (settings != nullptr && !sourceRoot.empty() && ResolveSourceReference(sourceRoot, settings->m_rootDirectory, root))
+                directories.push_back(std::move(root));
+        }
+
+
+        bool ReadMaterialLibraryInputs(const AssetFileArtifact& artifact, const IO::Path& sourceRoot, BuildInputs& result)
+        {
+            const auto* settings = artifact.m_buildSettings.TryGet<MaterialLibraryBuildSettings>();
+            if (settings == nullptr || sourceRoot.empty())
+            {
+                Logger::LogError("Material library product '{}' requires a source depot root", artifact.m_name);
+                return false;
+            }
+
+            IO::Path root;
+            result.m_externalSourceData.clear();
+            if (!ResolveSourceReference(sourceRoot, settings->m_rootDirectory, root)
+                || !ReadDirectoryInputs(root, {}, result.m_externalSourceData))
+            {
+                return false;
+            }
+
+            result.m_sourceData = result.m_externalSourceData;
+            result.m_logicalInputData = result.m_externalSourceData;
+            return true;
+        }
+
+
+        bool BuildMaterialLibraryArtifact(const BuildRequest& request)
+        {
+            MaterialLibraryAsset library;
+            if (!ParseMaterialLibraryInputs(request.m_sourceData, library))
+            {
+                Logger::LogError("Material library product '{}' has malformed inputs", request.m_artifact.m_name);
+                return false;
+            }
+
+            ArtifactWriter writer(request.m_outputDirectory, request.m_artifact.m_assetId, request.m_artifact.m_assetTypeId);
+            if (!writer.WriteHeader(library) || !writer.Finish())
+                return false;
+
+            *request.m_resultArtifactId = writer.GetArtifactID();
+            return true;
+        }
+
+
+        //! Read the material library that a material depends on, built with it or already in the catalog.
+        bool ReadMaterialLibrary(const BuildRequest& request, MaterialLibraryAsset& library)
+        {
+            for (const AssetFileDependency& dependency : request.m_artifact.m_dependencies)
+            {
+                if (dependency.m_expectedTypeId != Rtti::GetTypeID<MaterialLibraryAsset>())
+                    continue;
+
+                const bool isBuiltWithMaterial =
+                    IO::File::Exists(ArtifactWriter::GetMetadataPath(request.m_outputDirectory, dependency.m_assetId));
+                const IO::Path& directory = isBuiltWithMaterial ? request.m_outputDirectory : request.m_catalogDirectory;
+                return ReadBuiltProduct(directory, dependency.m_assetId, library);
+            }
+
+            Logger::LogError("Material product '{}' depends on no material library; import its source again",
+                             request.m_artifact.m_name);
+            return false;
+        }
+
+
         bool BuildMaterialArtifact(const BuildRequest& request)
         {
             if (request.m_artifact.m_buildSettings.TryGet<MaterialBuildSettings>() == nullptr)
                 return false;
 
+            MaterialLibraryAsset library;
+            if (!ReadMaterialLibrary(request, library))
+                return false;
+
             MaterialProcessSettings settings;
+            settings.m_library = &library;
             settings.m_inputFile = request.m_sourcePath;
             settings.m_outputDirectory = request.m_outputDirectory;
             settings.m_assetId = request.m_artifact.m_assetId;
@@ -147,13 +266,36 @@ namespace FE::AssetBuilder::Internal
     {
         // Bump an asset type's compiler version when its generated data changes independently of its serialization schema.
         const BuilderEntry builders[] = {
-            { Rtti::GetTypeID<ModelAsset>(), { BuildModelArtifact, 1 } },
-            { Rtti::GetTypeID<MeshAsset>(), { BuildMeshArtifact, 1 } },
-            { Rtti::GetTypeID<TextureAsset>(), { BuildTextureArtifact, 1 } },
-            { Rtti::GetTypeID<MaterialAsset>(), { BuildMaterialArtifact, 1 } },
-            { Rtti::GetTypeID<MaterialInstanceAsset>(), { BuildMaterialInstanceArtifact, 1 } },
-            { Rtti::GetTypeID<ShaderPackageAsset>(), { BuildShaderPackageArtifact, 2 } },
-            { Rtti::GetTypeID<UI::FontAsset>(), { BuildFontArtifact, 1 } },
+            { Rtti::GetTypeID<ModelAsset>(), { .m_build = BuildModelArtifact, .m_version = 1 } },
+            { Rtti::GetTypeID<MeshAsset>(),
+              { .m_build = BuildMeshArtifact, .m_version = 1, .m_schemaHash = Serialization::GetSchemaHash<MeshAsset>() } },
+            { Rtti::GetTypeID<TextureAsset>(),
+              { .m_build = BuildTextureArtifact,
+                .m_version = 1,
+                .m_collectInputs = CollectTextureInputs,
+                .m_readInputs = ReadTextureInputs } },
+            { Rtti::GetTypeID<MaterialAsset>(),
+              { .m_build = BuildMaterialArtifact,
+                .m_version = 1,
+                .m_schemaHash = Serialization::GetSchemaHash<MaterialAsset>() } },
+            { Rtti::GetTypeID<MaterialInstanceAsset>(),
+              { .m_build = BuildMaterialInstanceArtifact,
+                .m_version = 1,
+                .m_schemaHash = Serialization::GetSchemaHash<MaterialInstanceAsset>() } },
+            { Rtti::GetTypeID<MaterialLibraryAsset>(),
+              { .m_build = BuildMaterialLibraryArtifact,
+                .m_version = 1,
+                .m_schemaHash = Serialization::GetSchemaHash<MaterialLibraryAsset>(),
+                .m_collectInputs = CollectMaterialLibraryInputs,
+                .m_readInputs = ReadMaterialLibraryInputs } },
+            { Rtti::GetTypeID<ShaderPackageAsset>(),
+              { .m_build = BuildShaderPackageArtifact,
+                .m_version = 2,
+                .m_schemaHash = Serialization::GetSchemaHash<ShaderPackageAsset>(),
+                .m_collectInputs = CollectShaderPackageInputs,
+                .m_readInputs = ReadShaderPackageInputs } },
+            { Rtti::GetTypeID<UI::FontAsset>(),
+              { .m_build = BuildFontArtifact, .m_version = 1, .m_schemaHash = Serialization::GetSchemaHash<UI::FontAsset>() } },
         };
         for (const BuilderEntry& builder : builders)
         {
@@ -162,20 +304,8 @@ namespace FE::AssetBuilder::Internal
         }
         const Rtti::Type* type = Rtti::TypeRegistry::FindType(typeId);
         if (type != nullptr && type->m_serialize != nullptr)
-            return { BuildSerializedArtifact, 1 };
+            return { .m_build = BuildSerializedArtifact, .m_version = 1 };
         return {};
-    }
-
-
-    void AppendMaterialLibraryFiles(festd::vector<IO::Path>& files)
-    {
-        constexpr const char* modules[] = { "material", "specializer", "technique", "pipeline", "set" };
-        for (const char* module : modules)
-        {
-            IO::Path path(FE_MATERIAL_LIBRARY_DIR);
-            path /= Fmt::FixedFormat("{}.luau", module);
-            files.push_back(IO::NormalizePath(path));
-        }
     }
 
 
@@ -187,53 +317,7 @@ namespace FE::AssetBuilder::Internal
         result.m_sourceData = primarySourceData;
         result.m_logicalInputData = primaryLogicalInputData;
 
-        if (const auto* textureSettings = artifact.m_buildSettings.TryGet<TextureBuildSettings>();
-            textureSettings != nullptr && !textureSettings->m_sourcePath.empty())
-        {
-            if (!ResolveSourceReference(sourceRoot, textureSettings->m_sourcePath, result.m_sourcePath))
-                return false;
-            if (!ReadFile(result.m_sourcePath, result.m_externalSourceData))
-            {
-                Logger::LogError("Failed to read source '{}' for product '{}'", result.m_sourcePath, artifact.m_name);
-                return false;
-            }
-            result.m_sourceData = result.m_externalSourceData;
-            result.m_logicalInputData = result.m_externalSourceData;
-        }
-
-        if (const auto* packageSettings = artifact.m_buildSettings.TryGet<ShaderPackageBuildSettings>())
-        {
-            if (sourceRoot.empty())
-            {
-                Logger::LogError("Shader package product '{}' requires a source depot root", artifact.m_name);
-                return false;
-            }
-
-            result.m_externalSourceData.clear();
-            if (!ReadShaderPackageInputs(*packageSettings, sourceRoot, result.m_externalSourceData))
-                return false;
-
-            result.m_sourceData = result.m_externalSourceData;
-            result.m_logicalInputData = result.m_externalSourceData;
-        }
-
-        if (artifact.m_assetTypeId == Rtti::GetTypeID<MaterialAsset>())
-        {
-            if (!AppendLogicalInput(result.m_materialLogicalInput, result.m_logicalInputData))
-                return false;
-
-            festd::vector<IO::Path> libraryFiles;
-            AppendMaterialLibraryFiles(libraryFiles);
-            for (const IO::Path& path : libraryFiles)
-            {
-                festd::vector<std::byte> bytes;
-                if (!ReadFile(path, bytes) || !AppendLogicalInput(result.m_materialLogicalInput, bytes))
-                    return false;
-            }
-
-            result.m_logicalInputData = result.m_materialLogicalInput;
-        }
-
-        return true;
+        const AssetCompiler compiler = FindCompiler(artifact.m_assetTypeId);
+        return compiler.m_readInputs == nullptr || compiler.m_readInputs(artifact, sourceRoot, result);
     }
 } // namespace FE::AssetBuilder::Internal

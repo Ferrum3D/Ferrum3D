@@ -1,5 +1,6 @@
 #include <AssetBuilder/ArtifactWriter.h>
 #include <AssetBuilder/MaterialProcessor.h>
+#include <AssetBuilder/PipelineInternal.h>
 
 #include <Core/IO/FileStream.h>
 #include <Core/Memory/Memory.h>
@@ -21,17 +22,6 @@ namespace FE::AssetBuilder
                 return nullptr;
             }
             return Memory::DefaultReallocate(pointer, newSize);
-        }
-
-
-        bool ReadSource(const IO::Path& path, festd::vector<std::byte>& bytes)
-        {
-            auto file = IO::FileStream::Open(path, IO::OpenMode::kReadOnly);
-            if (!file || (*file)->Length() > Constants::kMaxU32)
-                return false;
-
-            bytes.resize(static_cast<uint32_t>((*file)->Length()));
-            return (*file)->ReadToBuffer(bytes.data(), bytes.size()) == bytes.size();
         }
 
 
@@ -57,17 +47,33 @@ namespace FE::AssetBuilder
         }
 
 
+        constexpr const char* kLibraryRegistryKey = "FerrumMaterialLibrary";
+
+
+        const Graphics::MaterialLibraryModule* FindLibraryModule(lua_State* state, const festd::string_view name)
+        {
+            lua_getfield(state, LUA_REGISTRYINDEX, kLibraryRegistryKey);
+            const auto* library = static_cast<const Graphics::MaterialLibraryAsset*>(lua_touserdata(state, -1));
+            lua_pop(state, 1);
+            if (library == nullptr)
+                return nullptr;
+
+            for (const Graphics::MaterialLibraryModule& module : library->m_modules)
+            {
+                if (festd::string_view{ module.m_name } == name)
+                    return &module;
+            }
+
+            return nullptr;
+        }
+
+
         int RequireEngineModule(lua_State* state)
         {
             const char* name = luaL_checkstring(state, 1);
-            constexpr const char* modules[] = { "material", "specializer", "technique", "pipeline", "set" };
-            bool knownModule = false;
-            for (const char* module : modules)
-                knownModule |= strcmp(name, module) == 0;
-            if (!knownModule)
-            {
+            const Graphics::MaterialLibraryModule* module = FindLibraryModule(state, name);
+            if (module == nullptr)
                 luaL_error(state, "unknown engine material module '%s'", name);
-            }
 
             lua_getglobal(state, "__materialModules");
             lua_getfield(state, -1, name);
@@ -75,13 +81,10 @@ namespace FE::AssetBuilder
                 return 1;
             lua_pop(state, 1);
 
-            IO::Path path(FE_MATERIAL_LIBRARY_DIR);
-            path /= Fmt::FixedFormat("{}.luau", name);
-            festd::vector<std::byte> source;
-            if (!ReadSource(path, source) || !RunChunk(state, name, source))
-            {
+            const festd::span source{ reinterpret_cast<const std::byte*>(module->m_source.data()), module->m_source.size() };
+            if (!RunChunk(state, name, source))
                 luaL_error(state, "failed to load engine material module '%s'", name);
-            }
+
             lua_pushvalue(state, -1);
             lua_setfield(state, -3, name);
             return 1;
@@ -104,12 +107,15 @@ namespace FE::AssetBuilder
 
         struct MaterialVm final
         {
-            MaterialVm()
+            //! Scripts require the modules of the library as @engine/<module>; a VM without one cannot require modules.
+            explicit MaterialVm(const Graphics::MaterialLibraryAsset* library = nullptr)
             {
                 m_state = lua_newstate(AllocateLuau, nullptr);
                 if (m_state == nullptr)
                     return;
                 luaL_openlibs(m_state);
+                lua_pushlightuserdata(m_state, const_cast<Graphics::MaterialLibraryAsset*>(library));
+                lua_setfield(m_state, LUA_REGISTRYINDEX, kLibraryRegistryKey);
                 lua_newtable(m_state);
                 lua_setglobal(m_state, "__materialModules");
                 lua_pushcfunction(m_state, Require, "require");
@@ -695,9 +701,10 @@ namespace FE::AssetBuilder
         }
 
 
-        bool CompileMaterial(const IO::Path& path, const festd::span<const std::byte> source, Graphics::MaterialAsset& output)
+        bool CompileMaterialScript(const IO::Path& path, const festd::span<const std::byte> source,
+                                   const Graphics::MaterialLibraryAsset& library, Graphics::MaterialAsset& output)
         {
-            MaterialVm vm;
+            MaterialVm vm{ &library };
             if (vm.m_state == nullptr || !RunChunk(vm.m_state, "Material", source))
                 return false;
             if (!lua_istable(vm.m_state, -1))
@@ -718,17 +725,73 @@ namespace FE::AssetBuilder
     } // namespace
 
 
+    namespace Internal
+    {
+        bool ParseMaterialLibraryInputs(const festd::span<const std::byte> inputs, Graphics::MaterialLibraryAsset& result)
+        {
+            constexpr festd::string_view extension = ".luau";
+
+            // The inputs hold the sorted (path, contents) pairs read by ReadDirectoryInputs; other files are not modules.
+            uint32_t offset = 0;
+            while (offset < inputs.size())
+            {
+                festd::string_view path;
+                festd::string_view source;
+                if (!ReadLogicalInput(inputs, offset, path) || !ReadLogicalInput(inputs, offset, source))
+                    return false;
+
+                const bool isNested = memchr(path.data(), '/', path.size()) != nullptr;
+                if (!path.ends_with(extension) || isNested)
+                    continue;
+
+                Graphics::MaterialLibraryModule& module = result.m_modules.emplace_back();
+                module.m_name = path.substr_ascii(0, path.size() - extension.size());
+                module.m_source = source;
+            }
+
+            return true;
+        }
+    } // namespace Internal
+
+
+    bool LoadMaterialLibrary(const IO::Path& directory, Graphics::MaterialLibraryAsset& result)
+    {
+        festd::vector<std::byte> inputs;
+        return Internal::ReadDirectoryInputs(directory, {}, inputs) && Internal::ParseMaterialLibraryInputs(inputs, result);
+    }
+
+
     bool ValidateMaterialSource(const IO::Path& path, const festd::span<const std::byte> sourceData)
     {
-        Graphics::MaterialAsset material;
-        return CompileMaterial(path, sourceData, material);
+        size_t bytecodeSize = 0;
+        char* bytecode =
+            luau_compile(reinterpret_cast<const char*>(sourceData.data()), sourceData.size(), nullptr, &bytecodeSize);
+
+        // Luau encodes a compile error as bytecode version 0 followed by the message.
+        const bool isValid = bytecodeSize > 0 && bytecode[0] != 0;
+        if (!isValid)
+            Logger::LogError("Material '{}': {}",
+                             path,
+                             festd::string_view{ bytecode + 1, static_cast<uint32_t>(bytecodeSize - 1) });
+
+        ::free(bytecode);
+        return isValid;
+    }
+
+
+    bool CompileMaterial(const IO::Path& path, const festd::span<const std::byte> sourceData,
+                         const Graphics::MaterialLibraryAsset& library, Graphics::MaterialAsset& result)
+    {
+        return CompileMaterialScript(path, sourceData, library, result);
     }
 
 
     bool ProcessMaterial(const MaterialProcessSettings& settings)
     {
+        FE_Assert(settings.m_library != nullptr);
+
         Graphics::MaterialAsset material;
-        if (!CompileMaterial(settings.m_inputFile, settings.m_sourceData, material))
+        if (!CompileMaterialScript(settings.m_inputFile, settings.m_sourceData, *settings.m_library, material))
             return false;
 
         ArtifactWriter writer(settings.m_outputDirectory, settings.m_assetId, Rtti::GetTypeID<Graphics::MaterialAsset>());

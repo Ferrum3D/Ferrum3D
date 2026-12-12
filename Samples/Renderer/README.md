@@ -19,6 +19,8 @@ Use `--visibility-debug <mode>` for Stage 2 diagnostics (`visibility`, `instance
 
 Build `RendererSample` and run it with `--project Samples/Renderer/project.json`, which names the sample and its `Assets`
 catalog; Visual Studio passes the option when debugging, and without it the sample loads `project.json` next to the executable.
+Development builds read shader sources from the engine source tree; without it, shaders come from the packages in the
+catalog.
 The sample displays warm bunnies on the left, textured bunnies and a damaged helmet in the center, and cool bunnies on the right,
 using the visibility and deferred passes. Every object rotates around its local Y axis at 30 degrees per second,
 with frame delta time measured by the engine high-resolution timer.

@@ -167,18 +167,18 @@ namespace FE::IO
         FE_PROFILER_ZONE_TEXT("%.*s", path.size(), path.data());
 
         const Path absolutePath = GetAbsolutePath(path);
-        Path currentPath;
-        ResultCode result = ResultCode::kSuccess;
-        TraversePath(absolutePath, [&currentPath, &result](const festd::string_view component) {
-            if (result != ResultCode::kSuccess || component.empty())
-                return;
+        const uint32_t rootSize = PathParser::GetRootSize(absolutePath.data(), absolutePath.size());
 
-            if (currentPath.empty())
-                currentPath.assign(component.data(), component.size());
-            else
-                currentPath /= component;
-            result = Platform::CreateDirectoryPath(currentPath);
+        ResultCode result = ResultCode::kSuccess;
+        TraversePath(absolutePath, [rootSize, &result](const festd::string_view directory) {
+            // The root exists and cannot be created.
+            if (directory.size() <= rootSize)
+                return true;
+
+            result = Platform::CreateDirectoryPath(directory);
+            return result == ResultCode::kSuccess;
         });
+
         return result;
     }
 

@@ -16,6 +16,10 @@ namespace FE::Framework
 
         //! Cooked artifact catalog, relative to the project file.
         IO::Path m_assetDirectory;
+
+        //! Optional shader sources of the project's own code, relative to the project file. Development builds compile them
+        //! from there; other builds read the project's shader package in the catalog.
+        IO::Path m_shaderDirectory;
     };
 
 

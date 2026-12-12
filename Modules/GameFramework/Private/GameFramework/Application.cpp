@@ -1,4 +1,5 @@
 #include <Core/CLI/CommandLine.h>
+#include <Core/Env/EngineRoot.h>
 #include <Core/IO/Artifact.h>
 #include <Core/IO/AssetManager.h>
 #include <Core/Reflection.gen.h>
@@ -40,7 +41,7 @@ namespace FE::GameFramework
 
     namespace
     {
-        //! Shader package of the GameFramework module, matching its shader source directory.
+        //! Shader package of the GameFramework module.
         const IO::AssetID kGameFrameworkShaderPackageId{ "54E07397-A31B-4CE7-8CA5-B41778F14817" };
 
         //! UI fonts of the GameFramework depot, indexed by UI::Font, followed by the icons merged into every font.
@@ -62,21 +63,15 @@ namespace FE::GameFramework
         }
 
 
-        //! Startup assets are needed before the first frame, so the main thread ticks the asset manager until they are loaded.
-        void WaitForAssets(const festd::span<const IO::AssetRequest> requests)
+        [[nodiscard]] bool IsLoading(const festd::span<const IO::AssetRequest> requests)
         {
-            for (uint32_t iteration = 0; iteration < 10000; ++iteration)
+            for (const IO::AssetRequest& request : requests)
             {
-                bool isCompleted = true;
-                for (const IO::AssetRequest& request : requests)
-                    isCompleted &= !request.IsValid() || request.IsCompleted();
-
-                if (isCompleted)
-                    return;
-
-                IO::AssetManager::Tick();
-                Threading::Sleep(1);
+                if (request.IsValid() && !request.IsCompleted())
+                    return true;
             }
+
+            return false;
         }
     } // namespace
 
@@ -115,8 +110,7 @@ namespace FE::GameFramework
         FE_Assert(!adapters.empty());
         m_device = factory.CreateDevice(adapters.front().m_name);
         Renderer::Init(m_device.Get());
-        Core::AddShaderSourceDirectory(FE_GAME_FRAMEWORK_SHADER_DIRECTORY);
-        Core::AddShaderPackage(kGameFrameworkShaderPackageId);
+        AddShaderSources(settings);
         auto& renderer = Renderer::Get();
         auto* pool = renderer.GetResourcePool();
         auto* graphicsQueue = renderer.GetGraphicsQueue();
@@ -143,8 +137,6 @@ namespace FE::GameFramework
         m_materialStreamer =
             Memory::DefaultNew<MaterialStreamer>(renderer.GetMaterialParameterAllocator(), m_pipelineFactory.Get());
         IO::AssetManager::RegisterStreamer(Rtti::GetTypeID<MaterialInstanceAsset>(), m_materialStreamer);
-        Core::CompileGlobalPipelineSets(m_pipelineFactory.Get());
-        Core::WaitForGlobalPipelineSets();
 
         m_world.reset(Memory::DefaultNew<Framework::EntityWorldInstance>());
         m_previousUpdateTicks = Platform::GetTicks();
@@ -179,11 +171,17 @@ namespace FE::GameFramework
         if (!world.IsValid())
             return false;
 
-        m_worldRequest = IO::AssetManager::LoadAsset(IO::Link<Framework::EntityWorldAsset>(world));
         m_requestedWorld = world;
         m_worldLoadError.clear();
-        m_worldLoadPending = m_worldRequest.IsValid();
-        return m_worldLoadPending;
+        m_worldLoadPending = true;
+
+        // Materials of the world compile their pipelines while it loads, so they wait for the shader assets.
+        if (m_startupStage == StartupStage::kLoadingAssets)
+            m_worldRequest.Reset();
+        else
+            m_worldRequest = IO::AssetManager::LoadAsset(IO::Link<Framework::EntityWorldAsset>(world));
+
+        return true;
     }
 
 
@@ -253,6 +251,16 @@ namespace FE::GameFramework
                 break;
 
             FrameMark;
+            if (m_startupStage != StartupStage::kCompleted)
+            {
+                UpdateStartup();
+                PresentStartupFrame();
+                if (m_isExitRequested)
+                    return m_exitCode;
+
+                continue;
+            }
+
             GetWorld().BeginFrame();
 
             // Streamers mutate live residency and material runtimes read during pass setup.
@@ -308,6 +316,9 @@ namespace FE::GameFramework
 
     bool Application::IsWorldReady() const
     {
+        if (m_startupStage != StartupStage::kCompleted)
+            return false;
+
         if (!m_world || !m_worldDefinitionLoaded || m_worldLoadPending)
             return false;
 
@@ -331,6 +342,11 @@ namespace FE::GameFramework
             return;
 
         Renderer::Get().WaitForRender();
+
+        // Pipelines compile on worker fibers, which must finish before the factory goes away.
+        if (m_startupStage == StartupStage::kCompilingPipelines)
+            Core::WaitForGlobalPipelineSets();
+
         m_imguiRenderer.reset();
         ShutdownImGui();
         m_device->WaitIdle();
@@ -342,6 +358,7 @@ namespace FE::GameFramework
         m_viewport.Reset();
 
         m_shaderAssetRequests.clear();
+        m_fontRequests.clear();
         IO::AssetManager::Shutdown();
         Memory::DefaultDelete(m_materialStreamer);
         Renderer::Get().SetTextureStreamer(nullptr);
@@ -363,6 +380,67 @@ namespace FE::GameFramework
     }
 
 
+    void Application::UpdateStartup()
+    {
+        FE_PROFILER_ZONE();
+
+        Renderer::Get().WaitForScene();
+        IO::AssetManager::Tick();
+
+        if (m_startupStage == StartupStage::kLoadingAssets)
+        {
+            if (IsLoading(m_shaderAssetRequests) || IsLoading(m_fontRequests))
+                return;
+
+            FinishLoadingStartupAssets();
+        }
+
+        if (m_startupStage == StartupStage::kCompilingPipelines && Core::AreGlobalPipelineSetsCompiled())
+            m_startupStage = StartupStage::kCompleted;
+    }
+
+
+    void Application::FinishLoadingStartupAssets()
+    {
+        for (const IO::AssetRequest& request : m_shaderAssetRequests)
+        {
+            if (request.GetResult() != IO::AssetLoadResult::kSucceeded)
+                Logger::LogError("Failed to load shader asset: {}", request.GetError());
+        }
+
+        ApplyFonts();
+
+        // Pipelines read the mounted sources and precompiled shaders. They compile on worker fibers while the world loads.
+        Core::CompileGlobalPipelineSets(m_pipelineFactory.Get());
+        m_startupStage = StartupStage::kCompilingPipelines;
+        if (m_worldLoadPending)
+            m_worldRequest = IO::AssetManager::LoadAsset(IO::Link<Framework::EntityWorldAsset>(m_requestedWorld));
+    }
+
+
+    void Application::PresentStartupFrame()
+    {
+        // The window stays responsive and presentation paces the loop; nothing is drawn before the pipelines are ready.
+        RenderRequest request;
+        request.AddViewport(m_viewport.Get());
+        Renderer::Get().RenderAsync(std::move(request));
+    }
+
+
+    void Application::AddShaderSources([[maybe_unused]] const ApplicationSettings& settings)
+    {
+#if FE_DEVELOPMENT
+        if (const IO::Path& engineRoot = Env::GetEngineRoot(); !engineRoot.empty())
+            Core::AddShaderSourceDirectory(engineRoot / "Modules/GameFramework/Shaders");
+
+        if (!settings.m_shaderDirectory.empty())
+            Core::AddShaderSourceDirectory(settings.m_shaderDirectory);
+#endif
+
+        Core::AddShaderPackage(kGameFrameworkShaderPackageId);
+    }
+
+
     void Application::LoadShaderAssets()
     {
         FE_PROFILER_ZONE();
@@ -372,8 +450,8 @@ namespace FE::GameFramework
         IO::AssetManager::RegisterStreamer(Rtti::GetTypeID<ShaderPackageAsset>(), m_shaderPackageStreamer);
         IO::AssetManager::RegisterStreamer(Rtti::GetTypeID<ShaderCacheAsset>(), m_shaderCacheStreamer);
 
-        // Shader sources come from the module directories during development. A build without them, or one started with
-        // --shader-packages to test that path, reads the sources from the packages in the catalog instead.
+        // Development builds compile from the source directories of the engine and the project. A build without them, or one
+        // started with --shader-packages to test that path, reads the sources from the packages in the catalog instead.
         const bool isPackageOnly = Cli::Check("--shader-packages");
         if (isPackageOnly)
             Core::SetShaderSourceDirectoriesEnabled(false);
@@ -390,15 +468,6 @@ namespace FE::GameFramework
             if (IsCataloged(assetId))
                 m_shaderAssetRequests.push_back(IO::AssetManager::LoadAsset(assetId));
         }
-
-        // Pipelines are compiled right after initialization, so the sources and precompiled shaders must be in place first.
-        WaitForAssets(m_shaderAssetRequests);
-
-        for (const IO::AssetRequest& request : m_shaderAssetRequests)
-        {
-            if (request.GetResult() != IO::AssetLoadResult::kSucceeded)
-                Logger::LogError("Failed to load shader asset: {}", request.GetError());
-        }
     }
 
 
@@ -406,31 +475,38 @@ namespace FE::GameFramework
     {
         FE_PROFILER_ZONE();
 
-        // The atlas copies the fonts, so the assets are only needed until UI::LoadFonts returns.
-        IO::AssetRequest requests[std::size(kFontAssetIds)];
-        for (uint32_t index = 0; index < std::size(kFontAssetIds); ++index)
+        for (const IO::AssetID assetId : kFontAssetIds)
         {
-            if (IsCataloged(kFontAssetIds[index]))
-                requests[index] = IO::AssetManager::LoadAsset(kFontAssetIds[index], Rtti::GetTypeID<UI::FontAsset>());
-            else
-                Logger::LogWarning("UI font {} is not in the catalog; the default font is used instead", kFontAssetIds[index]);
-        }
+            if (IsCataloged(assetId))
+            {
+                m_fontRequests.push_back(IO::AssetManager::LoadAsset(assetId, Rtti::GetTypeID<UI::FontAsset>()));
+                continue;
+            }
 
-        WaitForAssets(requests);
+            Logger::LogWarning("UI font {} is not in the catalog; the default font is used instead", assetId);
+            m_fontRequests.push_back({});
+        }
+    }
+
+
+    void Application::ApplyFonts()
+    {
+        FE_PROFILER_ZONE();
 
         IO::AssetRead<UI::FontAsset> fonts[std::size(kFontAssetIds)];
         for (uint32_t index = 0; index < std::size(kFontAssetIds); ++index)
         {
-            if (!requests[index].IsValid())
+            const IO::AssetRequest& request = m_fontRequests[index];
+            if (!request.IsValid())
                 continue;
 
-            if (requests[index].GetResult() != IO::AssetLoadResult::kSucceeded)
+            if (request.GetResult() != IO::AssetLoadResult::kSucceeded)
             {
-                Logger::LogError("Failed to load UI font {}: {}", kFontAssetIds[index], requests[index].GetError());
+                Logger::LogError("Failed to load UI font {}: {}", kFontAssetIds[index], request.GetError());
                 continue;
             }
 
-            fonts[index] = IO::AssetHandle<UI::FontAsset>(requests[index].GetAssetSlot()).Read();
+            fonts[index] = IO::AssetHandle<UI::FontAsset>(request.GetAssetSlot()).Read();
         }
 
         UI::FontSources sources;
@@ -446,7 +522,9 @@ namespace FE::GameFramework
                 sources.m_fonts[index] = data;
         }
 
+        // The atlas copies the fonts, so the assets are released once it has them.
         UI::LoadFonts(sources);
+        m_fontRequests.clear();
     }
 
 

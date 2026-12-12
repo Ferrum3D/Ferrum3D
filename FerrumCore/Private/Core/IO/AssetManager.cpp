@@ -8,6 +8,7 @@
 #include <Core/Logging/Logger.h>
 #include <Core/Serialization/BinarySerialization.h>
 #include <Core/Serialization/JsonSerialization.h>
+#include <Core/Threading/Event.h>
 #include <Core/Threading/FiberMutex.h>
 #include <Core/Threading/Mutex.h>
 #include <Core/Threading/Thread.h>
@@ -152,6 +153,9 @@ namespace FE::IO
         festd::vector<Internal::AssetAcquisition*> m_waiters;
         festd::unordered_dense_set<Internal::AssetAcquisition*> m_acquisitions;
         ConcurrentOnceConsumedQueue m_payloadCompletions;
+
+        //! Sent when background work completes a request or hands an operation to Tick, see TickUntilCompleted.
+        Threading::Event m_mainThreadWork = Threading::Event::CreateAutoReset();
         DefaultStreamer m_defaultStreamer;
         bool m_shuttingDown = false;
         uint32_t m_retiredGenerationCount = 0;
@@ -181,6 +185,7 @@ namespace FE::IO
         void CompleteMetadata(Operation& operation, ArtifactDecodeResult&& result);
         void StartMetadata(Operation& operation);
         void StartPayload(Operation& operation);
+        [[nodiscard]] bool HasPendingFinalization();
         void TrackJob(Rc<WaitGroup>&& job);
         void PruneCompletedJobs();
         void CancelIfUnused(Operation& operation);
@@ -652,10 +657,24 @@ namespace FE::IO
                     }
                 }
                 m_payloadCompletions.Enqueue(&operation);
+                m_mainThreadWork.Send();
             },
             job.Get());
 
         TrackJob(std::move(job));
+    }
+
+
+    bool AssetManager::Impl::HasPendingFinalization()
+    {
+        std::lock_guard lock{ m_mutex };
+        for (const Operation* operation : m_ownedOperations)
+        {
+            if (operation->m_state == State::kFinalizing)
+                return true;
+        }
+
+        return false;
     }
 
 
@@ -786,6 +805,7 @@ namespace FE::IO
         }
 
         request.m_completionEvent->Signal();
+        m_mainThreadWork.Send();
     }
 
 
@@ -1921,6 +1941,36 @@ namespace FE::IO
 #if FE_DEVELOPMENT
         GImpl->UpdateHotReload();
 #endif
+    }
+
+
+    void AssetManager::TickUntilCompleted(const festd::span<const AssetRequest> requests)
+    {
+        FE_PROFILER_ZONE();
+
+        FE_Assert(GImpl && Threading::IsMainThread());
+
+        const auto isCompleted = [requests] {
+            for (const AssetRequest& request : requests)
+            {
+                if (request.IsValid() && !request.IsCompleted())
+                    return false;
+            }
+
+            return true;
+        };
+
+        // Streamers that finalize asynchronously are polled at this interval. Otherwise the wait ends when background work is
+        // handed to Tick; the timeout only bounds the latency of transitions that do not send the event.
+        constexpr uint32_t kFinalizePollMilliseconds = 1;
+        constexpr uint32_t kIdleWaitMilliseconds = 100;
+
+        Tick();
+        while (!isCompleted())
+        {
+            GImpl->m_mainThreadWork.Wait(GImpl->HasPendingFinalization() ? kFinalizePollMilliseconds : kIdleWaitMilliseconds);
+            Tick();
+        }
     }
 
 

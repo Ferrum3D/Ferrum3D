@@ -5,8 +5,10 @@
 
 namespace FE::Graphics
 {
+    struct MaterialAsset;
     struct MaterialInstanceAsset;
-}
+    struct MaterialLibraryAsset;
+} // namespace FE::Graphics
 
 namespace FE::AssetBuilder
 {
@@ -26,6 +28,17 @@ namespace FE::AssetBuilder
     };
 
 
+    //! @brief Builds a material library from the Luau modules in a directory.
+    struct MaterialLibraryBuildSettings final
+    {
+        FE_RTTI_Reflect("11D5FC65-068A-4611-975C-533034593D68");
+        FE_RTTI_Serialize();
+
+        //! Directory of the modules, relative to the source depot root.
+        IO::Path m_rootDirectory;
+    };
+
+
     struct MaterialProcessSettings final
     {
         IO::Path m_inputFile;
@@ -33,10 +46,22 @@ namespace FE::AssetBuilder
         IO::AssetID m_assetId = IO::AssetID::kNull;
         IO::ArtifactID* m_resultArtifactId = nullptr;
         festd::span<const std::byte> m_sourceData;
+
+        //! Library whose modules material scripts require; materials only.
+        const Graphics::MaterialLibraryAsset* m_library = nullptr;
     };
 
 
+    //! @brief Read a material library from the Luau modules in a directory, as its build does.
+    bool LoadMaterialLibrary(const IO::Path& directory, Graphics::MaterialLibraryAsset& result);
+
+    //! @brief Check that a material script parses; running it needs the material library, see CompileMaterial.
     bool ValidateMaterialSource(const IO::Path& path, festd::span<const std::byte> sourceData);
+
+    //! @brief Run a material script with the modules of a material library and read the material it returns.
+    bool CompileMaterial(const IO::Path& path, festd::span<const std::byte> sourceData,
+                         const Graphics::MaterialLibraryAsset& library, Graphics::MaterialAsset& result);
+
     bool ProcessMaterial(const MaterialProcessSettings& settings);
     bool ParseMaterialInstanceSource(const IO::Path& path, festd::span<const std::byte> sourceData,
                                      Graphics::MaterialInstanceAsset& result);

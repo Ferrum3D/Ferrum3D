@@ -133,8 +133,9 @@ The sample draws a Dear ImGui "Rendering" window. Its debug mode list is built f
 The editor's input assets are defined once in `Modules/GameFramework/Assets` and cooked into `Assets` by the depot build
 above, so the game and the editor use the same catalog. Gameplay input assets remain under `Assets/Input`.
 
-Shader sources come from the module directories during development. `--shader-packages` makes the sample read them only
-from the shader packages in its catalog, as a build without the source tree does.
+Shader sources come from the engine source tree during development, found above the executable or named with
+`--engine-root`. `--shader-packages` makes the sample read them only from the shader packages in its catalog, as a build
+without the source tree does.
 
 
 ## Local lights and transparency

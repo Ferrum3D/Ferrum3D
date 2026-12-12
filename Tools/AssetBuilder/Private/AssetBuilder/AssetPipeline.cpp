@@ -46,7 +46,7 @@ namespace FE::AssetBuilder
 
         IO::BuildKey ComputeBuildKey(const AssetFileArtifact& artifact, const festd::span<const std::byte> sourceData,
                                      const festd::span<const std::byte> settingsData,
-                                     const festd::span<const IO::ArtifactID> dependencyArtifacts, const uint32_t compilerVersion)
+                                     const festd::span<const IO::ArtifactID> dependencyArtifacts, const AssetCompiler& compiler)
         {
             constexpr festd::string_view domain = "FerrumBuild/v1";
             constexpr festd::string_view platform = "pc";
@@ -56,44 +56,23 @@ namespace FE::AssetBuilder
             lowHasher.Update(domain.data(), domain.size())
                 .Update(artifact.m_assetId)
                 .Update(artifact.m_assetTypeId)
-                .Update(compilerVersion)
+                .Update(compiler.m_version)
                 .Update(platform.data(), platform.size())
                 .Update(settingsData.data(), settingsData.size())
                 .Update(sourceData.data(), sourceData.size());
             highHasher.Update(sourceData.data(), sourceData.size())
                 .Update(settingsData.data(), settingsData.size())
                 .Update(platform.data(), platform.size())
-                .Update(compilerVersion)
+                .Update(compiler.m_version)
                 .Update(artifact.m_assetTypeId)
                 .Update(artifact.m_assetId)
                 .Update(domain.data(), domain.size());
 
-            uint64_t assetSchemaHash = 0;
-            if (artifact.m_buildSettings.GetType() != nullptr
-                && artifact.m_buildSettings.GetType()->m_id == artifact.m_assetTypeId)
-            {
-                assetSchemaHash = artifact.m_buildSettings.GetType()->m_serializationSchemaHash;
-            }
-            else if (artifact.m_assetTypeId == Rtti::GetTypeID<MeshAsset>())
-            {
-                assetSchemaHash = Serialization::GetSchemaHash<MeshAsset>();
-            }
-            else if (artifact.m_assetTypeId == Rtti::GetTypeID<MaterialAsset>())
-            {
-                assetSchemaHash = Serialization::GetSchemaHash<MaterialAsset>();
-            }
-            else if (artifact.m_assetTypeId == Rtti::GetTypeID<MaterialInstanceAsset>())
-            {
-                assetSchemaHash = Serialization::GetSchemaHash<MaterialInstanceAsset>();
-            }
-            else if (artifact.m_assetTypeId == Rtti::GetTypeID<ShaderPackageAsset>())
-            {
-                assetSchemaHash = Serialization::GetSchemaHash<ShaderPackageAsset>();
-            }
-            else if (artifact.m_assetTypeId == Rtti::GetTypeID<UI::FontAsset>())
-            {
-                assetSchemaHash = Serialization::GetSchemaHash<UI::FontAsset>();
-            }
+            // A product serialized from its build settings has the schema of their type.
+            const Rtti::Type* settingsType = artifact.m_buildSettings.GetType();
+            const bool isSerializedFromSettings = settingsType != nullptr && settingsType->m_id == artifact.m_assetTypeId;
+            const uint64_t assetSchemaHash =
+                isSerializedFromSettings ? settingsType->m_serializationSchemaHash : compiler.m_schemaHash;
 
             if (assetSchemaHash != 0)
             {
@@ -255,7 +234,7 @@ namespace FE::AssetBuilder
                 }
 
                 const IO::BuildKey buildKey =
-                    ComputeBuildKey(artifact, inputs.m_logicalInputData, settingsData, dependencyArtifactIds, compiler.m_version);
+                    ComputeBuildKey(artifact, inputs.m_logicalInputData, settingsData, dependencyArtifactIds, compiler);
 
                 ProductBuildState& state = m_buildStates[artifactIndex];
                 const bool dataExists = state.m_artifactId.IsValid()
@@ -270,11 +249,8 @@ namespace FE::AssetBuilder
 
                 const IO::ArtifactID previousArtifactId = state.m_artifactId;
                 IO::ArtifactID artifactId = IO::ArtifactID::kNull;
-                const BuildRequest request{ artifact,
-                                            inputs.m_sourcePath,
-                                            inputs.m_sourceData,
-                                            m_stagingOutputDirectory,
-                                            &artifactId };
+                const BuildRequest request{ artifact,    inputs.m_sourcePath,   inputs.m_sourceData, m_stagingOutputDirectory,
+                                            &artifactId, m_finalOutputDirectory };
                 if (!compiler.m_build(request))
                     return false;
 

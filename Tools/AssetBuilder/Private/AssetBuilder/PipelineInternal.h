@@ -4,10 +4,10 @@
 #include <festd/span.h>
 #include <festd/vector.h>
 
-namespace FE::AssetBuilder
+namespace FE::Graphics
 {
-    struct ShaderPackageBuildSettings;
-} // namespace FE::AssetBuilder
+    struct MaterialLibraryAsset;
+} // namespace FE::Graphics
 
 namespace FE::AssetBuilder::Internal
 {
@@ -15,6 +15,14 @@ namespace FE::AssetBuilder::Internal
 
     bool ReadFile(const IO::Path& path, festd::vector<std::byte>& bytes);
     bool AppendLogicalInput(festd::vector<std::byte>& result, festd::span<const std::byte> bytes);
+
+    //! Read the next length-prefixed block written by AppendLogicalInput.
+    bool ReadLogicalInput(festd::span<const std::byte> data, uint32_t& offset, festd::string_view& result);
+
+    //! Read the files under a directory with one of the extensions, or every file when there are none, as sorted
+    //! (relative path, contents) pairs in the AppendLogicalInput format.
+    bool ReadDirectoryInputs(const IO::Path& directory, festd::span<const festd::string> extensions,
+                             festd::vector<std::byte>& result);
     bool PathsHaveEqualPrefix(festd::string_view lhs, festd::string_view rhs);
     bool MakeSourceReference(const IO::Path& sourceRoot, const IO::Path& sourcePath, IO::Path& result);
     bool FindSourceRoot(const IO::Path& sourcePath, IO::Path& result);
@@ -43,29 +51,10 @@ namespace FE::AssetBuilder::Internal
         festd::span<const std::byte> m_sourceData;
         IO::Path m_outputDirectory;
         IO::ArtifactID* m_resultArtifactId;
+
+        //! The catalog that the products of other assets, such as build dependencies, are read from.
+        IO::Path m_catalogDirectory;
     };
-
-
-    using BuildFunction = bool (*)(const BuildRequest& request);
-
-    struct AssetCompiler final
-    {
-        BuildFunction m_build = nullptr;
-        uint32_t m_version = 0;
-    };
-
-
-    AssetCompiler FindCompiler(Rtti::TypeID typeId);
-
-    //! Material library modules that every material build reads besides its own source.
-    void AppendMaterialLibraryFiles(festd::vector<IO::Path>& files);
-
-    //! Read the files of a shader package as (relative path, contents) pairs in the AppendLogicalInput format.
-    bool ReadShaderPackageInputs(const ShaderPackageBuildSettings& settings, const IO::Path& sourceRoot,
-                                 festd::vector<std::byte>& result);
-
-    bool BuildShaderPackageArtifact(const BuildRequest& request);
-    bool BuildFontArtifact(const BuildRequest& request);
 
 
     struct BuildInputs final
@@ -74,8 +63,42 @@ namespace FE::AssetBuilder::Internal
         festd::span<const std::byte> m_sourceData;
         festd::span<const std::byte> m_logicalInputData;
         festd::vector<std::byte> m_externalSourceData;
-        festd::vector<std::byte> m_materialLogicalInput;
     };
+
+
+    using BuildFunction = bool (*)(const BuildRequest& request);
+
+    //! Adds the files and directories that a product reads besides its asset's source, so that depots rebuild it when they
+    //! change.
+    using CollectInputsFunction = void (*)(const AssetFileArtifact& artifact, const IO::Path& sourceRoot,
+                                           festd::vector<IO::Path>& files, festd::vector<IO::Path>& directories);
+
+    //! Reads those inputs as the source and logical input data of a build; the build key hashes the logical input.
+    using ReadInputsFunction = bool (*)(const AssetFileArtifact& artifact, const IO::Path& sourceRoot, BuildInputs& result);
+
+    struct AssetCompiler final
+    {
+        BuildFunction m_build = nullptr;
+        uint32_t m_version = 0;
+
+        //! Serialization schema of the product, hashed into its build key so that schema changes rebuild it.
+        uint64_t m_schemaHash = 0;
+
+        CollectInputsFunction m_collectInputs = nullptr;
+        ReadInputsFunction m_readInputs = nullptr;
+    };
+
+
+    AssetCompiler FindCompiler(Rtti::TypeID typeId);
+
+    void CollectShaderPackageInputs(const AssetFileArtifact& artifact, const IO::Path& sourceRoot, festd::vector<IO::Path>& files,
+                                    festd::vector<IO::Path>& directories);
+    bool ReadShaderPackageInputs(const AssetFileArtifact& artifact, const IO::Path& sourceRoot, BuildInputs& result);
+    bool BuildShaderPackageArtifact(const BuildRequest& request);
+
+    //! Read the modules of a material library from the (path, contents) pairs of its directory.
+    bool ParseMaterialLibraryInputs(festd::span<const std::byte> inputs, Graphics::MaterialLibraryAsset& result);
+    bool BuildFontArtifact(const BuildRequest& request);
 
     bool PrepareBuildInputs(const AssetFileArtifact& artifact, const IO::Path& sourceRoot, const IO::Path& primarySourcePath,
                             festd::span<const std::byte> primarySourceData, festd::span<const std::byte> primaryLogicalInputData,

@@ -45,7 +45,7 @@ namespace FE::IO
 
         [[nodiscard]] bool has_root_name() const
         {
-            return m_hasRootName;
+            return m_rootNameSize > 0;
         }
 
         [[nodiscard]] bool has_root_directory() const
@@ -55,7 +55,7 @@ namespace FE::IO
 
         [[nodiscard]] bool has_root_path() const
         {
-            return m_hasRootDirectory || m_hasRootName;
+            return m_hasRootDirectory || has_root_name();
         }
 
         [[nodiscard]] bool has_relative_path() const
@@ -80,35 +80,29 @@ namespace FE::IO
 
         [[nodiscard]] bool is_absolute() const
         {
-            return m_hasRootDirectory || m_hasRootName;
+            return has_root_path();
         }
 
         [[nodiscard]] bool is_relative() const
         {
-            return !m_hasRootDirectory && !m_hasRootName;
+            return !has_root_path();
         }
 
+        //! @brief The drive, e.g. "C:", or the server of a UNC path, e.g. "//server".
         [[nodiscard]] festd::string_view root_name() const
         {
-            return m_hasRootName ? festd::string_view{ m_data, 2 } : festd::string_view{};
+            return festd::string_view{ m_data, m_rootNameSize };
         }
 
+        //! @brief The separator after the root name, as written in the path.
         [[nodiscard]] festd::string_view root_directory() const
         {
-            return m_hasRootDirectory ? "/" : festd::string_view{};
+            return m_hasRootDirectory ? festd::string_view{ m_data + m_rootNameSize, 1 } : festd::string_view{};
         }
 
         [[nodiscard]] festd::string_view root_path() const
         {
-            if (m_hasRootName)
-            {
-                if (m_hasRootDirectory)
-                    return festd::string_view{ m_data, 3 };
-
-                return festd::string_view{ m_data, 2 };
-            }
-
-            return root_directory();
+            return festd::string_view{ m_data, m_rootNameSize + (m_hasRootDirectory ? 1u : 0u) };
         }
 
         [[nodiscard]] festd::string_view parent_directory() const
@@ -121,12 +115,8 @@ namespace FE::IO
             if (!m_hasRelativePath)
                 return festd::string_view{};
 
-            if (!m_hasRootName)
-                return festd::string_view{ m_data, m_size };
-
-            const char* afterRoot = PathParser::SkipPathRoot(m_data, m_size);
-            const char* relativeStart = PathParser::SkipSeparators(afterRoot, m_size - static_cast<uint32_t>(afterRoot - m_data));
-            return festd::string_view{ relativeStart, m_size - static_cast<uint32_t>(relativeStart - m_data) };
+            const uint32_t rootSize = PathParser::GetRootSize(m_data, m_size);
+            return festd::string_view{ m_data + rootSize, m_size - rootSize };
         }
 
         [[nodiscard]] festd::string_view filename() const
@@ -176,7 +166,7 @@ namespace FE::IO
 
             const char* afterRoot = PathParser::SkipPathRoot(m_data, m_size);
             const char* relativeStart = PathParser::SkipSeparators(afterRoot, m_size - static_cast<uint32_t>(afterRoot - m_data));
-            m_hasRootName = afterRoot > m_data;
+            m_rootNameSize = static_cast<uint32_t>(afterRoot - m_data);
             m_hasRootDirectory = relativeStart > afterRoot;
             m_hasRelativePath = m_data + m_size > relativeStart;
 
@@ -222,7 +212,7 @@ namespace FE::IO
 
         uint32_t m_filenameSize : 10;
         uint32_t m_extensionSize : 10;
-        uint32_t m_hasRootName : 1;
+        uint32_t m_rootNameSize : 10;
         uint32_t m_hasRootDirectory : 1;
         uint32_t m_hasRelativePath : 1;
     };
@@ -334,21 +324,57 @@ namespace FE::IO
     }
 
 
+    //! @brief Visit the root of the path and then each of its directories down to the path itself, e.g. "C:/", "C:/Foo" and
+    //! "C:/Foo/Bar".
+    //!
+    //! Visited paths keep the separators inside them but not trailing ones, except the root's. Traversal stops when the
+    //! function returns false.
     template<class TFunc>
     void TraversePath(const festd::string_view path, const TFunc& func)
     {
         const char* data = path.data();
         const uint32_t size = path.size();
 
-        const char* iter = PathParser::SkipPathRoot(data, size);
-        func(festd::string_view{ data, static_cast<uint32_t>(iter - data) });
+        uint32_t end = PathParser::GetRootSize(data, size);
+        if (end > 0 && !func(festd::string_view{ data, end }))
+            return;
 
-        while (iter < data + size)
+        while (end < size)
         {
-            iter = PathParser::SkipSeparators(iter, size - static_cast<uint32_t>(iter - data));
-            const char* nextIter = PathParser::SkipUntilSeparator(iter, size - static_cast<uint32_t>(iter - data));
-            func(festd::string_view{ iter, static_cast<uint32_t>(nextIter - iter) });
-            iter = nextIter;
+            const char* componentStart = PathParser::SkipSeparators(data + end, size - end);
+            const char* componentEnd =
+                PathParser::SkipUntilSeparator(componentStart, size - static_cast<uint32_t>(componentStart - data));
+            if (componentEnd == componentStart)
+                return;
+
+            end = static_cast<uint32_t>(componentEnd - data);
+            if (!func(festd::string_view{ data, end }))
+                return;
+        }
+    }
+
+
+    //! @brief Visit the path and then each of its parent directories up to the root, e.g. "C:/Foo/Bar", "C:/Foo" and "C:/".
+    //!
+    //! Visited paths keep the separators inside them but not trailing ones, except the root's. Traversal stops when the
+    //! function returns false.
+    template<class TFunc>
+    void TraversePathUpwards(const festd::string_view path, const TFunc& func)
+    {
+        const char* data = path.data();
+        const uint32_t rootSize = PathParser::GetRootSize(data, path.size());
+
+        uint32_t size = path.size();
+        while (size > 0)
+        {
+            while (size > rootSize && PathParser::IsPathSeparator(data[size - 1]))
+                --size;
+
+            if (!func(festd::string_view{ data, size }) || size <= rootSize)
+                return;
+
+            while (size > rootSize && !PathParser::IsPathSeparator(data[size - 1]))
+                --size;
         }
     }
 
