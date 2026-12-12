@@ -5,9 +5,15 @@ application, a library that only development builds have) and `main.cpp`, the en
 `fe_add_game_project()` creates all three in one call. The target builds the sample's own `ferrum.exe` into
 `cmake-build/<preset>/GameSample/<config>`: `ferrum` runs the game, `ferrum editor` opens the editor, and development builds
 also have the asset commands of the engine's `ferrum` (`build`, `serve`, `import`, ...). `ferrum --help` and
-`ferrum run --help` list the commands and options. Both the game and the editor use the existing `Assets` catalog.
+`ferrum run --help` list the commands and options.
 
-Run `cmake-build/windows-debug-msvc/GameSample/Debug/ferrum.exe editor` for the paused editor.
+`project.json` holds the project's name and its asset directory, `Assets`, relative to the file; the game and the editor
+use that catalog. `ferrum` loads the `project.json` next to it unless `--project <path>` names another, so an executable in
+the build tree is run with `--project Samples/GameSample/project.json`, which Visual Studio passes when debugging. The editor
+is named after the project, with " Editor" appended.
+
+Run `cmake-build/windows-debug-msvc/GameSample/Debug/ferrum.exe editor --project Samples/GameSample/project.json` for the
+paused editor.
 Its dock layout provides an World and Entity windows with RTTI component inspection and transform
 controls, an asset grid, and a scene viewport. Double-click a world asset or use File > Open
 (Ctrl+O) to load it. Click geometry to select, drag axis handles to translate, and hold RMB
@@ -24,11 +30,11 @@ evaluate Luau, where every editor command is a function, e.g. `entity.create("La
 `@project/name` names `name.luau` in `Assets`. `ferrum script api --output <directory>` writes `ferrum.d.luau` for luau-lsp.
 
 AI agents connect to the editor through the Model Context Protocol. `ferrum editor --mcp` serves it, and `ferrum mcp`
-connects an MCP client on standard input and output to that editor; `--launch` starts the editor when none is running. For
-Claude Code:
+connects an MCP client on standard input and output to that editor; `--launch` starts the editor when none is running,
+with the project file that `--project` names. For Claude Code:
 
 ```json
-{ "mcpServers": { "ferrum": { "command": "<repository>/cmake-build/windows-debug-msvc/GameSample/Debug/ferrum.exe", "args": ["mcp", "--launch"] } } }
+{ "mcpServers": { "ferrum": { "command": "<repository>/cmake-build/windows-debug-msvc/GameSample/Debug/ferrum.exe", "args": ["mcp", "--launch", "--project", "<repository>/Samples/GameSample/project.json"] } } }
 ```
 
 Agents can list and execute commands, run Luau, query the world, read the log and the history and take viewport screenshots;
@@ -73,7 +79,7 @@ The catalog is built from four depots: the sample's own and the three engine mod
 $cli = "cmake-build/windows-debug-msvc/GameSample/Debug/ferrum.exe"
 $depots = "Samples/GameSample/Assets;Modules/GameFramework/Assets;Modules/Graphics/Framework/Assets;Modules/Editor/Assets"
 & $cli build --all --depot $depots --output Samples/GameSample/Assets
-& $cli
+& $cli --project Samples/GameSample/project.json
 ```
 
 `build --all` finds every `.asset` file, builds definitions in dependency order and runs independent builds in parallel.

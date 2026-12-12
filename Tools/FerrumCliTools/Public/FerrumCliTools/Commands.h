@@ -34,6 +34,10 @@ namespace FE::FerrumCli
 
         FE_META(Cli::Description("Start `ferrum editor --mcp` when no editor of this project serves MCP"))
         Cli::Flag m_launch;
+        FE_META(
+            Cli::Description("Project file of the editor that --launch starts, project.json next to the executable by default")
+            + Cli::ValueName("path"))
+        Cli::Option m_project;
 
         [[nodiscard]] int32_t Execute(const ProjectDescriptor& project) const override;
     };

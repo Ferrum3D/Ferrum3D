@@ -81,9 +81,6 @@ namespace FE::GameSample
     FerrumCli::ProjectDescriptor DescribeProject()
     {
         FerrumCli::ProjectDescriptor project;
-        project.m_name = "Ferrum3D - Game Sample";
-        project.m_editorName = "Ferrum3D - Game Sample Editor";
-        project.m_assetDirectory = FE_GAME_ASSET_DIRECTORY;
         project.m_world = kWorldAssetId;
         project.m_createGame = &CreateGame;
         project.m_reportSmoke = &ReportSmoke;

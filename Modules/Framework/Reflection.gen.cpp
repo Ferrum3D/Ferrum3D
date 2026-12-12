@@ -10,6 +10,7 @@
 #include <Framework/Application/Core/PlatformWindow.h>
 #include <Framework/Application/Platform/Windows/PlatformApplication.h>
 #include <Framework/Application/Platform/Windows/PlatformWindow.h>
+#include <Framework/Application/Project.h>
 #include <Framework/Entities/EntityAssetRecords.h>
 #include <Framework/Entities/EntityCollection.h>
 #include <Framework/Entities/EntityReference.h>
@@ -1421,6 +1422,141 @@ namespace FE::Framework
     }
 
     static Rtti::TypeRegistrar GTypeRegistrar_5275a0735dcd400fa0a49753afd8a171(&WorldTimeService::Reflect);
+} // namespace FE::Framework
+
+
+namespace FE::Framework
+{
+    const Rtti::TypeID Project::TypeID = Rtti::TypeID{
+        0x54, 0x10, 0xb5, 0x04, 0x43, 0x43, 0x4c, 0x2d, 0x8f, 0x5c, 0xf2, 0xbe, 0x7a, 0xd2, 0x37, 0x5a,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_5410b50443434c2d8f5cf2be7ad2375a(Project* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
+                0x54, 0x10, 0xb5, 0x04, 0x43, 0x43, 0x4c, 0x2d,
+                0x8f, 0x5c, 0xf2, 0xbe, 0x7a, 0xd2, 0x37, 0x5a, // FE::Framework::Project (this type)
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_5410b50443434c2d8f5cf2be7ad2375a()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& Project::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_5410b50443434c2d8f5cf2be7ad2375a();
+    }
+
+    void* FE_VECTORCALL Project::RTTI_TryCast(const Rtti::TypeID typeID)
+    {
+        return RTTI_TryCastImpl_5410b50443434c2d8f5cf2be7ad2375a(this, typeID);
+    }
+
+    const void* FE_VECTORCALL Project::RTTI_TryCast(const Rtti::TypeID typeID) const
+    {
+        return RTTI_TryCastImpl_5410b50443434c2d8f5cf2be7ad2375a(const_cast<Project*>(this), typeID);
+    }
+    void Project::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_5410b50443434c2d8f5cf2be7ad2375a();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0x54, 0x10, 0xb5, 0x04, 0x43, 0x43, 0x4c, 0x2d,
+            0x8f, 0x5c, 0xf2, 0xbe, 0x7a, 0xd2, 0x37, 0x5a, // FE::Framework::Project
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_name = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_assetDirectory = {};
+
+        static const festd::array<Rtti::FieldInfo, 2> kFields = {
+            Rtti::ReflectionContext::CreateFieldInfo("m_name",
+                                                     &Project::m_name,
+                                                     kAttributes_m_name,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_assetDirectory",
+                                                     &Project::m_assetDirectory,
+                                                     kAttributes_m_assetDirectory,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        };
+
+        context.ReflectClass<Project>(typeInstance,
+                                      Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                      "FE::Framework::Project",
+                                      kBaseClassTypeIDs,
+                                      kAttributes,
+                                      kFields,
+                                      Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return static_cast<Project*>(instance)->RTTI_TryCast(target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_5410b50443434c2d8f5cf2be7ad2375a(&Project::Reflect);
+
+    FE::Serialization::ResultCode Project::Serialize(FE::Serialization::SerializationContext& context) const
+    {
+        if (auto object = context.BeginObject())
+        {
+            object.Field("m_name", m_name);
+            object.Field("m_assetDirectory", m_assetDirectory);
+        }
+
+        return context.GetResultCode();
+    }
+
+    FE::Serialization::ResultCode Project::Deserialize(FE::Serialization::DeserializationContext& context)
+    {
+        if (auto object = context.BeginObject())
+        {
+            object.Field("m_name", m_name);
+            object.Field("m_assetDirectory", m_assetDirectory);
+        }
+
+        return context.GetResultCode();
+    }
+
+    uint64_t Project::RTTI_GetSerializationSchemaHash()
+    {
+        static const uint64_t kHash = [] {
+            static constexpr uint8_t kTypeIDBytes[] = {
+                0x54, 0x10, 0xb5, 0x04, 0x43, 0x43, 0x4c, 0x2d, 0x8f, 0x5c, 0xf2, 0xbe, 0x7a, 0xd2, 0x37, 0x5a,
+            };
+            FE::Hasher hasher;
+            hasher.Update(kTypeIDBytes, sizeof(kTypeIDBytes));
+            hasher.Update("m_name", 6);
+            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_name)>());
+            hasher.Update("m_assetDirectory", 16);
+            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_assetDirectory)>());
+            hasher.Update(0);
+            return hasher.Finalize();
+        }();
+
+        return kHash;
+    }
+
+    uint32_t Project::RTTI_GetSerializationVersion()
+    {
+        return 0;
+    }
+
 } // namespace FE::Framework
 
 

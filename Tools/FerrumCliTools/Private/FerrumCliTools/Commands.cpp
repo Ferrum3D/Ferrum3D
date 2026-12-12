@@ -204,14 +204,24 @@ namespace FE::FerrumCli
 
 
         //! @brief Start `ferrum editor --mcp` in a console of its own and wait for its instance file.
-        bool LaunchMcpEditor(const IO::Path& instanceDirectory, McpInstance& result)
+        bool LaunchMcpEditor(const IO::Path& instanceDirectory, const IO::Path& projectFile, McpInstance& result)
         {
             wchar_t executable[MAX_PATH];
             if (GetModuleFileNameW(nullptr, executable, MAX_PATH) == 0)
                 return false;
 
-            wchar_t commandLine[MAX_PATH + 64];
-            swprintf_s(commandLine, L"\"%s\" editor --mcp", executable);
+            const Str::Utf8ToUtf16 wideProjectFile{ projectFile.data(), projectFile.size() };
+            wchar_t commandLine[2 * MAX_PATH + 64];
+            const int32_t length = _snwprintf_s(commandLine,
+                                                _TRUNCATE,
+                                                L"\"%s\" editor --mcp --project \"%s\"",
+                                                executable,
+                                                wideProjectFile.ToWideString());
+            if (length < 0)
+            {
+                IO::EPrintLn("Error: The path of the project file is too long");
+                return false;
+            }
 
             // A console of its own keeps the editor's log out of this process's standard output, which carries the protocol.
             STARTUPINFOW startup = {};
@@ -364,8 +374,14 @@ namespace FE::FerrumCli
 
         Env::ApplicationInfo GetEditorInfo(const ProjectDescriptor& project)
         {
+            // The environment keeps the name until the process exits.
+            static festd::fixed_string editorName;
+            editorName = "Ferrum Editor";
+            if (!project.m_settings.m_name.empty())
+                editorName = Fmt::FixedFormat("{} Editor", festd::string_view{ project.m_settings.m_name });
+
             Env::ApplicationInfo info;
-            info.m_name = project.m_editorName != nullptr ? project.m_editorName : "Ferrum Editor";
+            info.m_name = editorName.c_str();
             info.m_domains = Env::DomainFlags::kRuntime | Env::DomainFlags::kEditor;
             return info;
         }
@@ -660,7 +676,8 @@ namespace FE::FerrumCli
                 return 1;
             }
 
-            if (!LaunchMcpEditor(instanceDirectory, instance))
+            const IO::Path projectFile = Framework::GetProjectPath(m_project ? m_project.Get() : festd::string_view{});
+            if (!LaunchMcpEditor(instanceDirectory, projectFile, instance))
                 return 1;
         }
 

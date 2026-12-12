@@ -129,7 +129,7 @@ the server's instance directory; the first line a client sends must be the token
 which `RenderRequest::AddView` schedules after the view, and encodes it with stb. Replies go only to the connection that
 sent the request; a client that disconnects before a script or screenshot finishes gets nothing, and the next client does
 not receive its replies. `ferrum mcp` is the stdio side for MCP clients: it finds the instance file of a running editor of
-the same project, or starts one with `--launch`, sends the token and forwards standard input and output to the pipe.
+the same project, or starts one with `--launch` and the project file that `--project` names, sends the token and forwards standard input and output to the pipe.
 
 ## Execution
 

@@ -87,9 +87,8 @@ namespace FE::FerrumCli
         [[nodiscard]] bool ReadSettings(const LaunchOptions& options, const ProjectDescriptor& project,
                                         GameFramework::ApplicationSettings& settings)
         {
-            if (project.m_assetDirectory != nullptr)
-                settings.m_assetDirectory = project.m_assetDirectory;
-
+            settings.m_assetDirectory =
+                Framework::ResolveProjectPath(project.m_settingsFile, project.m_settings.m_assetDirectory);
             settings.m_world = project.m_world;
             settings.m_startPaused = static_cast<bool>(options.m_paused);
             if (options.m_world && !ParseAssetID(options.m_world.Get(), settings.m_world))
@@ -144,6 +143,44 @@ namespace FE::FerrumCli
                 command = command->m_subcommand;
 
             return Rtti::Cast<const Command*>(command);
+        }
+
+
+        //! @brief The launch command that loads the project file; executables without applications and --help need none.
+        [[nodiscard]] const Launch* FindProjectLaunch(const CommandLine& commandLine, const ProjectDescriptor& project)
+        {
+            if (!commandLine.IsValid() || commandLine.m_help || commandLine.m_version)
+                return nullptr;
+
+            const bool hasApplications = project.m_createGame != nullptr || project.m_createEditor != nullptr;
+            if (!hasApplications)
+                return nullptr;
+
+            const auto* launch = Rtti::Cast<const Launch*>(FindCommand(commandLine));
+            if (launch == nullptr || launch->GetExtension<HelpOption>()->m_help)
+                return nullptr;
+
+            return launch;
+        }
+
+
+        [[nodiscard]] bool LoadProjectFile(const Launch& command, ProjectDescriptor& project)
+        {
+            const LaunchOptions& options = *command.GetExtension<LaunchOptions>();
+            project.m_settingsFile =
+                Framework::GetProjectPath(options.m_project ? options.m_project.Get() : festd::string_view{});
+
+            auto settings = Framework::LoadProject(project.m_settingsFile);
+            if (!settings)
+            {
+                IO::EPrintLn("Error: Cannot load project file {}: {}",
+                             festd::string_view{ project.m_settingsFile.data(), project.m_settingsFile.size() },
+                             festd::string_view{ settings.error() });
+                return false;
+            }
+
+            project.m_settings = std::move(*settings);
+            return true;
         }
 
 
@@ -205,7 +242,7 @@ namespace FE::FerrumCli
     Env::ApplicationInfo RunCommand::GetApplicationInfo(const ProjectDescriptor& project) const
     {
         Env::ApplicationInfo info;
-        info.m_name = project.m_name != nullptr ? project.m_name : kEngineName;
+        info.m_name = project.m_settings.m_name.empty() ? kEngineName : project.m_settings.m_name.c_str();
         return info;
     }
 
@@ -291,7 +328,7 @@ namespace FE::FerrumCli
     }
 
 
-    int32_t Main(const int32_t argc, const char** argv, const ProjectDescriptor& project)
+    int32_t Main(const int32_t argc, const char** argv, const ProjectDescriptor& descriptor)
     {
         CallLinkerAnchor_FerrumCli();
 
@@ -302,8 +339,17 @@ namespace FE::FerrumCli
             arguments[index] = argv[index + 1];
 
         const festd::span<const festd::string_view> argumentSpan(arguments, argumentCount);
-        const CommandLine commandLine = ParseCommandLine(GetAllocator(), argumentSpan, project.m_createGame != nullptr);
+        const CommandLine commandLine = ParseCommandLine(GetAllocator(), argumentSpan, descriptor.m_createGame != nullptr);
         const Command* command = commandLine.IsValid() ? FindCommand(commandLine) : nullptr;
+
+        // Applications are named in the project file, so it loads first.
+        ProjectDescriptor project = descriptor;
+        const Launch* launch = FindProjectLaunch(commandLine, project);
+        if (launch != nullptr && !LoadProjectFile(*launch, project))
+        {
+            IO::Flush(IO::StandardDescriptor::kStderr);
+            return 1;
+        }
 
         Env::ApplicationInfo info;
         info.m_name = kEngineName;

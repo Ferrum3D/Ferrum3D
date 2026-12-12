@@ -21,12 +21,10 @@ Preparation shaders are separate files under `Shaders/Passes/MeshPass`; each pas
 
 ## Run
 
-Build `GpuDrivenTestApp` in the Windows Debug preset. Run from the sample build directory because the existing shader source cache resolves paths relative to it:
+Build `GpuDrivenTestApp` in the Windows Debug preset and run it with the sample's project file, which names the sample and its `Assets` catalog; without `--project` it loads `project.json` next to the executable:
 
 ```powershell
-Push-Location cmake-build/windows-debug-msvc/Samples/GpuDrivenTestApp
-& ../../Debug/GpuDrivenTestApp.exe --gpu-stress
-Pop-Location
+& cmake-build/windows-debug-msvc/Debug/GpuDrivenTestApp.exe --project Samples/GpuDrivenTestApp/project.json --gpu-stress
 ```
 
 The default mode and `--gpu-stress` run 15 frames through the production renderer. The sample exercises mixed meshes/materials, partial culling groups, deletion/row reuse, stable batch indices and row-ID indexing, buffer growth, independent pass tags, disabled passes, mirrored/sheared/degenerate transforms, migration, streamed LOD changes, mesh/material reload, missing techniques, rejected candidates, and an empty scene. This mode waits for the GPU between frames.

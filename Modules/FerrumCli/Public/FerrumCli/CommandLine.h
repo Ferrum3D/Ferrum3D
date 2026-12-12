@@ -70,6 +70,8 @@ namespace FE::FerrumCli
         FE_RTTI("48E1D198-F53C-41F9-8072-7DFC5A39098B");
         FE_RTTI_Reflect();
 
+        FE_META(Cli::Description("Project file, project.json next to the executable by default") + Cli::ValueName("path"))
+        Cli::Option m_project;
         FE_META(Cli::Description("Initial world asset instead of the project's") + Cli::ValueName("UUID"))
         Cli::Option m_world;
         FE_META(Cli::Description("Start with the world paused"))

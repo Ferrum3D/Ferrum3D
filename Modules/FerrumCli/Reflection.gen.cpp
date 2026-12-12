@@ -403,6 +403,10 @@ namespace FE::FerrumCli
             Rtti::BindAttributes<LaunchOptions>(Cli::Extends::Of<FerrumCli::Launch>() + Cli::Description("Launch options"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
+        static constexpr auto kAttributeValues_m_project =
+            Cli::Description("Project file, project.json next to the executable by default") + Cli::ValueName("path");
+        static constexpr auto kAttributes_m_project = Rtti::DescribeAttributes(kAttributeValues_m_project);
+
         static constexpr auto kAttributeValues_m_world =
             Cli::Description("Initial world asset instead of the project's") + Cli::ValueName("UUID");
         static constexpr auto kAttributes_m_world = Rtti::DescribeAttributes(kAttributeValues_m_world);
@@ -446,7 +450,11 @@ namespace FE::FerrumCli
             Cli::Description("Read shader sources only from the packages in the asset catalog");
         static constexpr auto kAttributes_m_shaderPackages = Rtti::DescribeAttributes(kAttributeValues_m_shaderPackages);
 
-        static const festd::array<Rtti::FieldInfo, 12> kFields = {
+        static const festd::array<Rtti::FieldInfo, 13> kFields = {
+            Rtti::ReflectionContext::CreateFieldInfo("m_project",
+                                                     &LaunchOptions::m_project,
+                                                     kAttributes_m_project,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_world",
                                                      &LaunchOptions::m_world,
                                                      kAttributes_m_world,

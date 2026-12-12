@@ -1,12 +1,14 @@
 ﻿#include <Core/Base/PlatformInclude.h>
 #include <Core/IO/Artifact.h>
 #include <Core/IO/AssetManager.h>
+#include <Core/IO/BaseIO.h>
 #include <Core/Jobs/Jobs.h>
 #include <Core/Math/Matrix3x4.h>
 #include <Core/Math/Matrix4x4.h>
 #include <Core/Threading/Thread.h>
 #include <Core/Time/BaseTime.h>
 #include <Framework/Application/Application.h>
+#include <Framework/Application/Project.h>
 #include <Graphics/Assets/MaterialAssets.h>
 #include <Graphics/Assets/Streamers.h>
 #include <Graphics/Core/Device.h>
@@ -35,7 +37,6 @@
 using namespace FE;
 using namespace FE::Graphics;
 
-inline constexpr const char* kExampleName = "Ferrum3D - GPU Driven Test App";
 const IO::AssetID kBunnyModelAssetId("4B01B878-5EEF-4D6A-AD04-FC9AF1F78416");
 const IO::AssetID kBunnyMaterialAssetId("EFA88960-2315-407E-BAAC-F88DFDF6FFBC");
 const IO::AssetID kWarmBunnyMaterialAssetId("D5BA9140-9F93-4407-B5CE-E9FB01C2DDEC");
@@ -104,6 +105,19 @@ namespace
     }
 
 
+    //! @brief Value of --project on the command line, or an empty string.
+    festd::string_view FindProjectArgument(const int32_t argc, const char** argv)
+    {
+        for (int32_t index = 1; index + 1 < argc; ++index)
+        {
+            if (strcmp(argv[index], "--project") == 0)
+                return argv[index + 1];
+        }
+
+        return {};
+    }
+
+
     struct GpuDrivenTestApplication final : public Framework::Application
     {
         ~GpuDrivenTestApplication() override
@@ -163,7 +177,7 @@ namespace
             if (GStressMode)
                 ValidateMembershipResize(m_device.Get(), resourcePool);
 
-            IO::ArtifactStore::SetCatalogSource(FE_GPU_DRIVEN_TEST_APP_ASSET_DIR);
+            IO::ArtifactStore::SetCatalogSource(m_assetDirectory);
             IO::AssetManager::Init();
             m_meshStreamer =
                 Memory::DefaultNew<MeshStreamer>(m_device.Get(), resourcePool, renderer.GetAsyncCopyQueue(), graphicsQueue);
@@ -611,6 +625,9 @@ namespace
         uint32_t m_frameIndex = 0;
         double m_frameMilliseconds = 0.0;
         uint32_t m_timingSamples = 0;
+
+        //! Cooked artifact catalog of the sample's project.
+        IO::Path m_assetDirectory;
     };
 } // namespace
 
@@ -645,15 +662,29 @@ int main(const int32_t argc, const char** argv)
         if (strcmp(argv[index], "--frames") == 0 && index + 1 < argc)
             GFrameLimit = static_cast<uint32_t>(atoi(argv[++index]));
     }
-    Env::ApplicationInfo applicationInfo;
+
     if (GStressMode && GFrameLimit == 0)
         GFrameLimit = GBenchmarkMode ? 64 : 15;
-    applicationInfo.m_name = kExampleName;
+
+    // The project file names the application, so it loads before the environment initializes.
+    const IO::Path projectFile = Framework::GetProjectPath(FindProjectArgument(argc, argv));
+    auto project = Framework::LoadProject(projectFile);
+    if (!project)
+    {
+        IO::EPrintLn("Error: Cannot load project file {}: {}",
+                     festd::string_view{ projectFile.data(), projectFile.size() },
+                     festd::string_view{ project.error() });
+        return 1;
+    }
+
+    Env::ApplicationInfo applicationInfo;
+    applicationInfo.m_name = project->m_name.c_str();
 
     Env::Init(applicationInfo, argc, argv);
 
     std::pmr::memory_resource* allocator = Env::GetStaticAllocator(Memory::StaticAllocatorType::kLinear);
     auto* application = Memory::New<GpuDrivenTestApplication>(allocator);
+    application->m_assetDirectory = Framework::ResolveProjectPath(projectFile, project->m_assetDirectory);
 
     struct ApplicationJob final : public Jobs::JobNode
     {

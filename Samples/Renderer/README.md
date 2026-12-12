@@ -17,7 +17,8 @@ Stage 3 adds `evaluation-tile`, `evaluation-group`, `surface-color`, `surface-no
 
 Use `--visibility-debug <mode>` for Stage 2 diagnostics (`visibility`, `instance`, `meshlet`, `triangle`, `uv`, `normal`, `tangent`, `derivatives`, `depth-error`). `--smoke` renders eight frames and exits. See [Stage 2 notes](../../VISIBILITY_BUFFER_STAGE2.md).
 
-Build `RendererSample` and launch it from `cmake-build/windows-debug-msvc/Samples/Renderer`.
+Build `RendererSample` and run it with `--project Samples/Renderer/project.json`, which names the sample and its `Assets`
+catalog; Visual Studio passes the option when debugging, and without it the sample loads `project.json` next to the executable.
 The sample displays warm bunnies on the left, textured bunnies and a damaged helmet in the center, and cool bunnies on the right,
 using the visibility and deferred passes. Every object rotates around its local Y axis at 30 degrees per second,
 with frame delta time measured by the engine high-resolution timer.

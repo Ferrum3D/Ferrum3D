@@ -1,9 +1,10 @@
 # A game project is a gameplay library, an optional editor library and the project's ferrum executable, which runs the game
-# by default and adds the editor and the asset commands outside shipping builds.
+# by default and adds the editor and the asset commands outside shipping builds. PROJECT_FILE is the project's project.json,
+# which the executable is debugged with; a distributed executable finds it next to itself.
 function(fe_add_game_project NAME)
-    cmake_parse_arguments(GAME "" "LIBRARY_DIRECTORY;EDITOR_DIRECTORY;MAIN;ASSET_DIRECTORY;SHADER_DIRECTORY;FOLDER"
+    cmake_parse_arguments(GAME "" "LIBRARY_DIRECTORY;EDITOR_DIRECTORY;MAIN;PROJECT_FILE;SHADER_DIRECTORY;FOLDER"
         "LINK_LIBRARIES;EDITOR_LINK_LIBRARIES" ${ARGN})
-    foreach(REQUIRED LIBRARY_DIRECTORY MAIN ASSET_DIRECTORY)
+    foreach(REQUIRED LIBRARY_DIRECTORY MAIN PROJECT_FILE)
         if(NOT GAME_${REQUIRED})
             message(FATAL_ERROR "fe_add_game_project(${NAME}): ${REQUIRED} is required")
         endif()
@@ -16,14 +17,13 @@ function(fe_add_game_project NAME)
 
     # Gameplay code, shared by the game and the editor; it must build without the editor.
     get_filename_component(LIBRARY_DIRECTORY "${GAME_LIBRARY_DIRECTORY}" ABSOLUTE)
-    get_filename_component(ASSET_DIRECTORY "${GAME_ASSET_DIRECTORY}" ABSOLUTE)
+    get_filename_component(PROJECT_FILE "${GAME_PROJECT_FILE}" ABSOLUTE)
     file(GLOB_RECURSE LIBRARY_SOURCES CONFIGURE_DEPENDS "${LIBRARY_DIRECTORY}/*.cpp" "${LIBRARY_DIRECTORY}/*.h")
     add_library(${NAME}_Lib STATIC ${LIBRARY_SOURCES})
     fe_configure_target(${NAME}_Lib)
     target_include_directories(${NAME}_Lib PUBLIC "${LIBRARY_DIRECTORY}/Public")
     target_include_directories(${NAME}_Lib PRIVATE "${LIBRARY_DIRECTORY}/Private")
     target_link_libraries(${NAME}_Lib PUBLIC FeGameFramework FeCli ${GAME_LINK_LIBRARIES})
-    target_compile_definitions(${NAME}_Lib PRIVATE FE_GAME_ASSET_DIRECTORY="${ASSET_DIRECTORY}")
 
     # Engine modules register their own shader directories. A game with shaders passes SHADER_DIRECTORY and registers
     # FE_GAME_SHADER_DIRECTORY with Graphics::Core::AddShaderSourceDirectory during startup.
@@ -59,7 +59,8 @@ function(fe_add_game_project NAME)
     # other executables, it loads the shader compiler found on the path.
     set_target_properties(${NAME} PROPERTIES
         OUTPUT_NAME "ferrum"
-        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${NAME}")
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${NAME}"
+        VS_DEBUGGER_COMMAND_ARGUMENTS "--project \"${PROJECT_FILE}\"")
     if(TARGET TracyClient)
         get_target_property(TRACY_TYPE TracyClient TYPE)
         if(TRACY_TYPE STREQUAL "SHARED_LIBRARY")

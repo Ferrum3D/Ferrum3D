@@ -1,12 +1,14 @@
 #include <Core/CLI/CommandLine.h>
 #include <Core/IO/Artifact.h>
 #include <Core/IO/AssetManager.h>
+#include <Core/IO/BaseIO.h>
 #include <Core/Jobs/Jobs.h>
 #include <Core/Math/Matrix3x4.h>
 #include <Core/Math/Matrix4x4.h>
 #include <Core/Threading/Thread.h>
 #include <Core/Time/BaseTime.h>
 #include <Framework/Application/Application.h>
+#include <Framework/Application/Project.h>
 #include <Graphics/Assets/MaterialAssets.h>
 #include <Graphics/Assets/Streamers.h>
 #include <Graphics/Core/Device.h>
@@ -35,7 +37,6 @@
 using namespace FE;
 using namespace FE::Graphics;
 
-inline constexpr const char* kExampleName = "Ferrum3D - Renderer Sample";
 const IO::AssetID kBunnyModelAssetId("4B01B878-5EEF-4D6A-AD04-FC9AF1F78416");
 const IO::AssetID kBunnyMaterialAssetId("EFA88960-2315-407E-BAAC-F88DFDF6FFBC");
 const IO::AssetID kBunnyWarmMaterialAssetId("D5BA9140-9F93-4407-B5CE-E9FB01C2DDEC");
@@ -46,6 +47,19 @@ const IO::AssetID kHelmetMaterialAssetId("44B73EB3-0933-4221-96C8-C9E09CBF36FD")
 
 namespace
 {
+    //! @brief Value of --project on the command line, or an empty string.
+    festd::string_view FindProjectArgument(const int32_t argc, const char** argv)
+    {
+        for (int32_t index = 1; index + 1 < argc; ++index)
+        {
+            if (strcmp(argv[index], "--project") == 0)
+                return argv[index + 1];
+        }
+
+        return {};
+    }
+
+
     struct RotatingInstance final
     {
         MeshHandle m_handle;
@@ -128,7 +142,7 @@ namespace
             Core::ResourcePool* resourcePool = renderer.GetResourcePool();
             Core::GraphicsQueue* graphicsQueue = renderer.GetGraphicsQueue();
 
-            IO::ArtifactStore::SetCatalogSource(FE_RENDERER_SAMPLE_ASSET_DIR);
+            IO::ArtifactStore::SetCatalogSource(m_assetDirectory);
             IO::AssetManager::Init();
             m_meshStreamer =
                 Memory::DefaultNew<MeshStreamer>(m_device.Get(), resourcePool, renderer.GetAsyncCopyQueue(), graphicsQueue);
@@ -342,18 +356,33 @@ namespace
         MaterialStreamer* m_materialStreamer = nullptr;
         MeshStreamer* m_meshStreamer = nullptr;
         TextureStreamer* m_textureStreamer = nullptr;
+
+        //! Cooked artifact catalog of the sample's project.
+        IO::Path m_assetDirectory;
     };
 } // namespace
 
 int main(const int32_t argc, const char** argv)
 {
+    // The project file names the application, so it loads before the environment initializes.
+    const IO::Path projectFile = Framework::GetProjectPath(FindProjectArgument(argc, argv));
+    auto project = Framework::LoadProject(projectFile);
+    if (!project)
+    {
+        IO::EPrintLn("Error: Cannot load project file {}: {}",
+                     festd::string_view{ projectFile.data(), projectFile.size() },
+                     festd::string_view{ project.error() });
+        return 1;
+    }
+
     Env::ApplicationInfo applicationInfo;
-    applicationInfo.m_name = kExampleName;
+    applicationInfo.m_name = project->m_name.c_str();
 
     Env::Init(applicationInfo, argc, argv);
 
     std::pmr::memory_resource* allocator = Env::GetStaticAllocator(Memory::StaticAllocatorType::kLinear);
     auto* application = Memory::New<ExampleApplication>(allocator);
+    application->m_assetDirectory = Framework::ResolveProjectPath(projectFile, project->m_assetDirectory);
 
     struct ApplicationJob final : public Jobs::JobNode
     {

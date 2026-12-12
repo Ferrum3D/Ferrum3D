@@ -1,0 +1,10 @@
+{
+    "$type": "5410B504-4343-4C2D-8F5C-F2BE7AD2375A",
+    "$typename": "FE::Framework::Project",
+    "$version": 0,
+    "$schema": "0xb49a435323adec98",
+    "$value": {
+        "m_name": "Ferrum3D - Game Sample",
+        "m_assetDirectory": "Assets"
+    }
+}

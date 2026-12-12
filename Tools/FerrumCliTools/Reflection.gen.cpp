@@ -821,10 +821,19 @@ namespace FE::FerrumCli
             Cli::Description("Start `ferrum editor --mcp` when no editor of this project serves MCP");
         static constexpr auto kAttributes_m_launch = Rtti::DescribeAttributes(kAttributeValues_m_launch);
 
-        static const festd::array<Rtti::FieldInfo, 1> kFields = {
+        static constexpr auto kAttributeValues_m_project =
+            Cli::Description("Project file of the editor that --launch starts, project.json next to the executable by default")
+            + Cli::ValueName("path");
+        static constexpr auto kAttributes_m_project = Rtti::DescribeAttributes(kAttributeValues_m_project);
+
+        static const festd::array<Rtti::FieldInfo, 2> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_launch",
                                                      &McpCommand::m_launch,
                                                      kAttributes_m_launch,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_project",
+                                                     &McpCommand::m_project,
+                                                     kAttributes_m_project,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 

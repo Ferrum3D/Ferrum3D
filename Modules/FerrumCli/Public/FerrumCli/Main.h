@@ -1,5 +1,6 @@
 #pragma once
 #include <FerrumCli/CommandLine.h>
+#include <Framework/Application/Project.h>
 #include <GameFramework/Application.h>
 
 namespace FE::FerrumCli
@@ -41,11 +42,10 @@ namespace FE::FerrumCli
     //! @brief The project an executable runs; an empty descriptor leaves only the engine commands.
     struct ProjectDescriptor final
     {
-        //! Application name of the game, also its window title.
-        const char* m_name = nullptr;
-        const char* m_editorName = nullptr;
-        //! Cooked artifact catalog of the project.
-        const char* m_assetDirectory = nullptr;
+        //! Main loads the project file into m_settings before it launches an application; main.cpp leaves both empty.
+        IO::Path m_settingsFile;
+        Framework::Project m_settings;
+
         IO::AssetID m_world = IO::AssetID::kNull;
         CreateApplicationFunc m_createGame = nullptr;
         //! Null in shipping builds, which do not have the editor.

@@ -82,7 +82,8 @@ Gameplay camera movement also respects pause, including mouse rotation.
 `fe_add_game_project()` creates `<Name>_Lib`, `<Name>_Editor`, and `<Name>` together; shipping
 configurations (`-DFE_SHIPPING=ON`, preset `windows-shipping-msvc`) omit `<Name>_Editor` and the
 editor library.
-Specify `LIBRARY_DIRECTORY`, `GAME_MAIN`, `EDITOR_MAIN`, and `ASSET_DIRECTORY`; optional
+Specify `LIBRARY_DIRECTORY`, `GAME_MAIN`, `EDITOR_MAIN`, and `PROJECT_FILE`, the project's `project.json`, which
+Visual Studio passes with `--project` when debugging; optional
 `FOLDER` and `LINK_LIBRARIES` configure project grouping and extra dependencies. Each
 launcher contains only its specified `main.cpp`. The shared library owns all application
 and editor code. Asset cooking remains an explicit FerrumCli operation.
