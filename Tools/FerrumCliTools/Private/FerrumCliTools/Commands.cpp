@@ -64,7 +64,7 @@ namespace FE::FerrumCli
         }
 
 
-        bool ScanDepot(const Command& command, const Cli::Option& depot, const Cli::Option& sourceRoot, const Cli::Option& output,
+        bool ScanDepot(const Command& command, const Cli::Option& depot, const Cli::Option& output,
                        AssetBuilder::AssetDepot& result)
         {
             if (!HasValue(depot))
@@ -84,17 +84,6 @@ namespace FE::FerrumCli
             AssetBuilder::DepotSettings settings;
             ParseDepotList(depot.Get(), settings.m_depotDirectories);
             settings.m_outputDirectory = output.Get();
-            if (sourceRoot)
-            {
-                if (settings.m_depotDirectories.size() > 1)
-                {
-                    IO::EPrintLn("Error: Option '--source-root' cannot be used with several depots");
-                    return false;
-                }
-
-                settings.m_sourceRoot = sourceRoot.Get();
-            }
-
             return result.Scan(settings);
         }
 
@@ -138,7 +127,8 @@ namespace FE::FerrumCli
                 if (options == nullptr || !options->m_mcp || editor == nullptr)
                     return;
 
-                editor->EnableMcp(IO::Directory::GetExecutableDirectory() / kMcpInstanceDirectory);
+                editor->EnableMcp(IO::Directory::GetExecutableDirectory() / kMcpInstanceDirectory,
+                                  context.m_project.m_settingsFile);
             }
 
             void Detach(GameFramework::Application&) override {}
@@ -153,6 +143,22 @@ namespace FE::FerrumCli
         };
 
 
+        //! Paths are compared normalized and absolute; Windows paths ignore case.
+        [[nodiscard]] bool IsSamePath(const festd::string_view lhs, const festd::string_view rhs)
+        {
+            if (lhs.size() != rhs.size())
+                return false;
+
+            for (uint32_t index = 0; index < lhs.size(); ++index)
+            {
+                if (ASCII::ToLower(lhs.byte_at(index)) != ASCII::ToLower(rhs.byte_at(index)))
+                    return false;
+            }
+
+            return true;
+        }
+
+
         [[nodiscard]] bool IsProcessRunning(const uint32_t processID)
         {
             const HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, processID);
@@ -165,8 +171,9 @@ namespace FE::FerrumCli
         }
 
 
-        //! @brief The instance file of a running server, preferring a process; removes the files of exited processes.
-        bool FindMcpInstance(const IO::Path& directory, const uint32_t processID, McpInstance& result)
+        //! @brief The instance file of a running editor of a project, or of a process; removes the files of exited processes.
+        bool FindMcpInstance(const IO::Path& directory, const festd::string_view projectFile, const uint32_t processID,
+                             McpInstance& result)
         {
             const IO::Path pattern = directory / "*.json";
             const Str::Utf8ToUtf16 widePattern{ pattern.data(), pattern.size() };
@@ -181,17 +188,23 @@ namespace FE::FerrumCli
                 const Str::Utf16ToUtf8 name{ entry.cFileName };
                 const IO::Path file = directory / festd::string_view{ name.data(), name.size() };
                 McpInstance instance;
-                if (!Commands::McpServer::ReadInstanceFile(file, instance.m_pipeName, instance.m_token, instance.m_processID))
+                Commands::McpInstanceInfo info;
+                if (!Commands::McpServer::ReadInstanceFile(file, info))
                     continue;
 
-                if (!IsProcessRunning(instance.m_processID))
+                if (!IsProcessRunning(info.m_processID))
                 {
                     IO::File::Delete(file);
                     continue;
                 }
 
-                if (processID != 0 && instance.m_processID != processID)
+                const bool isOtherProcess = processID != 0 && info.m_processID != processID;
+                if (isOtherProcess || !IsSamePath(festd::string_view{ info.m_projectFile }, projectFile))
                     continue;
+
+                instance.m_pipeName = std::move(info.m_pipeName);
+                instance.m_token = std::move(info.m_token);
+                instance.m_processID = info.m_processID;
 
                 result = std::move(instance);
                 isFound = true;
@@ -256,7 +269,7 @@ namespace FE::FerrumCli
                     break;
                 }
 
-                isFound = FindMcpInstance(instanceDirectory, processID, result);
+                isFound = FindMcpInstance(instanceDirectory, projectFile, processID, result);
             }
 
             CloseHandle(process.hProcess);
@@ -399,29 +412,27 @@ namespace FE::FerrumCli
         }
 
 
-        int32_t BuildAll(const Build& command)
+        //! @brief The index of the asset defined by a file in the depots.
+        bool FindDepotAsset(const AssetBuilder::AssetDepot& depot, const festd::string_view assetFile, uint32_t& result)
         {
-            if (command.m_asset)
+            const IO::Path path = IO::NormalizePath(IO::GetAbsolutePath(assetFile));
+            festd::vector<uint32_t> assets;
+            if (depot.IsDefinitionPath(festd::string_view{ path.data(), path.size() }))
+                depot.FindAffectedAssets(festd::span{ &path, 1 }, assets);
+
+            for (const uint32_t asset : assets)
             {
-                IO::EPrintLn("Error: Options '--all' and '--asset' cannot be combined");
-                return 1;
+                const IO::Path& definition = depot.GetAssets()[asset].m_assetFile;
+                if (IsSamePath(festd::string_view{ definition.data(), definition.size() },
+                               festd::string_view{ path.data(), path.size() }))
+                {
+                    result = asset;
+                    return true;
+                }
             }
 
-            AssetBuilder::AssetDepot depot;
-            if (!ScanDepot(command, command.m_depot, command.m_sourceRoot, command.m_output, depot))
-                return 1;
-
-            festd::vector<uint32_t> assets;
-            depot.GetAllAssets(assets);
-            const AssetBuilder::DepotBuildResult result =
-                AssetBuilder::BuildDepotAssets(depot, festd::span{ assets.data(), assets.size() });
-
-            IO::PrintLn("{} assets up to date or built, {} failed, {} skipped, {} products published",
-                        result.m_succeededCount,
-                        result.m_failedCount,
-                        result.m_skippedCount,
-                        result.m_publishedProducts.size());
-            return result.IsSuccessful() ? 0 : 1;
+            IO::EPrintLn("Error: '{}' is not an asset file of the depots", assetFile);
+            return false;
         }
     } // namespace
 
@@ -498,37 +509,47 @@ namespace FE::FerrumCli
 
     int32_t Build::Execute(const ProjectDescriptor&) const
     {
+        if (static_cast<bool>(m_all) == HasValue(m_asset))
+        {
+            IO::EPrintLn("Error: Specify exactly one of '--all' or '--asset'");
+            PrintHelp(*this);
+            return 1;
+        }
+
+        AssetBuilder::AssetDepot depot;
+        if (!ScanDepot(*this, m_depot, m_output, depot))
+            return 1;
+
+        festd::vector<uint32_t> assets;
         if (m_all)
-            return BuildAll(*this);
-
-        if (!HasValue(m_asset))
         {
-            IO::EPrintLn("Error: Option '--asset' is required");
-            PrintHelp(*this);
-            return 1;
+            depot.GetAllAssets(assets);
+        }
+        else
+        {
+            uint32_t asset = 0;
+            if (!FindDepotAsset(depot, m_asset.Get(), asset))
+                return 1;
+
+            assets.push_back(asset);
         }
 
-        if (!HasValue(m_output))
-        {
-            IO::EPrintLn("Error: Option '--output' is required");
-            PrintHelp(*this);
-            return 1;
-        }
+        const AssetBuilder::DepotBuildResult result =
+            AssetBuilder::BuildDepotAssets(depot, festd::span{ assets.data(), assets.size() });
 
-        AssetBuilder::BuildAssetSettings settings;
-        settings.m_assetFile = IO::PathView(m_asset.Get());
-        if (m_sourceRoot)
-            settings.m_sourceRoot = m_sourceRoot.Get();
-
-        settings.m_outputDirectory = m_output.Get();
-        return AssetBuilder::BuildAsset(settings) ? 0 : 1;
+        IO::PrintLn("{} assets up to date or built, {} failed, {} skipped, {} products published",
+                    result.m_succeededCount,
+                    result.m_failedCount,
+                    result.m_skippedCount,
+                    result.m_publishedProducts.size());
+        return result.IsSuccessful() ? 0 : 1;
     }
 
 
     int32_t Serve::Execute(const ProjectDescriptor&) const
     {
         AssetBuilder::AssetDepot depot;
-        if (!ScanDepot(*this, m_depot, m_sourceRoot, m_output, depot))
+        if (!ScanDepot(*this, m_depot, m_output, depot))
             return 1;
 
         AssetBuilder::AssetServerSettings settings;
@@ -592,7 +613,7 @@ namespace FE::FerrumCli
     int32_t BuildShaderCache::Execute(const ProjectDescriptor&) const
     {
         AssetBuilder::AssetDepot depot;
-        if (!ScanDepot(*this, m_depot, m_sourceRoot, m_output, depot))
+        if (!ScanDepot(*this, m_depot, m_output, depot))
             return 1;
 
         const auto config =
@@ -660,9 +681,18 @@ namespace FE::FerrumCli
         // Standard output carries the protocol.
         Logger::SetConsoleStream(IO::StandardDescriptor::kStderr);
 
+        if (!HasValue(m_project))
+        {
+            IO::EPrintLn("Error: Option '--project' is required");
+            PrintHelp(*this);
+            return 1;
+        }
+
+        // Editors of other projects can share the instance directory, so the project file identifies the editor.
+        const IO::Path projectFile = IO::NormalizePath(IO::GetAbsolutePath(m_project.Get()));
         const IO::Path instanceDirectory = IO::Directory::GetExecutableDirectory() / kMcpInstanceDirectory;
         McpInstance instance;
-        if (!FindMcpInstance(instanceDirectory, 0, instance))
+        if (!FindMcpInstance(instanceDirectory, projectFile, 0, instance))
         {
             if (!m_launch)
             {
@@ -676,7 +706,6 @@ namespace FE::FerrumCli
                 return 1;
             }
 
-            const IO::Path projectFile = Framework::GetProjectPath(m_project ? m_project.Get() : festd::string_view{});
             if (!LaunchMcpEditor(instanceDirectory, projectFile, instance))
                 return 1;
         }

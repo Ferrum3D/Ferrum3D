@@ -131,33 +131,41 @@ namespace FE::Graphics
     }
 
 
-    void LoadShaderPackages(festd::vector<IO::AssetRequest>& requests)
+    void LoadShaderAssets(festd::vector<IO::AssetRequest>& requests)
     {
         FE_PROFILER_ZONE();
 
-        if (Core::AreShaderSourceDirectoriesAvailable())
+        // Catalogs without a shader cache are valid; their shaders compile at runtime.
+        if (IO::ArtifactStore::IsCataloged(kShaderCacheAssetId))
+            requests.push_back(IO::AssetManager::LoadAsset(kShaderCacheAssetId, Rtti::GetTypeID<ShaderCacheAsset>()));
+
+        if (Core::AreShaderSourceDirectoriesEnabled())
             return;
 
         festd::vector<IO::AssetID> packageIds;
         Core::GetShaderPackages(packageIds);
-
-        const uint32_t firstRequest = requests.size();
         for (const IO::AssetID packageId : packageIds)
         {
-            if (IO::File::Exists(IO::ArtifactStore::ResolveMeta(packageId).m_filePath))
+            if (IO::ArtifactStore::IsCataloged(packageId))
                 requests.push_back(IO::AssetManager::LoadAsset(packageId, Rtti::GetTypeID<ShaderPackageAsset>()));
             else
-                Logger::LogWarning("Shader package {} is not in the catalog", packageId);
+                Logger::LogError("Shader package {} is not in the catalog; its shaders cannot compile", packageId);
         }
+    }
 
-        // Pipelines compile right after startup, so the packages must be mounted first.
-        const festd::span packageRequests{ requests.data() + firstRequest, requests.size() - firstRequest };
-        IO::AssetManager::TickUntilCompleted(packageRequests);
 
-        for (const IO::AssetRequest& request : packageRequests)
+    bool ReportShaderAssetFailures(const festd::span<const IO::AssetRequest> requests)
+    {
+        bool isSuccessful = true;
+        for (const IO::AssetRequest& request : requests)
         {
-            if (request.GetResult() != IO::AssetLoadResult::kSucceeded)
-                Logger::LogError("Failed to load shader package: {}", request.GetError());
+            if (request.GetResult() == IO::AssetLoadResult::kSucceeded)
+                continue;
+
+            Logger::LogError("Failed to load shader asset: {}", request.GetError());
+            isSuccessful = false;
         }
+
+        return isSuccessful;
     }
 } // namespace FE::Graphics

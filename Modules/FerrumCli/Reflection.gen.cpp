@@ -404,7 +404,8 @@ namespace FE::FerrumCli
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
         static constexpr auto kAttributeValues_m_project =
-            Cli::Description("Project file, project.json next to the executable by default") + Cli::ValueName("path");
+            Cli::Description("Project file of the application; development builds require it, shipping builds embed theirs")
+            + Cli::ValueName("path");
         static constexpr auto kAttributes_m_project = Rtti::DescribeAttributes(kAttributeValues_m_project);
 
         static constexpr auto kAttributeValues_m_world =
@@ -447,16 +448,10 @@ namespace FE::FerrumCli
         static constexpr auto kAttributes_m_optimizedShaders = Rtti::DescribeAttributes(kAttributeValues_m_optimizedShaders);
 
         static constexpr auto kAttributeValues_m_shaderPackages =
-            Cli::Description("Read shader sources only from the packages in the asset catalog");
+            Cli::Description("Read shader sources from the packages in the asset catalog, as shipping builds do");
         static constexpr auto kAttributes_m_shaderPackages = Rtti::DescribeAttributes(kAttributeValues_m_shaderPackages);
 
-        static constexpr auto kAttributeValues_m_engineRoot =
-            Cli::Description("Engine source tree whose shader sources development builds read, found from the executable "
-                             "by default")
-            + Cli::ValueName("path");
-        static constexpr auto kAttributes_m_engineRoot = Rtti::DescribeAttributes(kAttributeValues_m_engineRoot);
-
-        static const festd::array<Rtti::FieldInfo, 14> kFields = {
+        static const festd::array<Rtti::FieldInfo, 13> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_project",
                                                      &LaunchOptions::m_project,
                                                      kAttributes_m_project,
@@ -508,10 +503,6 @@ namespace FE::FerrumCli
             Rtti::ReflectionContext::CreateFieldInfo("m_shaderPackages",
                                                      &LaunchOptions::m_shaderPackages,
                                                      kAttributes_m_shaderPackages,
-                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
-            Rtti::ReflectionContext::CreateFieldInfo("m_engineRoot",
-                                                     &LaunchOptions::m_engineRoot,
-                                                     kAttributes_m_engineRoot,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 

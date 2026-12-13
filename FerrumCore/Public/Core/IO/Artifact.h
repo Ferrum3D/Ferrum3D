@@ -165,8 +165,21 @@ namespace FE::IO
         //! @brief Resolve the deterministic immutable data location for an artifact.
         static ResolvedDataSource ResolveData(ArtifactID artifactID);
 
+        //! @brief True if the catalog has metadata for the asset; catalogs need not contain every asset an application knows.
+        [[nodiscard]] static bool IsCataloged(AssetID assetID);
+
+        //! @brief Metadata location of an asset in a catalog: artifacts/metadata/<platform>/<2>/<2>/<asset-id>.meta.
+        [[nodiscard]] static Path GetMetaPath(festd::string_view catalogRoot, AssetID assetID);
+
+        //! @brief Data location of an artifact in a catalog: artifacts/data/<2>/<2>/<artifact-id>.bin.
+        [[nodiscard]] static Path GetDataPath(festd::string_view catalogRoot, ArtifactID artifactID);
+
         //! @brief Decode, validate, and normalize metadata bytes using their request/source context.
         static ArtifactDecodeResult Decode(festd::span<const std::byte> bytes, const ArtifactResolutionContext& context);
+
+        //! @brief Decode metadata of another catalog than the configured one; its payload sources resolve within that catalog.
+        static ArtifactDecodeResult Decode(festd::span<const std::byte> bytes, const ArtifactResolutionContext& context,
+                                           festd::string_view catalogRoot);
 
         //! @brief Configure the development artifact root used by subsequent resolution and decode calls.
         //!
@@ -186,4 +199,15 @@ namespace FE::IO
         struct Impl;
         static Impl* GImpl;
     };
+
+
+    //! @brief Check the decoded bytes of a payload, its chunks concatenated in order, against the chunks' checksums.
+    [[nodiscard]] bool VerifyPayloadChecksums(festd::span<const std::byte> bytes, const ArtifactPayloadRecord& payload);
+
+    //! @brief Deserialize a decoded primary payload, JSON or tagged binary, into a constructed object of the asset type, and
+    //! run the type's Validate hook.
+    //!
+    //! @return False with the reason in error.
+    bool DeserializePrimaryPayload(festd::span<const std::byte> bytes, const Rtti::Type& type, void* object,
+                                   festd::inline_string& error);
 } // namespace FE::IO

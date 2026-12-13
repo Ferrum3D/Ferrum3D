@@ -4,6 +4,7 @@
 #include <AssetBuilder/BuildState.h>
 #include <AssetBuilder/PipelineInternal.h>
 
+#include <Core/IO/ArtifactReader.h>
 #include <Core/IO/FileStream.h>
 #include <Core/IO/MemoryStream.h>
 #include <Core/Serialization/BinarySerialization.h>
@@ -68,17 +69,8 @@ namespace FE::AssetBuilder
                 .Update(artifact.m_assetId)
                 .Update(domain.data(), domain.size());
 
-            // A product serialized from its build settings has the schema of their type.
-            const Rtti::Type* settingsType = artifact.m_buildSettings.GetType();
-            const bool isSerializedFromSettings = settingsType != nullptr && settingsType->m_id == artifact.m_assetTypeId;
-            const uint64_t assetSchemaHash =
-                isSerializedFromSettings ? settingsType->m_serializationSchemaHash : compiler.m_schemaHash;
-
-            if (assetSchemaHash != 0)
-            {
-                lowHasher.Update(assetSchemaHash);
-                highHasher.Update(assetSchemaHash);
-            }
+            lowHasher.Update(compiler.m_serializationVersion).Update(compiler.m_schemaHash);
+            highHasher.Update(compiler.m_schemaHash).Update(compiler.m_serializationVersion);
 
             FE_Assert(dependencyArtifacts.size() == artifact.m_dependencies.size());
             for (uint32_t index = 0; index < dependencyArtifacts.size(); ++index)
@@ -95,28 +87,27 @@ namespace FE::AssetBuilder
         }
 
 
-        bool ResolveExternalDependency(const IO::Path& outputDirectory, const AssetFileDependency& dependency,
-                                       IO::ArtifactID& artifactId)
+        //! Read the artifact record of a built dependency from a catalog.
+        bool ResolveDependency(const IO::Path& catalogDirectory, const AssetFileDependency& dependency,
+                               IO::ArtifactRecord& result)
         {
-            const IO::Path metadataPath = ArtifactWriter::GetMetadataPath(outputDirectory, dependency.m_assetId);
-            auto file = IO::FileStream::Open(metadataPath, IO::OpenMode::kReadOnly);
-            if (!file)
+            IO::ArtifactDecodeResult record = IO::ReadArtifactRecord(catalogDirectory, dependency.m_assetId);
+            if (!record)
             {
-                Logger::LogError("Missing built dependency {} at '{}'", dependency.m_assetId, metadataPath);
+                Logger::LogError("Missing built dependency {} at '{}': {}",
+                                 dependency.m_assetId,
+                                 record.error().m_source,
+                                 record.error().m_message);
                 return false;
             }
 
-            IO::ArtifactRecord record;
-            Serialization::JsonFormat format;
-            Serialization::DeserializationContext context(file->Get(), format);
-            if (context.Load(record) != Serialization::ResultCode::kSuccess || record.m_assetId != dependency.m_assetId
-                || record.m_assetTypeId != dependency.m_expectedTypeId || !record.m_artifactId.IsValid())
+            if (record->m_assetTypeId != dependency.m_expectedTypeId || !record->m_artifactId.IsValid())
             {
-                Logger::LogError("Invalid built dependency {} at '{}'", dependency.m_assetId, metadataPath);
+                Logger::LogError("Invalid built dependency {} in '{}'", dependency.m_assetId, catalogDirectory);
                 return false;
             }
 
-            artifactId = record.m_artifactId;
+            result = std::move(*record);
             return true;
         }
 
@@ -137,6 +128,7 @@ namespace FE::AssetBuilder
             festd::unordered_dense_set<IO::AssetID> m_built;
             festd::inline_vector<uint32_t, 4> m_changedArtifactIndices;
             festd::inline_vector<IO::ArtifactID, 4> m_obsoleteArtifactIds;
+            DependencyCache& m_dependencyCache;
 
             bool Build(const uint32_t artifactIndex)
             {
@@ -157,35 +149,11 @@ namespace FE::AssetBuilder
                     m_visiting.erase(assetId);
                 });
 
+                festd::inline_vector<IO::ArtifactRecord, 4> dependencyRecords;
                 for (const AssetFileDependency& dependency : artifact.m_dependencies)
                 {
-                    if (dependency.m_kind != IO::DependencyKind::kHard)
-                        continue;
-                    const auto iter = m_artifactIndices.find(dependency.m_assetId);
-                    if (iter == m_artifactIndices.end())
-                    {
-                        IO::ArtifactID externalId;
-                        if (!ResolveExternalDependency(m_finalOutputDirectory, dependency, externalId))
-                            return false;
-                        continue;
-                    }
-
-                    const AssetFileArtifact& dependencyArtifact = m_assetFile.m_artifacts[iter->second];
-                    if (dependencyArtifact.m_isRemoved)
-                    {
-                        Logger::LogError("Asset {} requires removed product {}", artifact.m_assetId, dependency.m_assetId);
-                        return false;
-                    }
-
-                    if (dependencyArtifact.m_assetTypeId != dependency.m_expectedTypeId)
-                    {
-                        Logger::LogError("Asset {} dependency {} has an incompatible type",
-                                         artifact.m_assetId,
-                                         dependency.m_assetId);
-                        return false;
-                    }
-
-                    if (!Build(iter->second))
+                    if (dependency.m_kind == IO::DependencyKind::kHard
+                        && !BuildDependency(artifact, dependency, dependencyRecords))
                         return false;
                 }
 
@@ -205,25 +173,12 @@ namespace FE::AssetBuilder
                     return false;
 
                 festd::inline_vector<IO::ArtifactID, 4> dependencyArtifactIds;
+                uint32_t recordIndex = 0;
                 for (const AssetFileDependency& dependency : artifact.m_dependencies)
                 {
-                    if (dependency.m_kind != IO::DependencyKind::kHard)
-                    {
-                        dependencyArtifactIds.push_back(IO::ArtifactID::kNull);
-                        continue;
-                    }
-                    const auto iter = m_artifactIndices.find(dependency.m_assetId);
-                    if (iter != m_artifactIndices.end())
-                    {
-                        dependencyArtifactIds.push_back(m_buildStates[iter->second].m_artifactId);
-                    }
-                    else
-                    {
-                        IO::ArtifactID externalId;
-                        if (!ResolveExternalDependency(m_finalOutputDirectory, dependency, externalId))
-                            return false;
-                        dependencyArtifactIds.push_back(externalId);
-                    }
+                    const bool isHard = dependency.m_kind == IO::DependencyKind::kHard;
+                    dependencyArtifactIds.push_back(isHard ? dependencyRecords[recordIndex++].m_artifactId
+                                                           : IO::ArtifactID::kNull);
                 }
 
                 const AssetCompiler compiler = FindCompiler(artifact.m_assetTypeId);
@@ -249,8 +204,13 @@ namespace FE::AssetBuilder
 
                 const IO::ArtifactID previousArtifactId = state.m_artifactId;
                 IO::ArtifactID artifactId = IO::ArtifactID::kNull;
-                const BuildRequest request{ artifact,    inputs.m_sourcePath,   inputs.m_sourceData, m_stagingOutputDirectory,
-                                            &artifactId, m_finalOutputDirectory };
+                const BuildRequest request{ .m_artifact = artifact,
+                                            .m_sourcePath = inputs.m_sourcePath,
+                                            .m_sourceData = inputs.m_sourceData,
+                                            .m_outputDirectory = m_stagingOutputDirectory,
+                                            .m_resultArtifactId = &artifactId,
+                                            .m_dependencies = festd::span{ dependencyRecords.data(), dependencyRecords.size() },
+                                            .m_dependencyCache = m_dependencyCache };
                 if (!compiler.m_build(request))
                     return false;
 
@@ -267,6 +227,38 @@ namespace FE::AssetBuilder
                     m_obsoleteArtifactIds.push_back(previousArtifactId);
                 m_built.insert(artifact.m_assetId);
                 return true;
+            }
+
+            //! Build a hard dependency of a product that the same asset file defines, and append the record of the artifact of
+            //! any hard dependency.
+            bool BuildDependency(const AssetFileArtifact& artifact, const AssetFileDependency& dependency,
+                                 festd::inline_vector<IO::ArtifactRecord, 4>& records)
+            {
+                IO::ArtifactRecord& record = records.emplace_back();
+                const auto iter = m_artifactIndices.find(dependency.m_assetId);
+                if (iter == m_artifactIndices.end())
+                    return ResolveDependency(m_finalOutputDirectory, dependency, record);
+
+                const AssetFileArtifact& dependencyArtifact = m_assetFile.m_artifacts[iter->second];
+                if (dependencyArtifact.m_isRemoved)
+                {
+                    Logger::LogError("Asset {} requires removed product {}", artifact.m_assetId, dependency.m_assetId);
+                    return false;
+                }
+
+                if (dependencyArtifact.m_assetTypeId != dependency.m_expectedTypeId)
+                {
+                    Logger::LogError("Asset {} dependency {} has an incompatible type", artifact.m_assetId, dependency.m_assetId);
+                    return false;
+                }
+
+                if (!Build(iter->second))
+                    return false;
+
+                // A dependency that this build rebuilt is staged; one that was up to date is in the catalog.
+                const festd::span changed{ m_changedArtifactIndices.data(), m_changedArtifactIndices.size() };
+                const bool isStaged = festd::find_index(changed, iter->second) != kInvalidIndex;
+                return ResolveDependency(isStaged ? m_stagingOutputDirectory : m_finalOutputDirectory, dependency, record);
             }
         };
 
@@ -590,9 +582,16 @@ namespace FE::AssetBuilder
 
         IO::Path stagingDirectory = outputDirectory / ".ferrum-build";
         stagingDirectory /= Fmt::FixedFormat("{}", transactionId);
-        BuildContext context{
-            assetFile, sourceRoot, outputDirectory, stagingDirectory, sourcePath, sourceBytes, logicalInputBytes
-        };
+        DependencyCache localDependencyCache;
+        DependencyCache& dependencyCache = settings.m_dependencyCache ? *settings.m_dependencyCache : localDependencyCache;
+        BuildContext context{ .m_assetFile = assetFile,
+                              .m_sourceRoot = sourceRoot,
+                              .m_finalOutputDirectory = outputDirectory,
+                              .m_stagingOutputDirectory = stagingDirectory,
+                              .m_primarySourcePath = sourcePath,
+                              .m_primarySourceData = sourceBytes,
+                              .m_primaryLogicalInputData = logicalInputBytes,
+                              .m_dependencyCache = dependencyCache };
 
         const auto deferRemoveStaging = festd::defer([&context] {
             RemoveStagingDirectory(context);

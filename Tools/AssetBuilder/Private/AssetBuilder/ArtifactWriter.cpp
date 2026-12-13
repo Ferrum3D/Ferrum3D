@@ -220,7 +220,7 @@ namespace FE::AssetBuilder
 
     IO::Path ArtifactWriter::GetDataPath(const IO::Path& outputRoot, const IO::ArtifactID artifactId)
     {
-        return MakeShardedPath(IO::GetAbsolutePath(outputRoot), "artifacts/data", artifactId, ".bin");
+        return IO::ArtifactStore::GetDataPath(IO::GetAbsolutePath(outputRoot), artifactId);
     }
 
 
@@ -232,7 +232,7 @@ namespace FE::AssetBuilder
 
     IO::Path ArtifactWriter::GetMetadataPath(const IO::Path& outputRoot, const IO::AssetID assetId)
     {
-        return MakeShardedPath(IO::GetAbsolutePath(outputRoot), "artifacts/metadata/pc", assetId, ".meta");
+        return IO::ArtifactStore::GetMetaPath(IO::GetAbsolutePath(outputRoot), assetId);
     }
 
 

@@ -1,4 +1,5 @@
 #include <AssetBuilder/ArtifactWriter.h>
+#include <AssetBuilder/AssetCompilers.h>
 #include <AssetBuilder/AssetDepot.h>
 #include <AssetBuilder/BuildState.h>
 #include <AssetBuilder/PipelineInternal.h>
@@ -51,20 +52,20 @@ namespace FE::AssetBuilder
 
     namespace Internal
     {
-        void CollectShaderPackageInputs(const AssetFileArtifact& artifact, const IO::Path& sourceRoot, festd::vector<IO::Path>&,
-                                        festd::vector<IO::Path>& directories)
+        void ShaderPackageCompiler::CollectInputs(const AssetFileArtifact&, const ShaderPackageBuildSettings& settings,
+                                                  const IO::Path& sourceRoot, festd::vector<IO::Path>&,
+                                                  festd::vector<IO::Path>& directories)
         {
-            const auto* settings = artifact.m_buildSettings.TryGet<ShaderPackageBuildSettings>();
             IO::Path root;
-            if (settings != nullptr && !sourceRoot.empty() && ResolveSourceReference(sourceRoot, settings->m_rootDirectory, root))
+            if (!sourceRoot.empty() && ResolveSourceReference(sourceRoot, settings.m_rootDirectory, root))
                 directories.push_back(std::move(root));
         }
 
 
-        bool ReadShaderPackageInputs(const AssetFileArtifact& artifact, const IO::Path& sourceRoot, BuildInputs& result)
+        bool ShaderPackageCompiler::ReadInputs(const AssetFileArtifact& artifact, const ShaderPackageBuildSettings& settings,
+                                               const IO::Path& sourceRoot, BuildInputs& result)
         {
-            const auto* settings = artifact.m_buildSettings.TryGet<ShaderPackageBuildSettings>();
-            if (settings == nullptr || sourceRoot.empty())
+            if (sourceRoot.empty())
             {
                 Logger::LogError("Shader package product '{}' requires a source depot root", artifact.m_name);
                 return false;
@@ -72,9 +73,9 @@ namespace FE::AssetBuilder
 
             IO::Path root;
             result.m_externalSourceData.clear();
-            if (!ResolveSourceReference(sourceRoot, settings->m_rootDirectory, root)
+            if (!ResolveSourceReference(sourceRoot, settings.m_rootDirectory, root)
                 || !ReadDirectoryInputs(root,
-                                        festd::span{ settings->m_extensions.data(), settings->m_extensions.size() },
+                                        festd::span{ settings.m_extensions.data(), settings.m_extensions.size() },
                                         result.m_externalSourceData))
             {
                 return false;
@@ -86,19 +87,12 @@ namespace FE::AssetBuilder
         }
 
 
-        bool BuildShaderPackageArtifact(const BuildRequest& request)
+        bool ShaderPackageCompiler::Build(const BuildRequest& request, const ShaderPackageBuildSettings& settings)
         {
-            const auto* settings = request.m_artifact.m_buildSettings.TryGet<ShaderPackageBuildSettings>();
-            if (settings == nullptr)
-            {
-                Logger::LogError("Shader package product '{}' has incompatible build settings", request.m_artifact.m_name);
-                return false;
-            }
-
             Graphics::ShaderPackageAsset asset;
-            asset.m_mounts.assign(settings->m_mounts.begin(), settings->m_mounts.end());
+            asset.m_mounts.assign(settings.m_mounts.begin(), settings.m_mounts.end());
 
-            // The source data holds the (path, contents) pairs read by ReadShaderPackageInputs.
+            // The source data holds the (path, contents) pairs read by ReadInputs.
             uint32_t offset = 0;
             while (offset < request.m_sourceData.size())
             {
@@ -116,12 +110,7 @@ namespace FE::AssetBuilder
                 file.m_contents = contents;
             }
 
-            ArtifactWriter writer(request.m_outputDirectory, request.m_artifact.m_assetId, request.m_artifact.m_assetTypeId);
-            if (!writer.WriteHeader(asset) || !writer.Finish())
-                return false;
-
-            *request.m_resultArtifactId = writer.GetArtifactID();
-            return true;
+            return WriteArtifact(request, asset);
         }
     } // namespace Internal
 

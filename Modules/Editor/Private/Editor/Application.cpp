@@ -117,6 +117,7 @@ namespace FE::Editor
         {
             Commands::McpServerDesc mcpDesc;
             mcpDesc.m_instanceDirectory = m_mcpDirectory;
+            mcpDesc.m_projectFile = m_mcpProjectFile;
             mcpDesc.m_log = &m_consoleSink;
             mcpDesc.m_host = &m_viewportCapture;
             m_mcp = festd::make_unique<Commands::McpServer>(*m_scripts, mcpDesc);

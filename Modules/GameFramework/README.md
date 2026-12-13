@@ -89,11 +89,11 @@ launcher contains only its specified `main.cpp`. The shared library owns all app
 and editor code. Asset cooking remains an explicit FerrumCli operation.
 
 Shaders are compiled at runtime from sources; nothing is copied into the build tree. Development builds read the engine's
-shader sources from the engine root, the nearest directory above the executable with a `.ferrum-engine-root` marker, or
-the directory `--engine-root` names. A game with shaders sets `m_shaderDirectory` in its `project.json`, relative to the
-file, and passes `SHADER_DIRECTORY` to `fe_add_game_project` for the headers its C++ code shares with them. Builds without
-those sources, shipping builds and runs with `--shader-packages` read the shader packages in the catalog, which modules
-register with `Graphics::Core::AddShaderPackage`.
+shader sources from the engine tree they were built from, which the build names in a `.ferrum-engine-root` file next to
+the executable. A game with shaders sets `m_shaderDirectory` in its `project.json`, relative to the file, and passes
+`SHADER_DIRECTORY` to `fe_add_game_project` for the headers its C++ code shares with them. Shipping builds and runs with
+`--shader-packages` read the shader packages in the catalog, which modules register with `Graphics::Core::AddShaderPackage`.
+A shipping `ferrum.exe` embeds its `project.json`, with paths relative to the executable, and needs no options.
 Compiled shaders and the Vulkan pipeline cache are stored in `ShaderCache/` next to the executables;
 deleting that directory only costs a recompile.
 

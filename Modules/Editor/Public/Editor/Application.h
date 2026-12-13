@@ -51,10 +51,11 @@ namespace FE::Editor
         }
 
         //! @brief Serve the Model Context Protocol from Initialize on; the instance file that `ferrum mcp` reads goes to the
-        //! directory.
-        void EnableMcp(const IO::Path& instanceDirectory)
+        //! directory and names the project file, which `ferrum mcp` matches.
+        void EnableMcp(const IO::Path& instanceDirectory, const IO::Path& projectFile)
         {
             m_mcpDirectory = instanceDirectory;
+            m_mcpProjectFile = projectFile;
         }
 
         //! @brief Run a script file once the first world is ready.
@@ -117,6 +118,7 @@ namespace FE::Editor
         festd::unique_ptr<Commands::KeyBindings> m_keyBindings;
         ViewportCapture m_viewportCapture;
         IO::Path m_mcpDirectory;
+        IO::Path m_mcpProjectFile;
         festd::unique_ptr<Commands::McpServer> m_mcp;
         //! Key events of the last UI frame, dispatched at the next safe point.
         festd::inline_vector<Commands::KeyEvent, 16> m_pendingKeys;

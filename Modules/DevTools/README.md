@@ -125,11 +125,11 @@ asset manager reloads the artifacts they replace.
 `Start` creates the pipe `\\.\pipe\ferrum-mcp-<pid>-<id>` and writes an instance file with its name and a random token to
 the server's instance directory; the first line a client sends must be the token. Edits by agents are history steps with
 `Source::kAgent`. The editor serves MCP when started with `ferrum editor --mcp`: its instance directory is
-`.ferrum/instances` next to its executable, where `ferrum mcp` of the same project looks for it, and its `McpHost` captures the viewport with a `Graphics::Core::TextureReadback`,
+`.ferrum/instances` next to its executable, and the instance file names its project file, which `ferrum mcp` matches, and its `McpHost` captures the viewport with a `Graphics::Core::TextureReadback`,
 which `RenderRequest::AddView` schedules after the view, and encodes it with stb. Replies go only to the connection that
 sent the request; a client that disconnects before a script or screenshot finishes gets nothing, and the next client does
-not receive its replies. `ferrum mcp` is the stdio side for MCP clients: it finds the instance file of a running editor of
-the same project, or starts one with `--launch` and the project file that `--project` names, sends the token and forwards standard input and output to the pipe.
+not receive its replies. `ferrum mcp --project <file>` is the stdio side for MCP clients: it finds the instance file of a
+running editor of that project, or starts one with `--launch`, sends the token and forwards standard input and output to the pipe.
 
 ## Execution
 

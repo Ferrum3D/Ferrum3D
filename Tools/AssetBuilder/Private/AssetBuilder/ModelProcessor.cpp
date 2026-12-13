@@ -1,4 +1,5 @@
 #include <AssetBuilder/ArtifactWriter.h>
+#include <AssetBuilder/AssetCompilers.h>
 #include <AssetBuilder/MeshOptimization.h>
 #include <AssetBuilder/ModelImporter.h>
 #include <AssetBuilder/ModelProcessor.h>
@@ -206,4 +207,32 @@ namespace FE::AssetBuilder
         const Core::InputStreamLayout layout = BuildInputLayout();
         return WriteMesh(*model, layout, settings);
     }
+
+
+    namespace Internal
+    {
+        bool ModelCompiler::Build(const BuildRequest& request, const ModelBuildSettings&)
+        {
+            ModelProcessSettings settings;
+            settings.m_outputDirectory = request.m_outputDirectory;
+            settings.m_assetId = request.m_artifact.m_assetId;
+            settings.m_resultArtifactId = request.m_resultArtifactId;
+            settings.m_dependencies = request.m_artifact.m_dependencies;
+            return ProcessModel(settings);
+        }
+
+
+        bool MeshCompiler::Build(const BuildRequest& request, const MeshBuildSettings& buildSettings)
+        {
+            MeshProcessSettings settings;
+            settings.m_inputFile = request.m_sourcePath;
+            settings.m_outputDirectory = request.m_outputDirectory;
+            settings.m_assetId = request.m_artifact.m_assetId;
+            settings.m_resultArtifactId = request.m_resultArtifactId;
+            settings.m_sourceObjectIndex = buildSettings.m_sourceObjectIndex;
+            settings.m_generateLods = buildSettings.m_generateLods;
+            settings.m_sourceData = request.m_sourceData;
+            return ProcessMesh(settings);
+        }
+    } // namespace Internal
 } // namespace FE::AssetBuilder

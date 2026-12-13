@@ -1,3 +1,4 @@
+#include <Core/CLI/CommandLine.h>
 #include <Core/Env/EngineRoot.h>
 #include <Core/Env/Environment.h>
 #include <Core/Jobs/Jobs.h>
@@ -91,7 +92,12 @@ namespace FE::Graphics
     void Renderer::Init(Core::Device* device)
     {
 #if FE_DEVELOPMENT
-        if (const IO::Path& engineRoot = Env::GetEngineRoot(); !engineRoot.empty())
+        // Development builds compile the engine's shader sources; --shader-packages tests the packages that shipping builds read.
+        if (Cli::Check("--shader-packages"))
+        {
+            Core::SetShaderSourceDirectoriesEnabled(false);
+        }
+        else if (const IO::Path& engineRoot = Env::GetEngineRoot(); !engineRoot.empty())
         {
             const IO::Path shaderDirectory = engineRoot / "Modules/Graphics/Framework/Shaders";
             Core::AddShaderSourceDirectory(shaderDirectory);

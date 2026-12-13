@@ -31,12 +31,10 @@ namespace FE::AssetBuilder
 
     struct DepotSettings final
     {
-        //! Directories that are searched recursively for .asset files.
+        //! Directories that are searched recursively for .asset files. The source root of each is the directory marked by
+        //! .ferrum-source-depot-root inside it, or else its nearest marked ancestor; a depot without one has only source-less
+        //! assets.
         festd::vector<IO::Path> m_depotDirectories;
-
-        //! Source root for every depot. When empty, each depot uses the directory marked by .ferrum-source-depot-root inside
-        //! it, or the nearest marked ancestor of the depot directory.
-        IO::Path m_sourceRoot;
 
         //! Artifact output directory shared by every depot.
         IO::Path m_outputDirectory;

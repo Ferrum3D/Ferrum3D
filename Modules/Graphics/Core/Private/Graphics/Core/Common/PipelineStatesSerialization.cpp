@@ -184,7 +184,16 @@ namespace FE::Graphics::Core
     {
         static_assert(sizeof(ColorBlendState) == sizeof(TargetColorBlending) * Limits::Pipeline::kMaxColorAttachments + 4);
         if (context.IsBinary())
-            return context.RawBytes(value);
+        {
+            // The layout ends with padding after m_enableIndependentBlend. Zeroing it makes equal states serialize to equal
+            // bytes, which content-addressed artifacts and incremental builds rely on.
+            std::byte bytes[sizeof(ColorBlendState)] = {};
+            memcpy(bytes, value.m_targetBlendStates, sizeof(value.m_targetBlendStates));
+            memcpy(bytes + offsetof(ColorBlendState, m_enableIndependentBlend),
+                   &value.m_enableIndependentBlend,
+                   sizeof(value.m_enableIndependentBlend));
+            return context.RawBytes(bytes);
+        }
 
         if (auto object = context.BeginObject())
         {

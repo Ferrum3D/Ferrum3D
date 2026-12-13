@@ -1046,6 +1046,9 @@ namespace FE::Commands
         WriteString(writer, m_token);
         WriteKey(writer, "name");
         WriteString(writer, m_desc.m_name);
+        WriteKey(writer, "project");
+        const IO::Path projectFile = IO::NormalizePath(IO::GetAbsolutePath(m_desc.m_projectFile));
+        WriteString(writer, festd::string_view{ projectFile.data(), projectFile.size() });
         writer.EndObject();
 
         const festd::string text = output.Take();
@@ -1124,7 +1127,7 @@ namespace FE::Commands
     }
 
 
-    bool McpServer::ReadInstanceFile(const IO::Path& path, festd::string& pipeName, festd::string& token, uint32_t& processID)
+    bool McpServer::ReadInstanceFile(const IO::Path& path, McpInstanceInfo& result)
     {
         auto file = IO::FileStream::Open(path, IO::OpenMode::kReadOnly);
         if (!file || (*file)->Length() > 64 * 1024)
@@ -1141,13 +1144,15 @@ namespace FE::Commands
 
         const festd::string_view pipe = GetString(&input.m_document, "pipe");
         const festd::string_view secret = GetString(&input.m_document, "token");
+        const festd::string_view project = GetString(&input.m_document, "project");
         const JsonValue* pid = GetMember(&input.m_document, "pid");
         if (pipe.empty() || secret.empty() || pid == nullptr || !pid->IsUint())
             return false;
 
-        pipeName = pipe;
-        token = secret;
-        processID = pid->GetUint();
+        result.m_pipeName = pipe;
+        result.m_token = secret;
+        result.m_processID = pid->GetUint();
+        result.m_projectFile = project;
         return true;
     }
 

@@ -70,7 +70,8 @@ namespace FE::FerrumCli
         FE_RTTI("48E1D198-F53C-41F9-8072-7DFC5A39098B");
         FE_RTTI_Reflect();
 
-        FE_META(Cli::Description("Project file, project.json next to the executable by default") + Cli::ValueName("path"))
+        FE_META(Cli::Description("Project file of the application; development builds require it, shipping builds embed theirs")
+                + Cli::ValueName("path"))
         Cli::Option m_project;
         FE_META(Cli::Description("Initial world asset instead of the project's") + Cli::ValueName("UUID"))
         Cli::Option m_world;
@@ -94,11 +95,7 @@ namespace FE::FerrumCli
         Cli::Option m_gpuTimingFrames;
         FE_META(Cli::Description("Compile shaders with optimizations in debug builds"))
         Cli::Flag m_optimizedShaders;
-        FE_META(Cli::Description("Read shader sources only from the packages in the asset catalog"))
+        FE_META(Cli::Description("Read shader sources from the packages in the asset catalog, as shipping builds do"))
         Cli::Flag m_shaderPackages;
-        FE_META(Cli::Description("Engine source tree whose shader sources development builds read, found from the executable "
-                                 "by default")
-                + Cli::ValueName("path"))
-        Cli::Option m_engineRoot;
     };
 } // namespace FE::FerrumCli

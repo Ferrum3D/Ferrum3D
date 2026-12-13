@@ -10,8 +10,18 @@ namespace FE::Graphics::Core
     //! @brief Wait for all global pipeline set variants that have been requested so far.
     void WaitForGlobalPipelineSets();
 
-    //! @brief Whether every global pipeline set variant requested so far finished compiling, successfully or not.
-    [[nodiscard]] bool AreGlobalPipelineSetsCompiled();
+    struct GlobalPipelineSetStatus final
+    {
+        //! Variants requested so far that have not finished compiling.
+        uint32_t m_compilingCount = 0;
+
+        //! Variants that finished compiling with an error, which the compiler logged.
+        uint32_t m_failedCount = 0;
+    };
+
+
+    //! @brief Count the global pipeline set variants requested so far that are still compiling or failed.
+    [[nodiscard]] GlobalPipelineSetStatus GetGlobalPipelineSetStatus();
 
 
     struct PipelineVariantSetBase
@@ -49,7 +59,7 @@ namespace FE::Graphics::Core
     private:
         friend void CompileGlobalPipelineSets(PipelineFactory* factory);
         friend void WaitForGlobalPipelineSets();
-        friend bool AreGlobalPipelineSetsCompiled();
+        friend GlobalPipelineSetStatus GetGlobalPipelineSetStatus();
 
         void Compile(PipelineFactory* factory);
     };

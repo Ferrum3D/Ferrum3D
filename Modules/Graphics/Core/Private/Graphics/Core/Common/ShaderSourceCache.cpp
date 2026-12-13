@@ -9,6 +9,14 @@ namespace FE::Graphics::Core
 {
     namespace
     {
+        //! Shipping builds read shader sources only from the packages in the catalog.
+#if FE_DEVELOPMENT
+        constexpr bool kAreDirectoriesEnabledByDefault = true;
+#else
+        constexpr bool kAreDirectoriesEnabledByDefault = false;
+#endif
+
+
         struct ShaderSourceDirectoryEntry final
         {
             IO::Path m_directory;
@@ -29,7 +37,7 @@ namespace FE::Graphics::Core
             festd::vector<ShaderSourceDirectoryEntry> m_entries;
             festd::vector<MountedShaderPackage> m_packages;
             festd::vector<IO::AssetID> m_packageIds;
-            bool m_areDirectoriesEnabled = true;
+            bool m_areDirectoriesEnabled = kAreDirectoriesEnabledByDefault;
 
             //! Incremented whenever the set of visible sources changes other than through a file in a directory.
             std::atomic<uint32_t> m_sourcesGeneration = 0;
@@ -238,24 +246,6 @@ namespace FE::Graphics::Core
     }
 
 
-    bool AreShaderSourceDirectoriesAvailable()
-    {
-        ShaderSourceDirectoryRegistry& registry = GetDirectoryRegistry();
-        std::shared_lock lock{ registry.m_lock };
-
-        if (registry.m_entries.empty())
-            return false;
-
-        for (const ShaderSourceDirectoryEntry& entry : registry.m_entries)
-        {
-            if (!IO::Directory::Exists(entry.m_directory))
-                return false;
-        }
-
-        return true;
-    }
-
-
     void AddShaderPackage(const IO::AssetID packageId)
     {
         ShaderSourceDirectoryRegistry& registry = GetDirectoryRegistry();
@@ -328,6 +318,14 @@ namespace FE::Graphics::Core
 
         registry.m_areDirectoriesEnabled = enabled;
         registry.m_sourcesGeneration.fetch_add(1, std::memory_order_release);
+    }
+
+
+    bool AreShaderSourceDirectoriesEnabled()
+    {
+        ShaderSourceDirectoryRegistry& registry = GetDirectoryRegistry();
+        std::shared_lock lock{ registry.m_lock };
+        return registry.m_areDirectoriesEnabled;
     }
 
 

@@ -33,8 +33,21 @@ namespace FE::Commands
         festd::string_view m_version = "1";
         //! Directory of the instance files that `ferrum mcp` looks for; empty serves no pipe, e.g. in tests.
         IO::Path m_instanceDirectory;
+        //! Project file of the application, which `ferrum mcp` matches; editors of several projects can share the directory.
+        IO::Path m_projectFile;
         ConsoleSink* m_log = nullptr;
         McpHost* m_host = nullptr;
+    };
+
+
+    //! @brief What the instance file of a running server says.
+    struct McpInstanceInfo final
+    {
+        festd::string m_pipeName;
+        festd::string m_token;
+        uint32_t m_processID = 0;
+        //! Normalized absolute path of the project file.
+        festd::string m_projectFile;
     };
 
 
@@ -71,8 +84,8 @@ namespace FE::Commands
             return m_pipeName;
         }
 
-        //! @brief Pipe name and session token of the instance file that a running server wrote.
-        static bool ReadInstanceFile(const IO::Path& path, festd::string& pipeName, festd::string& token, uint32_t& processID);
+        //! @brief Read the instance file that a running server wrote.
+        static bool ReadInstanceFile(const IO::Path& path, McpInstanceInfo& result);
 
     private:
         struct Transport;

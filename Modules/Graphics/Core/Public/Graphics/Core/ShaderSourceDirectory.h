@@ -13,9 +13,6 @@ namespace FE::Graphics::Core
     //! Development builds register the directories of the engine and project sources before creating pipelines.
     void AddShaderSourceDirectory(festd::string_view directory, festd::string_view virtualPrefix = {});
 
-    //! @brief True if shader source directories are registered and every one exists, e.g. in a development checkout.
-    [[nodiscard]] bool AreShaderSourceDirectoriesAvailable();
-
 
     //! @brief Shader sources served from memory, e.g. from a published shader package asset.
     struct ShaderSourcePackage : public Memory::RefCountedObjectBase
@@ -27,7 +24,7 @@ namespace FE::Graphics::Core
 
     //! @brief Register the shader package asset that holds a module's shader sources.
     //!
-    //! Applications load the registered packages when sources have to come from assets, see AreShaderSourceDirectoriesAvailable.
+    //! Applications load the registered packages when directories are disabled, see AreShaderSourceDirectoriesEnabled.
     void AddShaderPackage(IO::AssetID packageId);
 
     //! @brief Append the registered shader package assets.
@@ -44,4 +41,7 @@ namespace FE::Graphics::Core
 
     //! @brief Read shader sources from registered directories, or only from mounted packages, as a shipping build does.
     void SetShaderSourceDirectoriesEnabled(bool enabled);
+
+    //! @brief True if shader sources come from registered directories; by default in development builds, never in shipping ones.
+    [[nodiscard]] bool AreShaderSourceDirectoriesEnabled();
 } // namespace FE::Graphics::Core

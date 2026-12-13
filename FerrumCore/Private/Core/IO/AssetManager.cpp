@@ -586,17 +586,8 @@ namespace FE::IO
                                                     operation.m_record.m_artifactId,
                                                     payload.m_resolvedDataSource.m_filePath);
 
-                size_t offset = 0;
-                for (const ArtifactChunkRecord& chunk : payload.m_chunks)
-                {
-                    if (operation.m_error.empty()
-                        && Crc32::Compute(bytes.data() + offset, chunk.m_uncompressedSize) != chunk.m_checksum.m_current)
-                    {
-                        operation.m_error = "primary payload checksum mismatch";
-                    }
-
-                    offset += chunk.m_uncompressedSize;
-                }
+                if (operation.m_error.empty() && !VerifyPayloadChecksums(bytes, payload))
+                    operation.m_error = "primary payload checksum mismatch";
 
                 const bool hasDeserializer = operation.m_type && operation.m_type->m_deserialize;
                 const bool isTrivial =
@@ -613,49 +604,13 @@ namespace FE::IO
                     else
                         std::memset(operation.m_candidate, 0, operation.m_type->m_size);
 
-                    ReadOnlyMemoryStream stream(bytes);
-                    Serialization::ResultCode result;
-
-                    uint32_t firstContentByte = 0;
-                    while (firstContentByte < bytes.size() && std::isspace(static_cast<unsigned char>(bytes[firstContentByte])))
-                    {
-                        ++firstContentByte;
-                    }
-
-                    const bool isJson = firstContentByte < bytes.size() && static_cast<char>(bytes[firstContentByte]) == '{';
-                    if (isJson)
-                    {
-                        Serialization::JsonFormat format;
-                        Serialization::DeserializationContext context(&stream, format);
-                        result = context.Load(*operation.m_type, operation.m_candidate);
-                    }
-                    else
-                    {
-                        Serialization::TaggedBinaryFormat format;
-                        Serialization::DeserializationContext context(&stream, format);
-                        result = context.Load(*operation.m_type, operation.m_candidate);
-                    }
-
-                    // Types with a Validate() hook are checked once here, so consumers can trust published content.
-                    const bool invalid = result == Serialization::ResultCode::kSuccess && operation.m_type->m_validate
-                        && !operation.m_type->m_validate(operation.m_candidate);
-                    if (result != Serialization::ResultCode::kSuccess)
-                    {
-                        operation.m_error =
-                            Fmt::FixedFormat("primary payload deserialization failed ({})", festd::to_underlying(result));
-                    }
-                    else if (invalid)
-                    {
-                        operation.m_error =
-                            Fmt::FixedFormat("primary payload failed {} validation", operation.m_type->m_qualifiedName);
-                    }
-
-                    if (!operation.m_error.empty())
+                    if (!DeserializePrimaryPayload(bytes, *operation.m_type, operation.m_candidate, operation.m_error))
                     {
                         DestroyObject(operation, operation.m_candidate);
                         operation.m_candidate = nullptr;
                     }
                 }
+
                 m_payloadCompletions.Enqueue(&operation);
                 m_mainThreadWork.Send();
             },

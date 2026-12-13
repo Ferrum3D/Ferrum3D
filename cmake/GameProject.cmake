@@ -1,6 +1,7 @@
 # A game project is a gameplay library, an optional editor library and the project's ferrum executable, which runs the game
-# by default and adds the editor and the asset commands outside shipping builds. PROJECT_FILE is the project's project.json,
-# which the executable is debugged with; a distributed executable finds it next to itself.
+# by default and adds the editor and the asset commands outside shipping builds. PROJECT_FILE is the project's project.json:
+# development executables load it from --project, which the debugger passes, and shipping executables embed it, so they run
+# from the executable and the built artifacts alone.
 function(fe_add_game_project NAME)
     cmake_parse_arguments(GAME "" "LIBRARY_DIRECTORY;EDITOR_DIRECTORY;MAIN;PROJECT_FILE;SHADER_DIRECTORY;FOLDER"
         "LINK_LIBRARIES;EDITOR_LINK_LIBRARIES" ${ARGN})
@@ -26,7 +27,7 @@ function(fe_add_game_project NAME)
     target_link_libraries(${NAME}_Lib PUBLIC FeGameFramework FeCli ${GAME_LINK_LIBRARIES})
 
     # A game with shaders passes SHADER_DIRECTORY for the headers that its C++ code shares with them. Development builds read
-    # the sources from m_shaderDirectory in project.json; other builds read the game's shader package in the catalog.
+    # the sources from m_shaderDirectory in project.json; shipping builds read the game's shader package in the catalog.
     if(GAME_SHADER_DIRECTORY)
         get_filename_component(SHADER_DIRECTORY "${GAME_SHADER_DIRECTORY}" ABSOLUTE)
         target_include_directories(${NAME}_Lib PUBLIC "${SHADER_DIRECTORY}")
@@ -36,6 +37,17 @@ function(fe_add_game_project NAME)
     add_executable(${NAME} "${GAME_MAIN}")
     fe_configure_target(${NAME})
     target_link_libraries(${NAME} PRIVATE ${NAME}_Lib)
+
+    if(FE_SHIPPING)
+        # Editing the project file configures again, which embeds the new contents.
+        file(READ "${PROJECT_FILE}" PROJECT_FILE_HEX HEX)
+        string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," PROJECT_FILE_BYTES "${PROJECT_FILE_HEX}")
+        set(PROJECT_FILE_SOURCE "${CMAKE_CURRENT_BINARY_DIR}/${NAME}ProjectFile.cpp")
+        configure_file("${FE_PROJECT_ROOT}/cmake/ProjectFile.cpp.in" "${PROJECT_FILE_SOURCE}" @ONLY)
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${PROJECT_FILE}")
+        target_sources(${NAME} PRIVATE "${PROJECT_FILE_SOURCE}")
+        set_source_files_properties("${PROJECT_FILE_SOURCE}" PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+    endif()
 
     # Editor code of the project, which only development builds have.
     if(NOT FE_SHIPPING)

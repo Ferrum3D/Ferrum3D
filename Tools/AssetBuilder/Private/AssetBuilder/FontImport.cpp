@@ -1,4 +1,4 @@
-#include <AssetBuilder/ArtifactWriter.h>
+#include <AssetBuilder/AssetCompilers.h>
 #include <AssetBuilder/PipelineInternal.h>
 #include <Framework/UI/FontAsset.h>
 #include <cstring>
@@ -61,7 +61,7 @@ namespace FE::AssetBuilder::Internal
     }
 
 
-    bool BuildFontArtifact(const BuildRequest& request)
+    bool FontCompiler::Build(const BuildRequest& request)
     {
         if (!IsFontFile(request.m_sourceData))
         {
@@ -73,12 +73,6 @@ namespace FE::AssetBuilder::Internal
 
         UI::FontAsset asset;
         asset.m_data.assign(request.m_sourceData.begin(), request.m_sourceData.end());
-
-        ArtifactWriter writer(request.m_outputDirectory, request.m_artifact.m_assetId, request.m_artifact.m_assetTypeId);
-        if (!writer.WriteHeader(asset) || !writer.Finish())
-            return false;
-
-        *request.m_resultArtifactId = writer.GetArtifactID();
-        return true;
+        return WriteArtifact(request, asset);
     }
 } // namespace FE::AssetBuilder::Internal

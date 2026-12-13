@@ -62,6 +62,17 @@ function(fe_configure_target TARGET)
             set_source_files_properties(${SOURCE} PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
         endif()
     endforeach()
+
+    # Development executables read engine sources, such as shaders, from the engine tree they were built from, wherever the
+    # game's repository and build tree are. Executables that share a directory write the same file.
+    get_target_property(TARGET_TYPE ${TARGET} TYPE)
+    if(TARGET_TYPE STREQUAL "EXECUTABLE" AND NOT FE_SHIPPING)
+        set(ENGINE_ROOT_FILE "${CMAKE_BINARY_DIR}/.ferrum-engine-root")
+        file(CONFIGURE OUTPUT "${ENGINE_ROOT_FILE}" CONTENT "${FE_PROJECT_ROOT}\n")
+        add_custom_command(TARGET ${TARGET} POST_BUILD
+                           COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${ENGINE_ROOT_FILE}" "$<TARGET_FILE_DIR:${TARGET}>/.ferrum-engine-root"
+                           VERBATIM)
+    endif()
 endfunction()
 
 set(CMAKE_CXX_STANDARD 17)

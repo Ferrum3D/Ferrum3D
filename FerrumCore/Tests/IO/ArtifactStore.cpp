@@ -186,6 +186,32 @@ namespace FE::IO::Tests
         EXPECT_TRUE(bytes.empty());
     }
 
+    TEST(ArtifactStore, VerifiesEveryPayloadByteAgainstChunkChecksums)
+    {
+        const std::byte bytes[] = { std::byte{ 1 }, std::byte{ 2 }, std::byte{ 3 }, std::byte{ 4 }, std::byte{ 5 } };
+
+        ArtifactPayloadRecord payload;
+        ArtifactChunkRecord& first = payload.m_chunks.emplace_back();
+        first.m_uncompressedSize = 2;
+        first.m_checksum.m_current = Crc32::Compute(bytes, 2);
+        ArtifactChunkRecord& second = payload.m_chunks.emplace_back();
+        second.m_uncompressedSize = 3;
+        second.m_checksum.m_current = Crc32::Compute(bytes + 2, 3);
+        EXPECT_TRUE(VerifyPayloadChecksums(bytes, payload));
+
+        std::byte corrupted[5];
+        memcpy(corrupted, bytes, sizeof(bytes));
+        corrupted[4] = std::byte{ 6 };
+        EXPECT_FALSE(VerifyPayloadChecksums(corrupted, payload));
+
+        EXPECT_FALSE(VerifyPayloadChecksums({ bytes, 4 }, payload));
+
+        second.m_uncompressedSize = 2;
+        second.m_checksum.m_current = Crc32::Compute(bytes + 2, 2);
+        EXPECT_FALSE(VerifyPayloadChecksums(bytes, payload));
+    }
+
+
     TEST(ArtifactStore, ValidatesAssetAndChunkBounds)
     {
         const AssetID assetId("11111111-1111-4111-8111-111111111111");

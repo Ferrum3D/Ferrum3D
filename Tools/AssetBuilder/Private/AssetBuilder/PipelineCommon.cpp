@@ -1,9 +1,76 @@
 #include <AssetBuilder/PipelineInternal.h>
+#include <Core/IO/ArtifactReader.h>
 #include <Core/IO/FileStream.h>
 #include <Core/Logging/Logger.h>
 
 namespace FE::AssetBuilder
 {
+    namespace
+    {
+        void DestroyObject(const Rtti::Type& type, void* object)
+        {
+            if (type.m_destructor)
+                type.m_destructor(object);
+
+            Memory::DefaultFree(object);
+        }
+    } // namespace
+
+
+    DependencyCache::~DependencyCache()
+    {
+        for (const auto& [artifactId, entry] : m_entries)
+            DestroyObject(*entry.m_type, entry.m_object);
+    }
+
+
+    const void* DependencyCache::Read(const IO::ArtifactRecord& record, const Rtti::Type& type)
+    {
+        {
+            std::lock_guard lock{ m_lock };
+            const auto iter = m_entries.find(record.m_artifactId);
+            if (iter != m_entries.end() && iter->second.m_type == &type)
+                return iter->second.m_object;
+        }
+
+        if (type.m_defaultConstructor == nullptr)
+        {
+            Logger::LogError("Dependency {} of type {} cannot be constructed", record.m_assetId, type.m_qualifiedName);
+            return nullptr;
+        }
+
+        // Builds that miss at the same time read the artifact twice and keep the first object; reading outside the lock lets
+        // other dependencies load meanwhile.
+        void* object = Memory::DefaultAllocate(type.m_size, type.m_alignment);
+        type.m_defaultConstructor(object);
+
+        festd::inline_string error;
+        if (!IO::ReadArtifactObject(record, type, object, error))
+        {
+            Logger::LogError("Failed to read dependency {}: {}", record.m_assetId, error);
+            DestroyObject(type, object);
+            return nullptr;
+        }
+
+        std::lock_guard lock{ m_lock };
+        const auto [iter, isInserted] = m_entries.insert({ record.m_artifactId, Entry{ &type, object } });
+        if (!isInserted)
+        {
+            DestroyObject(type, object);
+            if (iter->second.m_type != &type)
+            {
+                Logger::LogError("Dependency {} is read as both {} and {}",
+                                 record.m_assetId,
+                                 iter->second.m_type->m_qualifiedName,
+                                 type.m_qualifiedName);
+                return nullptr;
+            }
+        }
+
+        return iter->second.m_object;
+    }
+
+
     namespace Internal
     {
         bool ReadFile(const IO::Path& path, festd::vector<std::byte>& bytes)
@@ -72,13 +139,25 @@ namespace FE::AssetBuilder
 
             // Relative paths are cut from the traversed paths, which are normalized.
             const IO::Path root = IO::NormalizePath(directory);
+            if (!IO::Directory::Exists(root))
+            {
+                Logger::LogError("Input directory '{}' does not exist", root);
+                return false;
+            }
+
             festd::vector<IO::Path> files;
-            IO::Directory::TraverseRecursively(root, [&files](const IO::DirectoryEntry& entry) {
+            const IO::ResultCode traversal = IO::Directory::TraverseRecursively(root, [&files](const IO::DirectoryEntry& entry) {
                 if (!Bit::AnySet(entry.m_attributes, IO::FileAttributeFlags::kDirectory))
                     files.push_back(IO::NormalizePath(festd::string_view{ entry.m_path }));
 
                 return true;
             });
+
+            if (traversal != IO::ResultCode::kSuccess)
+            {
+                Logger::LogError("Failed to list input directory '{}': {}", root, IO::GetResultDesc(traversal));
+                return false;
+            }
 
             // Sorting makes the inputs, and therefore the build key and artifact, independent of the traversal order.
             eastl::sort(files.begin(), files.end(), [](const IO::Path& lhs, const IO::Path& rhs) {
@@ -151,20 +230,18 @@ namespace FE::AssetBuilder
 
         bool FindSourceRoot(const IO::Path& sourcePath, IO::Path& result)
         {
-            IO::Path directory = IO::NormalizePath(IO::PathView(sourcePath).parent_directory());
-            while (!directory.empty())
-            {
-                if (IO::File::Exists(directory / kSourceDepotRootMarker))
-                {
-                    result = directory;
+            result.clear();
+            const IO::Path directory = IO::NormalizePath(IO::PathView(sourcePath).parent_directory());
+            IO::TraversePathUpwards(directory, [&result](const festd::string_view candidate) {
+                if (!IO::File::Exists(IO::Path{ candidate } / kSourceDepotRootMarker))
                     return true;
-                }
 
-                const IO::Path parent = IO::NormalizePath(IO::PathView(directory).parent_directory());
-                if (parent == directory)
-                    break;
-                directory = parent;
-            }
+                result = candidate;
+                return false;
+            });
+
+            if (!result.empty())
+                return true;
 
             Logger::LogError("Source '{}' is not inside a depot marked by '{}'", sourcePath, kSourceDepotRootMarker);
             return false;

@@ -109,3 +109,16 @@ TEST(Cli, BuildsHelpFromReflection)
     EXPECT_NE(buildHelp.find("--jobs <count>"), buildHelp.end());
     EXPECT_EQ(rootHelp.find("--verbose"), rootHelp.end());
 }
+
+TEST(Cli, GetsValuesOfRawArguments)
+{
+    const festd::string_view args[] = { "--project=Game/project.json", "--width", "1280", "--offset", "-1", "--smoke" };
+    const festd::span<const festd::string_view> argSpan{ args };
+
+    EXPECT_EQ(Cli::GetValue(argSpan, "--project"), festd::string_view{ "Game/project.json" });
+    EXPECT_EQ(Cli::GetValue(argSpan, "--width"), festd::string_view{ "1280" });
+    EXPECT_EQ(Cli::GetValue(argSpan, "--offset"), festd::string_view{ "-1" });
+    EXPECT_FALSE(Cli::GetValue(argSpan, "--proj").has_value());
+    EXPECT_FALSE(Cli::GetValue(argSpan, "--smoke").has_value());
+    EXPECT_FALSE(Cli::GetValue(argSpan, "--missing").has_value());
+}

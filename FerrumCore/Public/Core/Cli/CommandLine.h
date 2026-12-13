@@ -17,6 +17,11 @@ namespace FE::Cli
     festd::span<const festd::string_view> GetArgs();
 
     bool Check(festd::string_view argument);
+
+    //! @brief Value of an option in arguments without the executable path, given as "--name value" or "--name=value".
+    festd::optional<festd::string_view> GetValue(festd::span<const festd::string_view> args, festd::string_view argument);
+
+    //! @brief Value of an option on the command line of the process, which Env::Init sets.
     festd::optional<festd::string_view> GetValue(festd::string_view argument);
 
 

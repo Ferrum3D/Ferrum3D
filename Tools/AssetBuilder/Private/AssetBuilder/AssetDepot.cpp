@@ -44,21 +44,15 @@ namespace FE::AssetBuilder
                 return true;
             }
 
-            IO::Path directory = depotDirectory;
-            for (;;)
-            {
-                if (IO::File::Exists(directory / kSourceDepotRootMarker))
-                {
-                    result = directory;
-                    return true;
-                }
-
-                IO::Path parent = IO::NormalizePath(IO::PathView{ directory }.parent_directory());
-                if (parent.empty() || parent == directory)
+            IO::TraversePathUpwards(depotDirectory, [&result](const festd::string_view directory) {
+                if (!IO::File::Exists(IO::Path{ directory } / kSourceDepotRootMarker))
                     return true;
 
-                directory = std::move(parent);
-            }
+                result = directory;
+                return false;
+            });
+
+            return true;
         }
 
 
@@ -86,6 +80,7 @@ namespace FE::AssetBuilder
             festd::vector<Status> m_statuses;
             festd::vector<festd::vector<IO::AssetID>> m_publishedProducts;
             festd::vector<Rc<WaitGroup>> m_completions;
+            DependencyCache m_dependencyCache;
 
             void Build(const uint32_t slot)
             {
@@ -105,6 +100,7 @@ namespace FE::AssetBuilder
                 settings.m_sourceRoot = asset.m_sourceRoot;
                 settings.m_outputDirectory = m_depot->GetSettings().m_outputDirectory;
                 settings.m_publishedProducts = &m_publishedProducts[slot];
+                settings.m_dependencyCache = &m_dependencyCache;
                 if (!BuildAsset(settings))
                 {
                     Logger::LogError("Failed to build '{}'", asset.m_assetFile);
@@ -194,8 +190,6 @@ namespace FE::AssetBuilder
 
         m_settings = {};
         m_settings.m_outputDirectory = IO::NormalizePath(IO::GetAbsolutePath(settings.m_outputDirectory));
-        if (!settings.m_sourceRoot.empty())
-            m_settings.m_sourceRoot = IO::NormalizePath(IO::GetAbsolutePath(settings.m_sourceRoot));
 
         for (const IO::Path& directory : settings.m_depotDirectories)
             m_settings.m_depotDirectories.push_back(IO::NormalizePath(IO::GetAbsolutePath(directory)));
@@ -245,8 +239,8 @@ namespace FE::AssetBuilder
             return false;
         }
 
-        IO::Path sourceRoot = m_settings.m_sourceRoot;
-        if (sourceRoot.empty() && !FindDepotSourceRoot(depotDirectory, sourceRoot))
+        IO::Path sourceRoot;
+        if (!FindDepotSourceRoot(depotDirectory, sourceRoot))
             return false;
 
         m_watchedDirectories.push_back(depotDirectory);

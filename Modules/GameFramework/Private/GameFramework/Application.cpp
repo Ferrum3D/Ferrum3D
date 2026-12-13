@@ -1,4 +1,3 @@
-#include <Core/CLI/CommandLine.h>
 #include <Core/Env/EngineRoot.h>
 #include <Core/IO/Artifact.h>
 #include <Core/IO/AssetManager.h>
@@ -54,13 +53,6 @@ namespace FE::GameFramework
 
         constexpr uint32_t kIconFontIndex = festd::to_underlying(UI::Font::kCount);
         static_assert(std::size(kFontAssetIds) == kIconFontIndex + 1);
-
-
-        //! Catalogs need not contain every startup asset; a missing one is not requested.
-        [[nodiscard]] bool IsCataloged(const IO::AssetID assetId)
-        {
-            return IO::File::Exists(IO::ArtifactStore::ResolveMeta(assetId).m_filePath);
-        }
 
 
         [[nodiscard]] bool IsLoading(const festd::span<const IO::AssetRequest> requests)
@@ -253,6 +245,8 @@ namespace FE::GameFramework
             FrameMark;
             if (m_startupStage != StartupStage::kCompleted)
             {
+                // Time without a world to update is not simulated.
+                m_previousUpdateTicks = Platform::GetTicks();
                 UpdateStartup();
                 PresentStartupFrame();
                 if (m_isExitRequested)
@@ -277,6 +271,10 @@ namespace FE::GameFramework
 
                 if (const Rc<WaitGroup> waitGroup = ScheduleUpdate())
                     waitGroup->Wait();
+            }
+            else
+            {
+                m_previousUpdateTicks = Platform::GetTicks();
             }
 
             const auto status = m_world->GetStatus();
@@ -395,19 +393,29 @@ namespace FE::GameFramework
             FinishLoadingStartupAssets();
         }
 
-        if (m_startupStage == StartupStage::kCompilingPipelines && Core::AreGlobalPipelineSetsCompiled())
-            m_startupStage = StartupStage::kCompleted;
+        if (m_startupStage != StartupStage::kCompilingPipelines)
+            return;
+
+        const Core::GlobalPipelineSetStatus pipelines = Core::GetGlobalPipelineSetStatus();
+        if (pipelines.m_compilingCount > 0)
+            return;
+
+        // Passes require their pipelines, so the application cannot run without every one of them.
+        if (pipelines.m_failedCount > 0)
+        {
+            Logger::LogError("{} engine pipelines failed to compile; the errors above name their shaders",
+                             pipelines.m_failedCount);
+            RequestExit(1);
+            return;
+        }
+
+        m_startupStage = StartupStage::kCompleted;
     }
 
 
     void Application::FinishLoadingStartupAssets()
     {
-        for (const IO::AssetRequest& request : m_shaderAssetRequests)
-        {
-            if (request.GetResult() != IO::AssetLoadResult::kSucceeded)
-                Logger::LogError("Failed to load shader asset: {}", request.GetError());
-        }
-
+        ReportShaderAssetFailures(m_shaderAssetRequests);
         ApplyFonts();
 
         // Pipelines read the mounted sources and precompiled shaders. They compile on worker fibers while the world loads.
@@ -430,11 +438,15 @@ namespace FE::GameFramework
     void Application::AddShaderSources([[maybe_unused]] const ApplicationSettings& settings)
     {
 #if FE_DEVELOPMENT
-        if (const IO::Path& engineRoot = Env::GetEngineRoot(); !engineRoot.empty())
-            Core::AddShaderSourceDirectory(engineRoot / "Modules/GameFramework/Shaders");
+        // Renderer::Init chose between the source directories and the packages.
+        if (Core::AreShaderSourceDirectoriesEnabled())
+        {
+            if (const IO::Path& engineRoot = Env::GetEngineRoot(); !engineRoot.empty())
+                Core::AddShaderSourceDirectory(engineRoot / "Modules/GameFramework/Shaders");
 
-        if (!settings.m_shaderDirectory.empty())
-            Core::AddShaderSourceDirectory(settings.m_shaderDirectory);
+            if (!settings.m_shaderDirectory.empty())
+                Core::AddShaderSourceDirectory(settings.m_shaderDirectory);
+        }
 #endif
 
         Core::AddShaderPackage(kGameFrameworkShaderPackageId);
@@ -450,24 +462,7 @@ namespace FE::GameFramework
         IO::AssetManager::RegisterStreamer(Rtti::GetTypeID<ShaderPackageAsset>(), m_shaderPackageStreamer);
         IO::AssetManager::RegisterStreamer(Rtti::GetTypeID<ShaderCacheAsset>(), m_shaderCacheStreamer);
 
-        // Development builds compile from the source directories of the engine and the project. A build without them, or one
-        // started with --shader-packages to test that path, reads the sources from the packages in the catalog instead.
-        const bool isPackageOnly = Cli::Check("--shader-packages");
-        if (isPackageOnly)
-            Core::SetShaderSourceDirectoriesEnabled(false);
-
-        festd::vector<IO::AssetID> assetIds;
-        if (isPackageOnly || !Core::AreShaderSourceDirectoriesAvailable())
-            Core::GetShaderPackages(assetIds);
-
-        assetIds.push_back(kShaderCacheAssetId);
-
-        for (const IO::AssetID assetId : assetIds)
-        {
-            // Catalogs without packages or a shader cache are valid; their shaders are compiled from the directories.
-            if (IsCataloged(assetId))
-                m_shaderAssetRequests.push_back(IO::AssetManager::LoadAsset(assetId));
-        }
+        Graphics::LoadShaderAssets(m_shaderAssetRequests);
     }
 
 
@@ -477,7 +472,7 @@ namespace FE::GameFramework
 
         for (const IO::AssetID assetId : kFontAssetIds)
         {
-            if (IsCataloged(assetId))
+            if (IO::ArtifactStore::IsCataloged(assetId))
             {
                 m_fontRequests.push_back(IO::AssetManager::LoadAsset(assetId, Rtti::GetTypeID<UI::FontAsset>()));
                 continue;

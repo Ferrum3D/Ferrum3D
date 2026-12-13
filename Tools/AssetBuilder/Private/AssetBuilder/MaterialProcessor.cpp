@@ -1,4 +1,5 @@
 #include <AssetBuilder/ArtifactWriter.h>
+#include <AssetBuilder/AssetCompilers.h>
 #include <AssetBuilder/MaterialProcessor.h>
 #include <AssetBuilder/PipelineInternal.h>
 
@@ -629,8 +630,7 @@ namespace FE::AssetBuilder
                         Graphics::Core::TargetColorBlending blend;
                         if (!ReadBlend(state, -1, blend))
                             return false;
-                        memset(&technique.m_blend, 0, sizeof(technique.m_blend));
-                        technique.m_blend.m_targetBlendStates[0] = blend;
+                        technique.m_blend = Graphics::Core::ColorBlendState::Create(blend);
                         lua_pop(state, 1);
 
                         lua_getfield(state, -1, "targetBlends");
@@ -727,29 +727,138 @@ namespace FE::AssetBuilder
 
     namespace Internal
     {
-        bool ParseMaterialLibraryInputs(const festd::span<const std::byte> inputs, Graphics::MaterialLibraryAsset& result)
+        namespace
         {
-            constexpr festd::string_view extension = ".luau";
-
-            // The inputs hold the sorted (path, contents) pairs read by ReadDirectoryInputs; other files are not modules.
-            uint32_t offset = 0;
-            while (offset < inputs.size())
+            //! Read the modules of a material library from the (path, contents) pairs of its directory.
+            bool ParseMaterialLibraryInputs(const festd::span<const std::byte> inputs, Graphics::MaterialLibraryAsset& result)
             {
-                festd::string_view path;
-                festd::string_view source;
-                if (!ReadLogicalInput(inputs, offset, path) || !ReadLogicalInput(inputs, offset, source))
+                constexpr festd::string_view extension = ".luau";
+
+                // The inputs hold the sorted (path, contents) pairs read by ReadDirectoryInputs; other files are not modules.
+                uint32_t offset = 0;
+                while (offset < inputs.size())
+                {
+                    festd::string_view path;
+                    festd::string_view source;
+                    if (!ReadLogicalInput(inputs, offset, path) || !ReadLogicalInput(inputs, offset, source))
+                        return false;
+
+                    const bool isNested = memchr(path.data(), '/', path.size()) != nullptr;
+                    if (!path.ends_with(extension) || isNested)
+                        continue;
+
+                    // A library that cannot compile would only fail later, in every material that requires it.
+                    const auto* sourceBytes = reinterpret_cast<const std::byte*>(source.data());
+                    if (!ValidateMaterialSource(IO::Path{ path }, festd::span{ sourceBytes, source.size() }))
+                        return false;
+
+                    Graphics::MaterialLibraryModule& module = result.m_modules.emplace_back();
+                    module.m_name = path.substr_ascii(0, path.size() - extension.size());
+                    module.m_source = source;
+                }
+
+                // An empty library is an incomplete checkout or a wrong root directory, never a library to publish.
+                if (result.m_modules.empty())
+                {
+                    Logger::LogError("Material library has no {} modules", extension);
                     return false;
+                }
 
-                const bool isNested = memchr(path.data(), '/', path.size()) != nullptr;
-                if (!path.ends_with(extension) || isNested)
-                    continue;
+                return true;
+            }
+        } // namespace
 
-                Graphics::MaterialLibraryModule& module = result.m_modules.emplace_back();
-                module.m_name = path.substr_ascii(0, path.size() - extension.size());
-                module.m_source = source;
+
+        void MaterialLibraryCompiler::CollectInputs(const AssetFileArtifact&, const MaterialLibraryBuildSettings& settings,
+                                                    const IO::Path& sourceRoot, festd::vector<IO::Path>&,
+                                                    festd::vector<IO::Path>& directories)
+        {
+            IO::Path root;
+            if (!sourceRoot.empty() && ResolveSourceReference(sourceRoot, settings.m_rootDirectory, root))
+                directories.push_back(std::move(root));
+        }
+
+
+        bool MaterialLibraryCompiler::ReadInputs(const AssetFileArtifact& artifact, const MaterialLibraryBuildSettings& settings,
+                                                 const IO::Path& sourceRoot, BuildInputs& result)
+        {
+            if (sourceRoot.empty())
+            {
+                Logger::LogError("Material library product '{}' requires a source depot root", artifact.m_name);
+                return false;
             }
 
+            IO::Path root;
+            result.m_externalSourceData.clear();
+            if (!ResolveSourceReference(sourceRoot, settings.m_rootDirectory, root)
+                || !ReadDirectoryInputs(root, {}, result.m_externalSourceData))
+            {
+                return false;
+            }
+
+            result.m_sourceData = result.m_externalSourceData;
+            result.m_logicalInputData = result.m_externalSourceData;
             return true;
+        }
+
+
+        bool MaterialLibraryCompiler::Build(const BuildRequest& request, const MaterialLibraryBuildSettings&)
+        {
+            Graphics::MaterialLibraryAsset library;
+            if (!ParseMaterialLibraryInputs(request.m_sourceData, library))
+            {
+                Logger::LogError("Material library product '{}' has malformed inputs", request.m_artifact.m_name);
+                return false;
+            }
+
+            return WriteArtifact(request, library);
+        }
+
+
+        bool MaterialCompiler::Build(const BuildRequest& request, const MaterialBuildSettings&)
+        {
+            const IO::ArtifactRecord* libraryRecord = request.FindDependency(Rtti::GetTypeID<Graphics::MaterialLibraryAsset>());
+            if (libraryRecord == nullptr)
+            {
+                Logger::LogError("Material product '{}' depends on no material library; import its source again",
+                                 request.m_artifact.m_name);
+                return false;
+            }
+
+            const auto* library = request.m_dependencyCache.Read<Graphics::MaterialLibraryAsset>(*libraryRecord);
+            if (library == nullptr)
+                return false;
+
+            MaterialProcessSettings settings;
+            settings.m_library = library;
+            settings.m_inputFile = request.m_sourcePath;
+            settings.m_outputDirectory = request.m_outputDirectory;
+            settings.m_assetId = request.m_artifact.m_assetId;
+            settings.m_resultArtifactId = request.m_resultArtifactId;
+            settings.m_sourceData = request.m_sourceData;
+            return ProcessMaterial(settings);
+        }
+
+
+        bool MaterialInstanceCompiler::Build(const BuildRequest& request)
+        {
+            if (SerializedCompiler::IsSerializedFromSettings(request.m_artifact))
+                return SerializedCompiler::Build(request);
+
+            if (request.m_artifact.m_buildSettings.TryGet<MaterialInstanceBuildSettings>() == nullptr)
+            {
+                Logger::LogError("Material instance product '{}' has neither instance values nor source build settings",
+                                 request.m_artifact.m_name);
+                return false;
+            }
+
+            MaterialProcessSettings settings;
+            settings.m_inputFile = request.m_sourcePath;
+            settings.m_outputDirectory = request.m_outputDirectory;
+            settings.m_assetId = request.m_artifact.m_assetId;
+            settings.m_resultArtifactId = request.m_resultArtifactId;
+            settings.m_sourceData = request.m_sourceData;
+            return ProcessMaterialInstance(settings);
         }
     } // namespace Internal
 

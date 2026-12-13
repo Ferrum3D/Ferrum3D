@@ -47,19 +47,6 @@ const IO::AssetID kHelmetMaterialAssetId("44B73EB3-0933-4221-96C8-C9E09CBF36FD")
 
 namespace
 {
-    //! @brief Value of --project on the command line, or an empty string.
-    festd::string_view FindProjectArgument(const int32_t argc, const char** argv)
-    {
-        for (int32_t index = 1; index + 1 < argc; ++index)
-        {
-            if (strcmp(argv[index], "--project") == 0)
-                return argv[index + 1];
-        }
-
-        return {};
-    }
-
-
     struct RotatingInstance final
     {
         MeshHandle m_handle;
@@ -93,7 +80,7 @@ namespace
             m_modelRequest.Reset();
             m_helmetModelRequest.Reset();
             m_helmetMaterialRequest.Reset();
-            m_shaderPackageRequests.clear();
+            m_shaderAssetRequests.clear();
             IO::AssetManager::Shutdown();
 
             Memory::DefaultDelete(m_materialStreamer);
@@ -101,6 +88,7 @@ namespace
             Memory::DefaultDelete(m_textureStreamer);
             Memory::DefaultDelete(m_meshStreamer);
             Memory::DefaultDelete(m_shaderPackageStreamer);
+            Memory::DefaultDelete(m_shaderCacheStreamer);
 
             m_pipelineFactory.Reset();
             m_device.Reset();
@@ -157,10 +145,14 @@ namespace
             IO::AssetManager::RegisterStreamer(Rtti::GetTypeID<TextureAsset>(), m_textureStreamer);
             renderer.SetTextureStreamer(m_textureStreamer);
 
-            // Without the engine's shader sources, shaders compile from the packages in the catalog.
+            // Pipelines compile right after startup, so the shader cache and any shader packages must be loaded first.
             m_shaderPackageStreamer = Memory::DefaultNew<ShaderPackageStreamer>();
+            m_shaderCacheStreamer = Memory::DefaultNew<ShaderCacheStreamer>();
             IO::AssetManager::RegisterStreamer(Rtti::GetTypeID<ShaderPackageAsset>(), m_shaderPackageStreamer);
-            LoadShaderPackages(m_shaderPackageRequests);
+            IO::AssetManager::RegisterStreamer(Rtti::GetTypeID<ShaderCacheAsset>(), m_shaderCacheStreamer);
+            LoadShaderAssets(m_shaderAssetRequests);
+            IO::AssetManager::TickUntilCompleted({ m_shaderAssetRequests.data(), m_shaderAssetRequests.size() });
+            ReportShaderAssetFailures({ m_shaderAssetRequests.data(), m_shaderAssetRequests.size() });
 
             const RectInt clientRect = m_mainWindow->GetClientRect();
             m_viewport = m_device->CreateViewport(resourcePool, graphicsQueue);
@@ -352,7 +344,8 @@ namespace
         MaterialStreamer* m_materialStreamer = nullptr;
         MeshStreamer* m_meshStreamer = nullptr;
         ShaderPackageStreamer* m_shaderPackageStreamer = nullptr;
-        festd::vector<IO::AssetRequest> m_shaderPackageRequests;
+        ShaderCacheStreamer* m_shaderCacheStreamer = nullptr;
+        festd::vector<IO::AssetRequest> m_shaderAssetRequests;
         TextureStreamer* m_textureStreamer = nullptr;
 
         //! Cooked artifact catalog of the sample's project.
@@ -363,13 +356,11 @@ namespace
 int main(const int32_t argc, const char** argv)
 {
     // The project file names the application, so it loads before the environment initializes.
-    const IO::Path projectFile = Framework::GetProjectPath(FindProjectArgument(argc, argv));
-    auto project = Framework::LoadProject(projectFile);
+    IO::Path projectFile;
+    auto project = Framework::LoadProjectArgument(argc, argv, projectFile);
     if (!project)
     {
-        IO::EPrintLn("Error: Cannot load project file {}: {}",
-                     festd::string_view{ projectFile.data(), projectFile.size() },
-                     festd::string_view{ project.error() });
+        IO::EPrintLn("Error: Cannot load the project: {}", festd::string_view{ project.error() });
         return 1;
     }
 

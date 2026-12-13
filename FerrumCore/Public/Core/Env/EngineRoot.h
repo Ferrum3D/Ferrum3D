@@ -4,15 +4,16 @@
 
 namespace FE::Env
 {
-    //! @brief Marker file at the root of the engine source tree.
-    inline constexpr festd::string_view kEngineRootMarker = ".ferrum-engine-root";
+    //! @brief File next to each development executable that names the engine source tree the executable was built from.
+    inline constexpr festd::string_view kEngineRootFileName = ".ferrum-engine-root";
 
 #if FE_DEVELOPMENT
     //! @brief Root of the engine source tree, from which development builds read the shader sources of engine modules.
     //!
-    //! `--engine-root <path>` names it; otherwise it is the nearest directory above the executable with the engine root marker,
-    //! such as the repository of a build tree inside it. Empty when neither finds one, e.g. in a build distributed without the
-    //! engine sources; such a build reads shader sources from the packages in the catalog.
+    //! Building anything with Ferrum takes the engine sources, so the build writes their root to the file named
+    //! kEngineRootFileName next to every development executable; the root is the one the executable was built from, wherever
+    //! the game's repository and build tree are. Empty, with an error logged, when the file is missing or names no directory.
+    //! Shipping builds read shaders only from the packages in the catalog.
     [[nodiscard]] const IO::Path& GetEngineRoot();
 #endif
 } // namespace FE::Env

@@ -8,8 +8,8 @@ also have the asset commands of the engine's `ferrum` (`build`, `serve`, `import
 `ferrum run --help` list the commands and options.
 
 `project.json` holds the project's name and its asset directory, `Assets`, relative to the file; the game and the editor
-use that catalog. `ferrum` loads the `project.json` next to it unless `--project <path>` names another, so an executable in
-the build tree is run with `--project Samples/GameSample/project.json`, which Visual Studio passes when debugging. The editor
+use that catalog. A development `ferrum` loads the `project.json` that `--project` names, so the executable is run with
+`--project Samples/GameSample/project.json`, which Visual Studio passes when debugging; a shipping build embeds it. The editor
 is named after the project, with " Editor" appended.
 
 Run `cmake-build/windows-debug-msvc/GameSample/Debug/ferrum.exe editor --project Samples/GameSample/project.json` for the
@@ -30,8 +30,8 @@ evaluate Luau, where every editor command is a function, e.g. `entity.create("La
 `@project/name` names `name.luau` in `Assets`. `ferrum script api --output <directory>` writes `ferrum.d.luau` for luau-lsp.
 
 AI agents connect to the editor through the Model Context Protocol. `ferrum editor --mcp` serves it, and `ferrum mcp`
-connects an MCP client on standard input and output to that editor; `--launch` starts the editor when none is running,
-with the project file that `--project` names. For Claude Code:
+connects an MCP client on standard input and output to the running editor of the project that `--project` names;
+`--launch` starts the editor when none is running. For Claude Code:
 
 ```json
 { "mcpServers": { "ferrum": { "command": "<repository>/cmake-build/windows-debug-msvc/GameSample/Debug/ferrum.exe", "args": ["mcp", "--launch", "--project", "<repository>/Samples/GameSample/project.json"] } } }
@@ -133,9 +133,8 @@ The sample draws a Dear ImGui "Rendering" window. Its debug mode list is built f
 The editor's input assets are defined once in `Modules/GameFramework/Assets` and cooked into `Assets` by the depot build
 above, so the game and the editor use the same catalog. Gameplay input assets remain under `Assets/Input`.
 
-Shader sources come from the engine source tree during development, found above the executable or named with
-`--engine-root`. `--shader-packages` makes the sample read them only from the shader packages in its catalog, as a build
-without the source tree does.
+Shader sources come from the engine source tree that the executable was built from during development.
+`--shader-packages` makes the sample read them only from the shader packages in its catalog, as a shipping build does.
 
 
 ## Local lights and transparency

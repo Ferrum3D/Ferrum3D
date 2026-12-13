@@ -42,7 +42,8 @@ namespace FE::FerrumCli
     //! @brief The project an executable runs; an empty descriptor leaves only the engine commands.
     struct ProjectDescriptor final
     {
-        //! Main loads the project file into m_settings before it launches an application; main.cpp leaves both empty.
+        //! Main loads the project file into m_settings before it launches an application; main.cpp leaves both empty. A shipping
+        //! executable reads the file it embeds, whose paths are relative to the executable, as if it were next to it.
         IO::Path m_settingsFile;
         Framework::Project m_settings;
 
@@ -68,4 +69,9 @@ namespace FE::FerrumCli
 
     //! @brief Parse the command line, initialize the environment and execute a command; a project runs its game by default.
     int32_t Main(int32_t argc, const char** argv, const ProjectDescriptor& project);
+
+    //! @brief Embed the project file that a shipping executable runs.
+    //!
+    //! fe_add_game_project generates a source for shipping executables that calls it during static initialization, before main.
+    void SetEmbeddedProjectFile(festd::span<const std::byte> contents);
 } // namespace FE::FerrumCli

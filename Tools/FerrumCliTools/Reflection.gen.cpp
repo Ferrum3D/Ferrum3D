@@ -324,7 +324,8 @@ namespace FE::FerrumCli
             Rtti::BindAttributes<Build>(Cli::Parent::Of<FerrumCli::CommandLine>() + Cli::Description("Build an asset graph"));
         static constexpr auto kAttributes = Rtti::DescribeAttributes(kAttributeValues);
 
-        static constexpr auto kAttributeValues_m_asset = Cli::Description(".asset file to build") + Cli::ValueName("path");
+        static constexpr auto kAttributeValues_m_asset =
+            Cli::Description(".asset file in the depots to build") + Cli::ValueName("path");
         static constexpr auto kAttributes_m_asset = Rtti::DescribeAttributes(kAttributeValues_m_asset);
 
         static constexpr auto kAttributeValues_m_all =
@@ -335,15 +336,11 @@ namespace FE::FerrumCli
             Cli::Description("Depot directories searched for .asset files, separated by ';'") + Cli::ValueName("directories");
         static constexpr auto kAttributes_m_depot = Rtti::DescribeAttributes(kAttributeValues_m_depot);
 
-        static constexpr auto kAttributeValues_m_sourceRoot =
-            Cli::Description("Asset source depot root (required for file-backed assets)") + Cli::ValueName("directory");
-        static constexpr auto kAttributes_m_sourceRoot = Rtti::DescribeAttributes(kAttributeValues_m_sourceRoot);
-
         static constexpr auto kAttributeValues_m_output =
             Cli::Description("Artifact output directory") + Cli::ValueName("directory");
         static constexpr auto kAttributes_m_output = Rtti::DescribeAttributes(kAttributeValues_m_output);
 
-        static const festd::array<Rtti::FieldInfo, 5> kFields = {
+        static const festd::array<Rtti::FieldInfo, 4> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_asset",
                                                      &Build::m_asset,
                                                      kAttributes_m_asset,
@@ -355,10 +352,6 @@ namespace FE::FerrumCli
             Rtti::ReflectionContext::CreateFieldInfo("m_depot",
                                                      &Build::m_depot,
                                                      kAttributes_m_depot,
-                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
-            Rtti::ReflectionContext::CreateFieldInfo("m_sourceRoot",
-                                                     &Build::m_sourceRoot,
-                                                     kAttributes_m_sourceRoot,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_output",
                                                      &Build::m_output,
@@ -822,8 +815,7 @@ namespace FE::FerrumCli
         static constexpr auto kAttributes_m_launch = Rtti::DescribeAttributes(kAttributeValues_m_launch);
 
         static constexpr auto kAttributeValues_m_project =
-            Cli::Description("Project file of the editor that --launch starts, project.json next to the executable by default")
-            + Cli::ValueName("path");
+            Cli::Description("Project file of the editor to connect to or launch") + Cli::ValueName("path");
         static constexpr auto kAttributes_m_project = Rtti::DescribeAttributes(kAttributeValues_m_project);
 
         static const festd::array<Rtti::FieldInfo, 2> kFields = {
@@ -942,10 +934,6 @@ namespace FE::FerrumCli
             Cli::Description("Depot directories with the shader packages, separated by ';'") + Cli::ValueName("directories");
         static constexpr auto kAttributes_m_depot = Rtti::DescribeAttributes(kAttributeValues_m_depot);
 
-        static constexpr auto kAttributeValues_m_sourceRoot =
-            Cli::Description("Asset source depot root, for a single depot") + Cli::ValueName("directory");
-        static constexpr auto kAttributes_m_sourceRoot = Rtti::DescribeAttributes(kAttributeValues_m_sourceRoot);
-
         static constexpr auto kAttributeValues_m_output =
             Cli::Description("Artifact output directory with the manifest") + Cli::ValueName("directory");
         static constexpr auto kAttributes_m_output = Rtti::DescribeAttributes(kAttributeValues_m_output);
@@ -954,14 +942,10 @@ namespace FE::FerrumCli
             Cli::Description("Compile unoptimized shaders with debug information instead of optimized ones");
         static constexpr auto kAttributes_m_debug = Rtti::DescribeAttributes(kAttributeValues_m_debug);
 
-        static const festd::array<Rtti::FieldInfo, 4> kFields = {
+        static const festd::array<Rtti::FieldInfo, 3> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_depot",
                                                      &BuildShaderCache::m_depot,
                                                      kAttributes_m_depot,
-                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
-            Rtti::ReflectionContext::CreateFieldInfo("m_sourceRoot",
-                                                     &BuildShaderCache::m_sourceRoot,
-                                                     kAttributes_m_sourceRoot,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_output",
                                                      &BuildShaderCache::m_output,
@@ -1292,10 +1276,6 @@ namespace FE::FerrumCli
             Cli::Description("Depot directories searched for .asset files, separated by ';'") + Cli::ValueName("directories");
         static constexpr auto kAttributes_m_depot = Rtti::DescribeAttributes(kAttributeValues_m_depot);
 
-        static constexpr auto kAttributeValues_m_sourceRoot =
-            Cli::Description("Asset source depot root, for a single depot") + Cli::ValueName("directory");
-        static constexpr auto kAttributes_m_sourceRoot = Rtti::DescribeAttributes(kAttributeValues_m_sourceRoot);
-
         static constexpr auto kAttributeValues_m_output =
             Cli::Description("Artifact output directory") + Cli::ValueName("directory");
         static constexpr auto kAttributes_m_output = Rtti::DescribeAttributes(kAttributeValues_m_output);
@@ -1308,14 +1288,10 @@ namespace FE::FerrumCli
             Cli::Description("Watch directories instead of reading the volume change journal");
         static constexpr auto kAttributes_m_noJournal = Rtti::DescribeAttributes(kAttributeValues_m_noJournal);
 
-        static const festd::array<Rtti::FieldInfo, 5> kFields = {
+        static const festd::array<Rtti::FieldInfo, 4> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_depot",
                                                      &Serve::m_depot,
                                                      kAttributes_m_depot,
-                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
-            Rtti::ReflectionContext::CreateFieldInfo("m_sourceRoot",
-                                                     &Serve::m_sourceRoot,
-                                                     kAttributes_m_sourceRoot,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_output",
                                                      &Serve::m_output,

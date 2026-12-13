@@ -21,6 +21,9 @@ namespace FE::FerrumCli
 
         festd::inline_vector<LaunchLayer*, 4> GLaunchLayers;
 
+        //! Constant-initialized, so that static initializers of other translation units can set it.
+        festd::span<const std::byte> GEmbeddedProjectFile;
+
 
         [[nodiscard]] std::pmr::memory_resource* GetAllocator()
         {
@@ -170,18 +173,39 @@ namespace FE::FerrumCli
         }
 
 
+        [[nodiscard]] festd::expected<Framework::Project, festd::fixed_string> ReadProjectFile(const LaunchOptions& options,
+                                                                                               IO::Path& settingsFile)
+        {
+#if FE_DEVELOPMENT
+            if (!options.m_project || options.m_project.Get().empty())
+                return festd::unexpected(festd::fixed_string{ "Option '--project' is required" });
+
+            settingsFile = IO::NormalizePath(IO::GetAbsolutePath(options.m_project.Get()));
+            auto project = Framework::LoadProject(settingsFile);
+            if (!project)
+                return festd::unexpected(Fmt::FixedFormat("{}: {}", settingsFile, festd::string_view{ project.error() }));
+
+            return project;
+#else
+            if (options.m_project)
+                return festd::unexpected(festd::fixed_string{ "Shipping executables run the project file they embed" });
+
+            if (GEmbeddedProjectFile.empty())
+                return festd::unexpected(festd::fixed_string{ "This executable embeds no project file" });
+
+            settingsFile = IO::Directory::GetExecutableDirectory() / "project.json";
+            return Framework::ParseProject(GEmbeddedProjectFile);
+#endif
+        }
+
+
         [[nodiscard]] bool LoadProjectFile(const Launch& command, ProjectDescriptor& project)
         {
             const LaunchOptions& options = *command.GetExtension<LaunchOptions>();
-            project.m_settingsFile =
-                Framework::GetProjectPath(options.m_project ? options.m_project.Get() : festd::string_view{});
-
-            auto settings = Framework::LoadProject(project.m_settingsFile);
+            auto settings = ReadProjectFile(options, project.m_settingsFile);
             if (!settings)
             {
-                IO::EPrintLn("Error: Cannot load project file {}: {}",
-                             festd::string_view{ project.m_settingsFile.data(), project.m_settingsFile.size() },
-                             festd::string_view{ settings.error() });
+                IO::EPrintLn("Error: Cannot load the project: {}", festd::string_view{ settings.error() });
                 return false;
             }
 
@@ -331,6 +355,12 @@ namespace FE::FerrumCli
     void AddLaunchLayer(LaunchLayer& layer)
     {
         GLaunchLayers.push_back(&layer);
+    }
+
+
+    void SetEmbeddedProjectFile(const festd::span<const std::byte> contents)
+    {
+        GEmbeddedProjectFile = contents;
     }
 
 

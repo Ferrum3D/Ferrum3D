@@ -18,9 +18,8 @@ Stage 3 adds `evaluation-tile`, `evaluation-group`, `surface-color`, `surface-no
 Use `--visibility-debug <mode>` for Stage 2 diagnostics (`visibility`, `instance`, `meshlet`, `triangle`, `uv`, `normal`, `tangent`, `derivatives`, `depth-error`). `--smoke` renders eight frames and exits. See [Stage 2 notes](../../VISIBILITY_BUFFER_STAGE2.md).
 
 Build `RendererSample` and run it with `--project Samples/Renderer/project.json`, which names the sample and its `Assets`
-catalog; Visual Studio passes the option when debugging, and without it the sample loads `project.json` next to the executable.
-Development builds read shader sources from the engine source tree; without it, shaders come from the packages in the
-catalog.
+catalog; Visual Studio passes the option when debugging. Shader sources come from the engine source tree the sample was
+built from; with `--shader-packages`, they come from the packages in the catalog.
 The sample displays warm bunnies on the left, textured bunnies and a damaged helmet in the center, and cool bunnies on the right,
 using the visibility and deferred passes. Every object rotates around its local Y axis at 30 degrees per second,
 with frame delta time measured by the engine high-resolution timer.
@@ -43,9 +42,8 @@ The sky and light disc fill background pixels in HDR before tonemapping. There i
 The final pass uses the Narkowicz ACES filmic fit followed by the sRGB transfer function into a UNORM swapchain
 with the sRGB nonlinear presentation color space.
 
-After building FerrumCli, build these files in order using `ferrum build --asset <file>
---source-root Samples/Renderer/Assets/source --output Samples/Renderer/Assets`:
-`Helmet/DamagedHelmet.asset`, `Helmet/StandardPBR.asset`, `Helmet/DamagedHelmet_a.asset`,
-`Helmet/DamagedHelmet_orm.asset`, `Helmet/DamagedHelmet_n.asset`, `Helmet/DamagedHelmet_e.asset`,
-and `Helmet/DamagedHelmetMaterial.asset` (all paths under `Samples/Renderer/Assets`). Model import generates missing tangents
+After building FerrumCli, build the catalog with `ferrum build --all --depot
+"Samples/Renderer/Assets;Modules/Graphics/Framework/Assets" --output Samples/Renderer/Assets`; `--asset <file>` instead of
+`--all` builds one definition of those depots, such as `Samples/Renderer/Assets/Helmet/DamagedHelmet.asset`, and what it
+depends on. Model import generates missing tangents
 with meshoptimizer's MikkTSpace-compatible mode and preserves tangent seams.

@@ -2,7 +2,9 @@
 #include <Core/IO/MemoryStream.h>
 #include <Core/IO/StreamBase.h>
 #include <Core/RTTI/Reflection.h>
+#include <Core/Serialization/BinarySerialization.h>
 #include <Core/Serialization/Document.h>
+#include <Core/Serialization/JsonSerialization.h>
 #include <Core/Serialization/Serialization.h>
 
 namespace FE::IO
@@ -56,6 +58,31 @@ namespace FE::IO
 
             return ArtifactMetadataErrorCode::kInvalidFormat;
         }
+
+
+        //! Sharded location of an identity: <directory>/<2>/<2>/<id><extension>.
+        Path MakeShardedPath(const festd::string_view catalogRoot, const festd::string_view directory, const Uuid id,
+                             const festd::string_view extension)
+        {
+            const auto idString = Str::ToLower<festd::fixed_string>(Fmt::FixedFormat("{}", id));
+            Path relativePath(directory);
+            relativePath /= festd::string_view{ idString.data(), 2 };
+            relativePath /= festd::string_view{ idString.data() + 2, 2 };
+            Path fileName(idString);
+            fileName.append(extension);
+            relativePath /= fileName;
+            return Path{ catalogRoot } / relativePath;
+        }
+
+
+        [[nodiscard]] bool IsJsonPayload(const festd::span<const std::byte> bytes)
+        {
+            uint32_t firstContentByte = 0;
+            while (firstContentByte < bytes.size() && std::isspace(static_cast<unsigned char>(bytes[firstContentByte])))
+                ++firstContentByte;
+
+            return firstContentByte < bytes.size() && static_cast<char>(bytes[firstContentByte]) == '{';
+        }
     } // namespace
 
 
@@ -88,36 +115,43 @@ namespace FE::IO
     ResolvedDataSource ArtifactStore::ResolveMeta(const AssetID assetID)
     {
         FE_PROFILER_ZONE();
-
-        // Deterministic sharded metadata lookup: artifacts/metadata/<platform>/<2>/<2>/<asset-id>.meta.
-        const auto idString = Str::ToLower<festd::fixed_string>(Fmt::FixedFormat("{}", assetID));
-        Path relativePath("artifacts/metadata/pc");
-        relativePath /= festd::string_view{ idString.data(), 2 };
-        relativePath /= festd::string_view{ idString.data() + 2, 2 };
-        Path fileName(idString);
-        fileName.append(".meta");
-        relativePath /= fileName;
-        return ResolvedDataSource{ GImpl->m_assetDirectoryPath / relativePath };
+        return ResolvedDataSource{ GetMetaPath(GImpl->m_assetDirectoryPath, assetID) };
     }
 
 
     ResolvedDataSource ArtifactStore::ResolveData(const ArtifactID artifactID)
     {
         FE_PROFILER_ZONE();
+        return ResolvedDataSource{ GetDataPath(GImpl->m_assetDirectoryPath, artifactID) };
+    }
 
-        // Immutable artifact-addressed payload lookup: artifacts/data/<2>/<2>/<artifact-id>.bin.
-        const auto idString = Str::ToLower<festd::fixed_string>(Fmt::FixedFormat("{}", artifactID));
-        Path relativePath("artifacts/data");
-        relativePath /= festd::string_view{ idString.data(), 2 };
-        relativePath /= festd::string_view{ idString.data() + 2, 2 };
-        Path fileName(idString);
-        fileName.append(".bin");
-        relativePath /= fileName;
-        return ResolvedDataSource{ GImpl->m_assetDirectoryPath / relativePath };
+
+    bool ArtifactStore::IsCataloged(const AssetID assetID)
+    {
+        return File::Exists(ResolveMeta(assetID).m_filePath);
+    }
+
+
+    Path ArtifactStore::GetMetaPath(const festd::string_view catalogRoot, const AssetID assetID)
+    {
+        return MakeShardedPath(catalogRoot, "artifacts/metadata/pc", assetID, ".meta");
+    }
+
+
+    Path ArtifactStore::GetDataPath(const festd::string_view catalogRoot, const ArtifactID artifactID)
+    {
+        return MakeShardedPath(catalogRoot, "artifacts/data", artifactID, ".bin");
     }
 
 
     ArtifactDecodeResult ArtifactStore::Decode(const festd::span<const std::byte> bytes, const ArtifactResolutionContext& context)
+    {
+        return Decode(bytes, context, GImpl->m_assetDirectoryPath);
+    }
+
+
+    ArtifactDecodeResult ArtifactStore::Decode(const festd::span<const std::byte> bytes, const ArtifactResolutionContext& context,
+                                               const festd::string_view catalogRoot)
     {
         FE_PROFILER_ZONE();
 
@@ -151,14 +185,14 @@ namespace FE::IO
             ResolvedDataSource& dataSource = payload.m_resolvedDataSource;
             if (dataSource.m_filePath.empty())
             {
-                dataSource.m_filePath = ResolveData(result.m_artifactId).m_filePath;
+                dataSource.m_filePath = GetDataPath(catalogRoot, result.m_artifactId);
             }
             else
             {
                 if (!IsSafeRelativeSource(dataSource.m_filePath))
                     return Fail(context, ArtifactMetadataErrorCode::kInvalidFormat, "payload source must be store-relative");
 
-                dataSource.m_filePath = GImpl->m_assetDirectoryPath / dataSource.m_filePath;
+                dataSource.m_filePath = Path{ catalogRoot } / dataSource.m_filePath;
             }
         }
 
@@ -206,5 +240,59 @@ namespace FE::IO
             return AssetID::kNull;
 
         return assetId;
+    }
+
+
+    bool VerifyPayloadChecksums(const festd::span<const std::byte> bytes, const ArtifactPayloadRecord& payload)
+    {
+        size_t offset = 0;
+        for (const ArtifactChunkRecord& chunk : payload.m_chunks)
+        {
+            if (chunk.m_uncompressedSize > bytes.size() - offset)
+                return false;
+
+            const size_t size = static_cast<size_t>(chunk.m_uncompressedSize);
+            if (Crc32::Compute(bytes.data() + offset, size) != chunk.m_checksum.m_current)
+                return false;
+
+            offset += size;
+        }
+
+        return offset == bytes.size();
+    }
+
+
+    bool DeserializePrimaryPayload(const festd::span<const std::byte> bytes, const Rtti::Type& type, void* object,
+                                   festd::inline_string& error)
+    {
+        ReadOnlyMemoryStream stream(bytes);
+        Serialization::ResultCode result;
+        if (IsJsonPayload(bytes))
+        {
+            Serialization::JsonFormat format;
+            Serialization::DeserializationContext context(&stream, format);
+            result = context.Load(type, object);
+        }
+        else
+        {
+            Serialization::TaggedBinaryFormat format;
+            Serialization::DeserializationContext context(&stream, format);
+            result = context.Load(type, object);
+        }
+
+        if (result != Serialization::ResultCode::kSuccess)
+        {
+            error = Fmt::FixedFormat("primary payload deserialization failed ({})", festd::to_underlying(result));
+            return false;
+        }
+
+        // Types with a Validate() hook are checked once here, so consumers can trust what they read.
+        if (type.m_validate && !type.m_validate(object))
+        {
+            error = Fmt::FixedFormat("primary payload failed {} validation", type.m_qualifiedName);
+            return false;
+        }
+
+        return true;
     }
 } // namespace FE::IO

@@ -57,18 +57,24 @@ namespace FE::Graphics::Core
     }
 
 
-    bool AreGlobalPipelineSetsCompiled()
+    GlobalPipelineSetStatus GetGlobalPipelineSetStatus()
     {
+        GlobalPipelineSetStatus status;
         for (const PipelineVariantSetBase* pipelineSet = GPipelineSetList; pipelineSet; pipelineSet = pipelineSet->m_next)
         {
             for (const PipelineBase* pipeline : pipelineSet->m_pipelineVariants)
             {
-                if (pipeline && !pipeline->GetCompletionWaitGroup()->IsSignaled())
-                    return false;
+                if (pipeline == nullptr)
+                    continue;
+
+                if (!pipeline->GetCompletionWaitGroup()->IsSignaled())
+                    ++status.m_compilingCount;
+                else if (pipeline->GetStatus() == PipelineStatus::kError)
+                    ++status.m_failedCount;
             }
         }
 
-        return true;
+        return status;
     }
 
 

@@ -1,4 +1,5 @@
 #include <AssetBuilder/ArtifactWriter.h>
+#include <AssetBuilder/AssetCompilers.h>
 #include <AssetBuilder/TextureProcessor.h>
 
 #include <Graphics/Assets/Assets.h>
@@ -376,4 +377,62 @@ namespace FE::AssetBuilder
         *settings.m_resultArtifactId = writer.GetArtifactID();
         return true;
     }
+
+
+    namespace Internal
+    {
+        bool TextureCompiler::Build(const BuildRequest& request, const TextureBuildSettings&)
+        {
+            TextureProcessSettings settings;
+            settings.m_inputFile = request.m_sourcePath;
+            settings.m_outputDirectory = request.m_outputDirectory;
+            settings.m_assetId = request.m_artifact.m_assetId;
+            settings.m_resultArtifactId = request.m_resultArtifactId;
+            settings.m_sourceData = request.m_sourceData;
+            return ProcessTexture(settings);
+        }
+
+
+        void TextureCompiler::CollectInputs(const AssetFileArtifact& artifact, const TextureBuildSettings& settings,
+                                            const IO::Path& sourceRoot, festd::vector<IO::Path>& files, festd::vector<IO::Path>&)
+        {
+            if (settings.m_sourcePath.empty())
+                return;
+
+            if (sourceRoot.empty())
+            {
+                Logger::LogWarning("Texture product '{}' references source '{}' but its depot has no source root",
+                                   artifact.m_name,
+                                   settings.m_sourcePath);
+                return;
+            }
+
+            IO::Path path;
+            if (ResolveSourceReference(sourceRoot, settings.m_sourcePath, path))
+                files.push_back(std::move(path));
+        }
+
+
+        //! A texture imported from a source file reads it as the asset's source; one that names a source in its settings,
+        //! e.g. a texture of a model, reads that file instead.
+        bool TextureCompiler::ReadInputs(const AssetFileArtifact& artifact, const TextureBuildSettings& settings,
+                                         const IO::Path& sourceRoot, BuildInputs& result)
+        {
+            if (settings.m_sourcePath.empty())
+                return true;
+
+            if (!ResolveSourceReference(sourceRoot, settings.m_sourcePath, result.m_sourcePath))
+                return false;
+
+            if (!ReadFile(result.m_sourcePath, result.m_externalSourceData))
+            {
+                Logger::LogError("Failed to read source '{}' for product '{}'", result.m_sourcePath, artifact.m_name);
+                return false;
+            }
+
+            result.m_sourceData = result.m_externalSourceData;
+            result.m_logicalInputData = result.m_externalSourceData;
+            return true;
+        }
+    } // namespace Internal
 } // namespace FE::AssetBuilder

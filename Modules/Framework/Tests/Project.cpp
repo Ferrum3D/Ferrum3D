@@ -77,4 +77,18 @@ namespace FE::Framework::Tests
         ASSERT_FALSE(otherType.has_value());
         EXPECT_EQ(festd::string_view{ otherType.error() }, "not a project file");
     }
+
+
+    TEST_F(ProjectFiles, ParsesEmbeddedContents)
+    {
+        constexpr festd::string_view kProject = R"({ "$type": "5410B504-4343-4C2D-8F5C-F2BE7AD2375A", "$version": 0,
+            "$schema": "0x0", "$value": { "m_name": "Embedded", "m_assetDirectory": "Assets" } })";
+        const auto project = ParseProject({ reinterpret_cast<const std::byte*>(kProject.data()), kProject.size() });
+        ASSERT_TRUE(project.has_value()) << project.error().c_str();
+        EXPECT_EQ(festd::string_view{ project->m_name }, "Embedded");
+        EXPECT_EQ(project->m_assetDirectory, IO::Path{ "Assets" });
+
+        constexpr festd::string_view kInvalid = "{";
+        EXPECT_FALSE(ParseProject({ reinterpret_cast<const std::byte*>(kInvalid.data()), kInvalid.size() }).has_value());
+    }
 } // namespace FE::Framework::Tests
