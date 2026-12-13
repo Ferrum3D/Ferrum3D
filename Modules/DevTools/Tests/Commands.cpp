@@ -2,6 +2,7 @@
 #include <Core/IO/BaseIO.h>
 #include <DevTools/BuiltinCommands.h>
 #include <DevTools/CommandHost.h>
+#include <DevTools/RenderingCommands.h>
 #include <DevTools/ValuePathText.h>
 #include <GameFramework/Components/TransformComponents.h>
 #include <gtest/gtest.h>
@@ -217,6 +218,26 @@ TEST_F(CommandFixture, RegistryFindsBuiltinCommands)
     const CommandInfo* undo = m_host.GetRegistry().Find("history.undo");
     ASSERT_NE(undo, nullptr);
     EXPECT_TRUE(festd::to_underlying(undo->m_flags & CommandFlags::kNoHistory));
+}
+
+
+TEST_F(CommandFixture, RenderingCommandsNeedAGraphicsSceneAndACamera)
+{
+    Create(kRoot);
+    const LogPosition historyEnd = m_host.GetHistory().GetEnd();
+
+    SetRenderingSettingsCommand settings;
+    EXPECT_EQ(Run(std::move(settings)).m_code, ResultCode::kNotFound);
+
+    GetRenderingStatisticsCommand statistics;
+    EXPECT_EQ(Run(std::move(statistics)).m_code, ResultCode::kNotFound);
+
+    // The entity has a transform but no camera.
+    PlaceCameraCommand place;
+    place.m_entity = kRoot;
+    EXPECT_FALSE(Run(std::move(place)).IsSuccess());
+    EXPECT_EQ(FindCamera(m_host.GetWorld(), Uuid::kNull), nullptr);
+    EXPECT_EQ(m_host.GetHistory().GetEnd(), historyEnd);
 }
 
 

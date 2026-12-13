@@ -1,7 +1,7 @@
 # DevTools
 
-`FeDevTools` holds the development command system shared by the editor and, later, development game clients. It is not built
-when `FE_SHIPPING` is on, so shipping executables cannot reach it.
+`FeDevTools` holds the development command system shared by the editor and development game clients. It is not built when
+`FE_SHIPPING` is on, so shipping executables cannot reach it.
 
 ## Commands
 
@@ -28,6 +28,14 @@ struct FE_META(Commands::Name("entity.rename") + Commands::Description("Rename a
 
 `component.set` takes a textual field path such as `local` or `bindings[2].scale` (`DevTools/ValuePathText.h`). Text paths stay
 valid when fields are reordered, unlike `Rtti::ValuePath` indices.
+
+`DevTools/RenderingCommands.h` adds runtime commands for the world's rendering. `rendering.set` applies
+`GameFramework::CameraViewSettings` (the debug mode, culling and shadow settings of every camera view) through
+`WorldGraphicsSceneService::SetCameraViewSettings`; its settings start from the current ones, so a table changes only the fields
+it names. They last for the world session and are not saved. `rendering.stats` returns the culling, shadow atlas, exposure and
+texture streaming statistics of the rendered camera view, which GPU readbacks deliver a few frames late. `camera.place` sets
+the local transform of a camera entity, the first active root camera by default, as an undoable step; its transform also
+starts from the current one.
 
 ## Scripts and the console
 
@@ -65,8 +73,15 @@ undo()
 `ConsoleWindow` shows them with severity, text and "console only" filters, collapses repeats, copies a message's source
 location on click, and has an input line with Tab completion and a persistent history (Up and Down). The editor docks it as
 the "Console" window. `DevClientExtension` gives development game clients a command host, scripts and the console as an
-overlay toggled with `` ` ``; it exposes only commands flagged `kRuntime`. `ferrum run` attaches it through the
-`FerrumCli::LaunchLayer` that `FerrumCli::LinkTools` registers.
+overlay toggled with `` ` ``, and the Rendering window toggled with F2; it exposes only commands flagged `kRuntime`. `ferrum run`
+attaches it through the `FerrumCli::LaunchLayer` that `FerrumCli::LinkTools` registers, and serves MCP from it with `--mcp`.
+
+`RenderingWindow` (`DevTools/RenderingWindow.h`) shows the rendering settings and statistics of a world: texture streaming,
+the debug mode, shadow and culling settings, shadow atlas and culling statistics, and post processing with the camera's
+global exposure and the luminance histogram. It changes state only through commands of its host (`rendering.set`, and
+`component.set` on the camera's `PostProcessComponent`), so its edits and those of scripts and agents are the same.
+`DrawFrozenFrustum` draws the frustum of frozen culling over the image of the view. The editor shows the window under
+Window > Rendering for its viewport's view.
 
 ## Key bindings
 
@@ -116,7 +131,7 @@ line; a pipe thread receives them and the server handles them at the world safe 
 | `run_script` | Runs Luau; replies with the returned values and the printed output when the script finishes, after any waits |
 | `query_world` | Entities with UUIDs, names, parents and component values, through the `__queryWorld` Luau helper |
 | `get_log` | The newest messages of the console sink, by sequence number and severity |
-| `screenshot` | A PNG of the application's view, from its `McpHost` |
+| `screenshot` | A PNG of the application's view, from its `McpHost`; game clients have none |
 | `undo`, `redo`, `get_history` | The undo history |
 
 There are no asset tools: agents run `ferrum build`, `ferrum import` or `ferrum serve` as separate processes, and the editor's
@@ -124,12 +139,14 @@ asset manager reloads the artifacts they replace.
 
 `Start` creates the pipe `\\.\pipe\ferrum-mcp-<pid>-<id>` and writes an instance file with its name and a random token to
 the server's instance directory; the first line a client sends must be the token. Edits by agents are history steps with
-`Source::kAgent`. The editor serves MCP when started with `ferrum editor --mcp`: its instance directory is
-`.ferrum/instances` next to its executable, and the instance file names its project file, which `ferrum mcp` matches, and its `McpHost` captures the viewport with a `Graphics::Core::TextureReadback`,
+`Source::kAgent`. The editor serves MCP when started with `ferrum editor --mcp`, and a development game with `ferrum --mcp`
+(`DevClientExtension::StartMcp`): the instance directory is `.ferrum/instances` next to the executable, and the instance file
+names the project file, which `ferrum mcp` matches. The editor's `McpHost` captures the viewport with a `Graphics::Core::TextureReadback`,
 which `RenderRequest::AddView` schedules after the view, and encodes it with stb. Replies go only to the connection that
 sent the request; a client that disconnects before a script or screenshot finishes gets nothing, and the next client does
 not receive its replies. `ferrum mcp --project <file>` is the stdio side for MCP clients: it finds the instance file of a
-running editor of that project, or starts one with `--launch`, sends the token and forwards standard input and output to the pipe.
+running game or editor of that project, or starts an editor with `--launch`, sends the token and forwards standard input and
+output to the pipe.
 
 ## Execution
 

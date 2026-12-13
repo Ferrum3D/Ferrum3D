@@ -1,8 +1,10 @@
 ﻿#pragma once
 #include <Core/IO/Assets.h>
 #include <Core/IO/Path.h>
-#include <Framework/Application/Application.h>
+#include <Framework/Application/Core/PlatformApplication.h>
+#include <Framework/Application/Core/PlatformWindow.h>
 #include <Framework/Entities/EntityWorldInstance.h>
+#include <Framework/ImGui/ImGuiPlatform.h>
 #include <GameFramework/ApplicationExtension.h>
 #include <Graphics/Core/DeviceFactory.h>
 
@@ -43,13 +45,19 @@ namespace FE::GameFramework
     };
 
 
-    //! @brief Shared engine application; own one at a time and shut down before stopping the job system.
-    struct Application : Framework::Application
+    //! @brief Shared engine application with the main window, its UI and the world; own one at a time and shut down before
+    //! stopping the job system.
+    struct Application
     {
         FE_RTTI("2F63D347-123D-4124-A0CB-2AACEE290DC3");
 
         Application();
-        ~Application() override;
+        virtual ~Application();
+
+        Application(const Application&) = delete;
+        Application(Application&&) = delete;
+        Application& operator=(const Application&) = delete;
+        Application& operator=(Application&&) = delete;
 
         //! @brief Create the window and graphics services and start loading the startup assets; nothing waits for them.
         virtual bool Initialize(const ApplicationSettings& settings);
@@ -99,6 +107,9 @@ namespace FE::GameFramework
         virtual void OnWorldUnloading() {}
         virtual void BeforeWorldUpdate() {}
 
+        //! @brief Draw the application's ImGui windows; called between the start and the end of each ImGui frame.
+        virtual void DrawImGuiWindows() {}
+
         void AddImGuiViews(Graphics::RenderRequest& request);
 
         [[nodiscard]] Graphics::Core::Device* GetDevice() const
@@ -115,8 +126,6 @@ namespace FE::GameFramework
         virtual void ScheduleWorldUpdate(Framework::EntityWorld& world);
         //! @brief Order phases for each fixed step, independently of the per-frame schedule.
         virtual void ScheduleWorldFixedUpdate(Framework::EntityWorld& world);
-        //! @brief Collect systems and execute the application's world schedule for one frame.
-        Rc<WaitGroup> ScheduleUpdate() override;
 
         //! @brief Select the views rendered this frame and their targets.
         //!
@@ -128,6 +137,10 @@ namespace FE::GameFramework
             return m_viewport.Get();
         }
 
+        Rc<Framework::Core::PlatformApplication> m_platformApplication;
+        Rc<Framework::Core::PlatformWindow> m_mainWindow;
+        festd::unique_ptr<Framework::ImGuiPlatform> m_imgui;
+
     private:
         enum class StartupStage : uint32_t
         {
@@ -136,8 +149,11 @@ namespace FE::GameFramework
             kCompleted,
         };
 
+        void CreateMainWindow(Vector2Int clientSize);
         void NotifyWorldLoaded();
         void NotifyWorldUnloading();
+        //! @brief Run the fixed steps due and the application's world schedule for one frame.
+        void UpdateWorld();
         void DrawFrameImGui();
         bool UpdateWorldLoading();
         void AddShaderSources(const ApplicationSettings& settings);
@@ -147,7 +163,6 @@ namespace FE::GameFramework
         void LoadShaderAssets();
         void LoadFonts();
         void ApplyFonts();
-        void DoRelease() override;
 
         Rc<Graphics::Core::Device> m_device;
         Rc<Graphics::Core::Viewport> m_viewport;

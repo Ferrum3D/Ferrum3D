@@ -4,6 +4,7 @@
 #include <DevTools/Console.h>
 #include <DevTools/KeyBindings.h>
 #include <DevTools/McpServer.h>
+#include <DevTools/RenderingWindow.h>
 #include <DevTools/ScriptHost.h>
 #include <Editor/AssetBrowser.h>
 #include <Editor/CameraMovementSystem.h>
@@ -112,6 +113,7 @@ namespace FE::Editor
 
         Commands::CommandHost m_commands;
         Commands::CommandHostExtension m_commandExtension{ m_commands };
+        Commands::RenderingWindow m_rendering{ m_commands };
         Commands::ConsoleSink m_consoleSink;
         festd::unique_ptr<Commands::ScriptHost> m_scripts;
         festd::unique_ptr<Commands::ConsoleWindow> m_console;
@@ -153,6 +155,7 @@ namespace FE::Editor
         bool m_openFailed = false;
         bool m_historyVisible = false;
         bool m_consoleVisible = true;
+        bool m_renderingVisible = false;
         bool m_worldFocused = false;
         bool m_entityFocused = false;
         char m_worldPath[1024]{};

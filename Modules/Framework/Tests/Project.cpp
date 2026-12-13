@@ -36,6 +36,7 @@ namespace FE::Framework::Tests
         project.m_name = "Test Project";
         project.m_assetDirectory = "Assets";
         project.m_shaderDirectory = "Shaders";
+        project.m_world = IO::AssetID("79EE682F-B456-42D4-9E39-34DB2B866205");
 
         const IO::Path path = m_directory / "project.json";
         ASSERT_TRUE(SaveProject(path, project));
@@ -45,6 +46,7 @@ namespace FE::Framework::Tests
         EXPECT_EQ(loaded->m_name, project.m_name);
         EXPECT_EQ(loaded->m_assetDirectory, project.m_assetDirectory);
         EXPECT_EQ(loaded->m_shaderDirectory, project.m_shaderDirectory);
+        EXPECT_EQ(loaded->m_world, project.m_world);
     }
 
 

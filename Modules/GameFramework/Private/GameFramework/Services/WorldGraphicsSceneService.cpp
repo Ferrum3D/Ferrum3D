@@ -19,6 +19,26 @@
 
 namespace FE::GameFramework
 {
+    namespace
+    {
+        //! Debug modes are published by view modules, so a mode is known only once a view of the scene offers it.
+        [[nodiscard]] bool IsDebugModePublished(const Graphics::Scene& scene, const Env::Name mode)
+        {
+            bool isPublished = false;
+            for (uint32_t viewIndex = 0; viewIndex < scene.GetViewCount(); ++viewIndex)
+            {
+                scene.GetView(viewIndex)->GetModules().ForEachActive(
+                    [&isPublished, mode](const Graphics::ViewModuleBase& module) {
+                        for (const Env::Name published : module.GetDebugModes())
+                            isPublished |= published == mode;
+                    });
+            }
+
+            return isPublished;
+        }
+    } // namespace
+
+
     bool WorldGraphicsSceneService::Configure(const Configuration& settings)
     {
         FE_Assert(!m_scene, "Configure services before Init");
@@ -113,8 +133,37 @@ namespace FE::GameFramework
 #if FE_DEVELOPMENT
         view->GetModules().Add<Graphics::DebugDraw::ViewModule>();
 #endif
+        ApplyCameraViewSettings(*view);
         view->SetEnabled(false);
         return view;
+    }
+
+
+    bool WorldGraphicsSceneService::SetCameraViewSettings(const CameraViewSettings& settings)
+    {
+        FE_Assert(m_scene, "Set camera view settings after Init");
+        if (!settings.m_shadows.Validate())
+            return false;
+
+        if (settings.m_debugMode.IsValid() && !IsDebugModePublished(*m_scene, settings.m_debugMode))
+            return false;
+
+        m_cameraViewSettings = settings;
+        for (uint32_t viewIndex = 0; viewIndex < m_scene->GetViewCount(); ++viewIndex)
+            ApplyCameraViewSettings(*m_scene->GetView(viewIndex));
+
+        return true;
+    }
+
+
+    void WorldGraphicsSceneService::ApplyCameraViewSettings(Graphics::View& view) const
+    {
+        view.SetDebugMode(m_cameraViewSettings.m_debugMode);
+        if (auto* culling = view.GetModules().TryFind<Graphics::Culling::ViewModule>())
+            culling->m_settings = m_cameraViewSettings.m_culling;
+
+        if (auto* shadows = view.GetModules().TryFind<Graphics::Shadows::ViewModule>())
+            shadows->m_settings = m_cameraViewSettings.m_shadows;
     }
 
 

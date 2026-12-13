@@ -112,6 +112,21 @@ TEST(ScriptingMarshal, RoundTripsEveryShape)
 }
 
 
+TEST(ScriptingMarshal, PushesEmptyStringsAndNames)
+{
+    const auto vm = CreateVM();
+    lua_State* state = vm->GetState();
+    const ScriptRoot source;
+    Push(state, Rtti::GetType<ScriptRoot>(), &source);
+
+    lua_getfield(state, -1, "tag");
+    size_t length = 1;
+    ASSERT_NE(lua_tolstring(state, -1, &length), nullptr);
+    EXPECT_EQ(length, 0u);
+    lua_pop(state, 2);
+}
+
+
 TEST(ScriptingMarshal, PushesScriptFriendlyValues)
 {
     const auto vm = CreateVM();

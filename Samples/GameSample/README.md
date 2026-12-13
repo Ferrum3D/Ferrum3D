@@ -1,14 +1,16 @@
 # GameSample
 
-The sample is split into `GameSample_Lib` (the game, shared with the editor), `GameSample_Editor` (the sample's editor
-application, a library that only development builds have) and `main.cpp`, the entry point of the `GameSample` target.
-`fe_add_game_project()` creates all three in one call. The target builds the sample's own `ferrum.exe` into
+The sample is split into `GameSample_Lib` (the game, shared with the editor) and `main.cpp`, the entry point of the
+`GameSample` target. `fe_add_game_project()` creates both in one call. The sample has no gameplay code of its own: its world
+is authored data, and the game is a plain `GameFramework::Application`; a game registers its systems and services in the
+application that `CreateGame` returns. The target builds the sample's own `ferrum.exe` into
 `cmake-build/<preset>/GameSample/<config>`: `ferrum` runs the game, `ferrum editor` opens the editor, and development builds
-also have the asset commands of the engine's `ferrum` (`build`, `serve`, `import`, ...). `ferrum --help` and
-`ferrum run --help` list the commands and options.
+also have the asset commands of the engine's `ferrum` (`build`, `serve`, `import`, ...). A project without editor code, such
+as this one, gets the engine's `Editor::Application`; editor code goes in a library that `EDITOR_DIRECTORY` names.
+`ferrum --help` and `ferrum run --help` list the commands and options.
 
-`project.json` holds the project's name and its asset directory, `Assets`, relative to the file; the game and the editor
-use that catalog. A development `ferrum` loads the `project.json` that `--project` names, so the executable is run with
+`project.json` holds the project's name, its asset directory, `Assets`, relative to the file, and `m_world`, the world asset
+that the game and the editor open first (`--world <UUID>` replaces it); the game and the editor use that catalog. A development `ferrum` loads the `project.json` that `--project` names, so the executable is run with
 `--project Samples/GameSample/project.json`, which Visual Studio passes when debugging; a shipping build embeds it. The editor
 is named after the project, with " Editor" appended.
 
@@ -20,8 +22,7 @@ controls, an asset grid, and a scene viewport. Double-click a world asset or use
 with WASD/QE to fly the editor camera (Shift speeds up movement). The camera is transient
 and the authored world remains paused without physics simulation.
 
-`ferrum editor --smoke` renders eight ready frames and exercises selection outline and pixel picking; `ferrum --smoke`
-does the same for the game.
+`--frames N` exits after N frames once the world is ready, for scripted runs of the game or the editor.
 
 The editor's "Console" window (Window > Console) and the game's console overlay (toggled with `` ` `` in development builds)
 evaluate Luau, where every editor command is a function, e.g. `entity.create("Lamp")` or
@@ -29,44 +30,43 @@ evaluate Luau, where every editor command is a function, e.g. `entity.create("La
 <path>` opens the editor, runs a script once the world is ready and exits with 0 when it finished or 1 when it failed;
 `@project/name` names `name.luau` in `Assets`. `ferrum script api --output <directory>` writes `ferrum.d.luau` for luau-lsp.
 
-AI agents connect to the editor through the Model Context Protocol. `ferrum editor --mcp` serves it, and `ferrum mcp`
-connects an MCP client on standard input and output to the running editor of the project that `--project` names;
-`--launch` starts the editor when none is running. For Claude Code:
+AI agents connect to the game or the editor through the Model Context Protocol. `ferrum --mcp` and `ferrum editor --mcp`
+serve it, and `ferrum mcp` connects an MCP client on standard input and output to a running game or editor of the project
+that `--project` names; `--launch` starts the editor when neither is running. For Claude Code:
 
 ```json
 { "mcpServers": { "ferrum": { "command": "<repository>/cmake-build/windows-debug-msvc/GameSample/Debug/ferrum.exe", "args": ["mcp", "--launch", "--project", "<repository>/Samples/GameSample/project.json"] } } }
 ```
 
-Agents can list and execute commands, run Luau, query the world, read the log and the history and take viewport screenshots;
-their edits are undoable steps of the editor history. They build assets by running `ferrum build` or `ferrum serve` beside the
-editor, which reloads the artifacts that change.
+Agents can list and execute commands, run Luau, query the world, read the log and the history and, in the editor, take
+viewport screenshots; their edits are undoable steps of the history. A game offers only runtime commands, among them the
+rendering commands below. Agents build assets by running `ferrum build` or `ferrum serve` beside the game or editor, which
+reloads the artifacts that change.
 
 Editor shortcuts are key bindings; `editor-keybindings.luau` next to `ferrum.exe` in `cmake-build/<preset>/GameSample/<config>`
 adds, replaces or removes them, see "Key bindings" in `Modules/DevTools/README.md`.
 
 Visibility rasterization, GBuffer evaluation and deferred compute shading are the default pipeline. Each stage has its own view module and exchanges targets through the FrameGraph blackboard. Transparent materials use a clustered forward pass after deferred lighting and before tonemapping. See [Stage 5 notes](../../VISIBILITY_BUFFER_STAGE5.md).
 
-For repeatable GPU measurements, `--gpu-timings` logs the average and maximum time of every GPU profiler zone over windows of `--gpu-timing-frames N` frames (120 by default). `--optimized-shaders` compiles shaders with optimizations in debug builds, which otherwise use unoptimized shaders. `--window 1920x1080`, `--camera x,y,z,pitch,yaw` (angles in degrees), `--paused` and `--frames N` fix the window size, the camera and the world, and exit after N frames. `--shadow-rays rays,samples` sets the shadow rays per pixel and the samples along each, and `--shadow-upscale-bias b` the shadow levels added beyond the output resolution when the view upscales; the Rendering window exposes both, along with the shadow kernel radius, the largest distance in meters around a receiver that its shadow rays cross, which `--shadow-kernel r` sets.
+For repeatable GPU measurements, `--gpu-timings` logs the average and maximum time of every GPU profiler zone over windows of `--gpu-timing-frames N` frames (120 by default). `--optimized-shaders` compiles shaders with optimizations in debug builds, which otherwise use unoptimized shaders. `--window 1920x1080`, `--paused` and `--frames N` fix the window size and the world, and exit after N frames. The camera and the rendering settings are commands of the console, scripts and MCP rather than options: `camera.place({ transform = { translation = vec(0, 9, -22), rotation = euler(10, 0, 0) } })` places the first camera, and `rendering.set({ settings = { shadows = { rayCount = 4, raySampleCount = 8 } } })` changes only the settings it names. The shadow settings are the rays per pixel and the samples along each, the levels added beyond the output resolution when the view upscales (`upscaleLevelBias`) and the largest distance in meters around a receiver that its shadow rays cross (`maxKernelRadius`); the Rendering window exposes them too. `rendering.stats()` returns the culling, shadow, exposure and texture streaming statistics of the camera view.
 
 Validation is disabled by default. Add `--ecs-validation` to check ECS schedules. Add `--api-validation` for Vulkan API checks, or `--gpu-validation` for GPU-assisted checks (which also enables API validation). Leave validation disabled for performance measurements and Nsight captures. The former `--no-api-validation` flag only hid validation messages and did not disable validation.
 
 With `TRACY_ENABLE`, Tracy shows `Vulkan Graphics` and `Vulkan Async Copy` GPU contexts. Each queue has one GPU track, independent of the CPU worker recording its commands. FrameGraph scopes and passes retain their names; copy batches contain buffer-copy, buffer-upload and texture-upload zones. Transfer-only queues require timestamp support and host query resets. During continuous uploads, timing zones are skipped if the query pool fills and resume after completed submissions are collected, without blocking uploads.
 
-Stage 3 adds `evaluation-tile`, `evaluation-group`, `surface-color`, `surface-normal`, `surface-properties`, `surface-emissive`, and `surface-route` modes to `--visibility-debug`. These show GPU classification and surface evaluation. See [Stage 3 notes](../../VISIBILITY_BUFFER_STAGE3.md).
-
-Use `--visibility-debug <mode>` for Stage 2 diagnostics (`visibility`, `instance`, `meshlet`, `triangle`, `uv`, `normal`, `tangent`, `derivatives`, `depth-error`). Add `--smoke` to render eight frames after world readiness and exit. See [Stage 2 notes](../../VISIBILITY_BUFFER_STAGE2.md).
+Debug modes show the stages of the pipeline: `rendering.set({ settings = { debugMode = "<mode>" } })` or the Rendering window selects one for every camera view. Stage 2 modes are `visibility`, `instance`, `meshlet`, `triangle`, `uv`, `normal`, `tangent`, `derivatives` and `depth-error` (see [Stage 2 notes](../../VISIBILITY_BUFFER_STAGE2.md)); Stage 3 adds `evaluation-tile`, `evaluation-group`, `surface-color`, `surface-normal`, `surface-properties`, `surface-emissive` and `surface-route`, which show GPU classification and surface evaluation (see [Stage 3 notes](../../VISIBILITY_BUFFER_STAGE3.md)).
 
 Camera views enable FSR3 upscaling at Quality (`Fsr3::ViewModule::m_renderScale = 2.0f / 3.0f`). Set the scale to `1.0f`
 for Native AA, or deactivate the module for native rendering. Debug visualizations bypass upscaling. Transparent materials
 write an additional `R8_UNORM` reactive render target with max blending; `Fsr3::Masks` accepts a separate optional
 transparency/composition texture for effects that need it. The upscaler runs before tonemapping and UI, without frame generation.
 
-Build the `GameSample` target. GameSample owns its asset catalog with the same layout as Renderer:
+Build the `GameSample` target. GameSample owns its asset catalog:
 
-- `Assets/source/Helmet/`: model, textures, and material source files, copied from Renderer.
+- `Assets/source/Helmet/`: model, textures, and material source files.
 - `Assets/Helmet/`: the corresponding authored `.asset` definitions.
 - `Assets/World.asset`: the source-less world definition with 50 dynamic rigid bodies in five layers, a static box floor and one camera.
-- `Assets/source/`: bunny model, texture and material scripts copied from Renderer.
+- `Assets/source/`: bunny model, texture and material scripts.
 - `Assets/*.asset`: bunny model, texture and three material variants.
 - `Assets/Input/`: source-less movement, elevation, look actions and the world input mapping context.
 - `Assets/artifacts/`: cooked data and metadata produced by FerrumCli, including the engine's shader packages and editor
@@ -99,7 +99,7 @@ Move with WASD or arrows, elevate with E/Q, and hold RMB while moving the mouse 
 
 The shared application ticks assets, commits entity changes, evaluates transforms, extracts camera and mesh membership on the main thread, extracts mesh transforms in parallel, then renders outside entity scheduling after the world update completes. Mesh and camera components own scene membership through non-serialized runtime fields; world teardown removes membership before releasing residency. PhysicsSystem advances rigid bodies during fixed updates. PostProcessComponent supplies the camera stack; PostProcessVolumeComponent owns a scene box through its activation lifecycle.
 
-GameSample only supplies the world/catalog settings and its own options; `FerrumCli::Main` selects normal or smoke execution. `ferrum --smoke` renders eight frames after world readiness and exits. World loading advances during normal frames; until a camera is ready, the renderer presents a cleared background.
+GameSample only supplies its project file; `FerrumCli::Main` reads the launch options. World loading advances during normal frames; until a camera is ready, the renderer presents a cleared background.
 
 Application opens a shared materialization budget once per rendered frame: 32 construction/loading entity steps and 32 entities admitted to initialization/activation. Large worlds therefore become ready across several frames. Repeated commits or fixed updates in that frame share the quota. Octree culling combines small subtrees into batches targeting 64 entries; the profiler zone text reports the number of ranges and entries in each batch.
 
@@ -126,9 +126,10 @@ the world asset and rebuild it with FerrumCli.
 
 ## Debug UI
 
-The "Culling" section toggles instance frustum and occlusion culling, meshlet frustum and occlusion culling, and LOD selection, sets the LOD error threshold in pixels, and freezes the culling camera. While frozen, all culling (frustum, LOD selection, instance and meshlet occlusion against the depth pyramid captured when the freeze started) uses the camera of that frame, and its frustum is drawn in yellow, so moving away shows exactly what that camera would render. "Culling statistics" shows the first view's instances, meshlets and triangles tested, culled and rendered, and rendered instances per LOD. "Color meshes by LOD" (debug mode `lod`) colors meshes by their selected LOD, from green (most detailed) through yellow and red to blue. `--no-occlusion-culling` and `--no-lod-selection` set the initial settings; smoke runs log the statistics.
+The development game shows the engine's "Rendering" window with F2 and the editor under Window > Rendering
+(`Commands::RenderingWindow`, see `Modules/DevTools/README.md`). Its "Culling" section toggles instance frustum and occlusion culling, meshlet frustum and occlusion culling, and LOD selection, sets the LOD error threshold in pixels, and freezes the culling camera. While frozen, all culling (frustum, LOD selection, instance and meshlet occlusion against the depth pyramid captured when the freeze started) uses the camera of that frame, and its frustum is drawn in yellow, so moving away shows exactly what that camera would render. "Culling statistics" shows the view's instances, meshlets and triangles tested, culled and rendered, and rendered instances per LOD. "Color meshes by LOD" (debug mode `lod`) colors meshes by their selected LOD, from green (most detailed) through yellow and red to blue. The window's edits are `rendering.set` commands, so `culling = { instanceOcclusionCulling = false }` in its settings does the same from a script or an agent.
 
-The sample draws a Dear ImGui "Rendering" window. Its debug mode list is built from the modes published by the camera view's modules (`Visibility::DebugViewModule` for reconstruction modes, `GBufferDebug::ViewModule` for surface modes); the selection applies to every camera view at runtime. `--visibility-debug <mode>` selects the initial mode (`deferred` keeps lit output). Docking and multi-viewports are enabled: dragging a window outside the main window gives it its own platform window and swapchain. `--detach-debug-window` places the window outside the main viewport, which exercises that path in smoke runs. Window layout persists in `imgui.ini` next to `ferrum.exe`; the editor uses `editor.ini`.
+The debug mode list is built from the modes published by the camera view's modules (`Visibility::DebugViewModule` for reconstruction modes, `GBufferDebug::ViewModule` for surface modes); the selection applies to every camera view. Docking and multi-viewports are enabled: dragging a window outside the main window gives it its own platform window and swapchain. Window layout persists in `imgui.ini` next to `ferrum.exe`; the editor uses `editor.ini`.
 
 The editor's input assets are defined once in `Modules/GameFramework/Assets` and cooked into `Assets` by the depot build
 above, so the game and the editor use the same catalog. Gameplay input assets remain under `Assets/Input`.

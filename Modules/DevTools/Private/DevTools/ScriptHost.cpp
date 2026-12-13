@@ -3,8 +3,10 @@
 #include <Core/Threading/Thread.h>
 #include <DevTools/BuiltinCommands.h>
 #include <DevTools/Console.h>
+#include <DevTools/RenderingCommands.h>
 #include <DevTools/ScriptHost.h>
 #include <DevTools/ValuePathText.h>
+#include <GameFramework/Components/TransformComponents.h>
 #include <Scripting/Marshal.h>
 #include <lua.h>
 #include <lualib.h>
@@ -1005,6 +1007,40 @@ declare function transaction(label: string, body: () -> ()): ()
         }
 
 
+        bool PrepareRenderingSettings(ScriptHost& host, const void*, void* field, festd::string& error)
+        {
+            const Framework::EntityWorld* world = host.GetCommands().GetWorld().GetWorld();
+            const auto* graphics = world ? world->FindService<GameFramework::WorldGraphicsSceneService>() : nullptr;
+            if (graphics == nullptr)
+            {
+                error = "the world has no graphics scene";
+                return false;
+            }
+
+            *static_cast<GameFramework::CameraViewSettings*>(field) = graphics->GetCameraViewSettings();
+            return true;
+        }
+
+
+        bool PrepareCameraTransform(ScriptHost& host, const void* command, void* field, festd::string& error)
+        {
+            const auto& place = *static_cast<const PlaceCameraCommand*>(command);
+            const WorldDocument& world = host.GetCommands().GetWorld();
+            const Framework::Entity* camera = FindCamera(world, place.m_entity);
+            if (camera == nullptr)
+            {
+                error = "no camera to place";
+                return false;
+            }
+
+            const void* authored = world.GetAuthoredComponent(*camera, Rtti::GetTypeID<GameFramework::TransformComponent>());
+            if (authored != nullptr)
+                *static_cast<Transform*>(field) = static_cast<const GameFramework::TransformComponent*>(authored)->m_local;
+
+            return true;
+        }
+
+
         //! @brief Script names of the argument fields of a command, in order.
         void CollectArguments(const Rtti::Type& type, festd::inline_vector<const Rtti::FieldInfo*, 16>& result)
         {
@@ -1113,6 +1149,10 @@ declare function transaction(label: string, body: () -> ()): ()
         AddArgumentHandler(Rtti::GetTypeID<SetComponentCommand>(), "m_value", { .m_prepare = &PrepareComponentValue });
         AddArgumentHandler(Rtti::GetTypeID<SetServiceCommand>(), "m_service", { .m_read = &ReadServiceArgument });
         AddArgumentHandler(Rtti::GetTypeID<SetServiceCommand>(), "m_configuration", { .m_prepare = &PrepareServiceSettings });
+        AddArgumentHandler(Rtti::GetTypeID<SetRenderingSettingsCommand>(),
+                           "m_settings",
+                           { .m_prepare = &PrepareRenderingSettings });
+        AddArgumentHandler(Rtti::GetTypeID<PlaceCameraCommand>(), "m_transform", { .m_prepare = &PrepareCameraTransform });
         for (const CommandInfo& info : commands.GetRegistry().GetCommands())
         {
             for (const Rtti::FieldInfo& field : info.m_type->m_fields)

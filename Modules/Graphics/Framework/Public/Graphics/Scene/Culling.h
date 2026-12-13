@@ -7,6 +7,8 @@ namespace FE::Graphics::Culling
 {
     struct Settings final
     {
+        FE_RTTI_Reflect("11750766-05AD-440B-9A0C-291CD6C4AF1C");
+
         bool m_instanceFrustumCulling = true;
         bool m_instanceOcclusionCulling = true;
         bool m_meshletFrustumCulling = true;

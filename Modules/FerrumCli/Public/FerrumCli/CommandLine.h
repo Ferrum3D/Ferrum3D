@@ -81,8 +81,6 @@ namespace FE::FerrumCli
         Cli::Option m_window;
         FE_META(Cli::Description("Exit after this many frames once the world is ready") + Cli::ValueName("count"))
         Cli::Option m_frames;
-        FE_META(Cli::Description("Render a few ready frames, log statistics and exit"))
-        Cli::Flag m_smoke;
         FE_META(Cli::Description("Check ECS schedules before callbacks"))
         Cli::Flag m_ecsValidation;
         FE_META(Cli::Description("Enable Vulkan API validation"))

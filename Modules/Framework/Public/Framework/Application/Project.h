@@ -1,4 +1,5 @@
 #pragma once
+#include <Core/IO/BaseIO.h>
 #include <Core/IO/Path.h>
 #include <festd/string.h>
 
@@ -23,6 +24,9 @@ namespace FE::Framework
         //! Optional shader sources of the project's own code, relative to the project file. Development builds compile them
         //! from there; other builds read the project's shader package in the catalog.
         IO::Path m_shaderDirectory;
+
+        //! World asset that the game and the editor open first; the --world option replaces it.
+        IO::AssetID m_world = IO::AssetID::kNull;
     };
 
 
@@ -31,12 +35,6 @@ namespace FE::Framework
 
     //! @brief Read the contents of a project file, e.g. the one that a shipping executable embeds.
     [[nodiscard]] festd::expected<Project, festd::fixed_string> ParseProject(festd::span<const std::byte> contents);
-
-    //! @brief Load the project file that --project names on a command line, for applications that do not run through FerrumCli.
-    //!
-    //! @param path Receives the normalized absolute path of the file.
-    [[nodiscard]] festd::expected<Project, festd::fixed_string> LoadProjectArgument(int32_t argc, const char** argv,
-                                                                                    IO::Path& path);
 
     //! @brief Save a project file; a failed save leaves the file it replaces intact.
     bool SaveProject(const IO::Path& path, const Project& project);

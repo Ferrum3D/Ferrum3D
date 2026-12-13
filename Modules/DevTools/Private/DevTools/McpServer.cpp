@@ -692,7 +692,7 @@ namespace FE::Commands
               "Read the newest log messages, including the output of commands and scripts.",
               R"({"type":"object","properties":{"since":{"type":"integer","description":"Sequence number of the last message already read"},"minSeverity":{"type":"string","enum":["trace","debug","info","warning","error","critical"]},"limit":{"type":"integer"}}})" },
             { "screenshot",
-              "Capture the editor viewport as a PNG image.",
+              "Capture the editor viewport as a PNG image; games cannot capture their window.",
               R"({"type":"object","properties":{"maxSize":{"type":"integer","description":"Largest width or height in pixels; 1024 by default"}}})" },
             { "undo", "Undo the last steps of the history.", R"({"type":"object","properties":{"steps":{"type":"integer"}}})" },
             { "redo", "Redo undone steps of the history.", R"({"type":"object","properties":{"steps":{"type":"integer"}}})" },
@@ -1212,9 +1212,10 @@ namespace FE::Commands
             WriteString(writer, m_desc.m_version);
             writer.EndObject();
             WriteKey(writer, "instructions");
-            writer.String("Ferrum editor. Inspect the world with query_world and screenshot, change it with execute_command or "
-                          "run_script (Luau), and check results with get_log. Every edit is an undoable step in the editor's "
-                          "history; save with execute_command world.save.");
+            writer.String("Ferrum editor or development game. Inspect the world with query_world and, in the editor, screenshot; "
+                          "change it with execute_command or run_script (Luau), and check results with get_log. Every edit is an "
+                          "undoable step in the history; the editor saves with execute_command world.save. Games offer only "
+                          "runtime commands, e.g. rendering.set, rendering.stats and camera.place.");
             writer.EndObject();
             writer.EndObject();
             Send(output.Take());

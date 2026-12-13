@@ -5,7 +5,6 @@
 
 #include <Core/RTTI/ReflectionContext.h>
 
-#include <Framework/Application/Application.h>
 #include <Framework/Application/Core/PlatformApplication.h>
 #include <Framework/Application/Core/PlatformWindow.h>
 #include <Framework/Application/Platform/Windows/PlatformApplication.h>
@@ -1488,7 +1487,9 @@ namespace FE::Framework
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_shaderDirectory = {};
 
-        static const festd::array<Rtti::FieldInfo, 3> kFields = {
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_world = {};
+
+        static const festd::array<Rtti::FieldInfo, 4> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_name",
                                                      &Project::m_name,
                                                      kAttributes_m_name,
@@ -1500,6 +1501,10 @@ namespace FE::Framework
             Rtti::ReflectionContext::CreateFieldInfo("m_shaderDirectory",
                                                      &Project::m_shaderDirectory,
                                                      kAttributes_m_shaderDirectory,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_world",
+                                                     &Project::m_world,
+                                                     kAttributes_m_world,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
@@ -1524,6 +1529,7 @@ namespace FE::Framework
             object.Field("m_name", m_name);
             object.Field("m_assetDirectory", m_assetDirectory);
             object.Field("m_shaderDirectory", m_shaderDirectory);
+            object.Field("m_world", m_world);
         }
 
         return context.GetResultCode();
@@ -1536,6 +1542,7 @@ namespace FE::Framework
             object.Field("m_name", m_name);
             object.Field("m_assetDirectory", m_assetDirectory);
             object.Field("m_shaderDirectory", m_shaderDirectory);
+            object.Field("m_world", m_world);
         }
 
         return context.GetResultCode();
@@ -1555,6 +1562,8 @@ namespace FE::Framework
             hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_assetDirectory)>());
             hasher.Update("m_shaderDirectory", 17);
             hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_shaderDirectory)>());
+            hasher.Update("m_world", 7);
+            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_world)>());
             hasher.Update(0);
             return hasher.Finalize();
         }();
@@ -2964,90 +2973,6 @@ namespace FE::Input
     }
 
 } // namespace FE::Input
-
-
-namespace FE::Framework
-{
-    const Rtti::TypeID Application::TypeID = Rtti::TypeID{
-        0xaf, 0x07, 0xed, 0xca, 0x2d, 0x55, 0x4e, 0x2d, 0xa5, 0xef, 0x85, 0xed, 0x53, 0xb4, 0xcd, 0xab,
-    };
-
-    namespace
-    {
-        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_af07edca2d554e2da5ef85ed53b4cdab(Application* thisPtr,
-                                                                                              const Rtti::TypeID typeID)
-        {
-            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[2 * sizeof(Rtti::TypeID)] = {
-                0xaf, 0x07, 0xed, 0xca, 0x2d, 0x55, 0x4e, 0x2d,
-                0xa5, 0xef, 0x85, 0xed, 0x53, 0xb4, 0xcd, 0xab, // FE::Framework::Application (this type)
-                0xb4, 0xfa, 0x5c, 0x63, 0x69, 0xc0, 0x46, 0x66,
-                0x8a, 0x92, 0x72, 0x6f, 0x07, 0x0d, 0x76, 0x9b, // FE::Memory::RefCountedObjectBase
-            };
-
-            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
-            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
-            if (_mm_movemask_epi8(mask) == 0xffff)
-                return thisPtr;
-            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 1 * sizeof(Rtti::TypeID)));
-            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
-            if (_mm_movemask_epi8(mask) == 0xffff)
-                return static_cast<FE::Memory::RefCountedObjectBase*>(thisPtr);
-
-            return nullptr;
-        }
-
-        Rtti::Type& RTTI_GetMutableType_af07edca2d554e2da5ef85ed53b4cdab()
-        {
-            static Rtti::Type typeInstance;
-            return typeInstance;
-        }
-    } // namespace
-
-    const Rtti::Type& Application::RTTI_GetType()
-    {
-        return RTTI_GetMutableType_af07edca2d554e2da5ef85ed53b4cdab();
-    }
-
-    void* FE_VECTORCALL Application::RTTI_TryCast(const Rtti::TypeID typeID)
-    {
-        return RTTI_TryCastImpl_af07edca2d554e2da5ef85ed53b4cdab(this, typeID);
-    }
-
-    const void* FE_VECTORCALL Application::RTTI_TryCast(const Rtti::TypeID typeID) const
-    {
-        return RTTI_TryCastImpl_af07edca2d554e2da5ef85ed53b4cdab(const_cast<Application*>(this), typeID);
-    }
-    void Application::Reflect(Rtti::ReflectionContext& context)
-    {
-        Rtti::Type& typeInstance = RTTI_GetMutableType_af07edca2d554e2da5ef85ed53b4cdab();
-
-        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
-            0xaf, 0x07, 0xed, 0xca, 0x2d, 0x55, 0x4e, 0x2d,
-            0xa5, 0xef, 0x85, 0xed, 0x53, 0xb4, 0xcd, 0xab, // FE::Framework::Application
-        };
-
-        static constexpr alignas(16) festd::array<uint8_t, 1 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
-            0xb4, 0xfa, 0x5c, 0x63, 0x69, 0xc0, 0x46, 0x66,
-            0x8a, 0x92, 0x72, 0x6f, 0x07, 0x0d, 0x76, 0x9b, // FE::Memory::RefCountedObjectBase
-        };
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
-
-        static const festd::array<Rtti::FieldInfo, 0> kFields = {};
-
-        context.ReflectClass<Application>(typeInstance,
-                                          Rtti::TypeID::LoadAligned(kTypeIDBytes),
-                                          "FE::Framework::Application",
-                                          kBaseClassTypeIDs,
-                                          kAttributes,
-                                          kFields,
-                                          Rtti::TypeFlags::kNone);
-        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
-            return static_cast<Application*>(instance)->RTTI_TryCast(target);
-        };
-    }
-
-    static Rtti::TypeRegistrar GTypeRegistrar_af07edca2d554e2da5ef85ed53b4cdab(&Application::Reflect);
-} // namespace FE::Framework
 
 
 namespace FE::Input

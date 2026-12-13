@@ -825,6 +825,7 @@ namespace FE::Editor
                     m_viewportFocused = true;
                 }
 
+                m_rendering.DrawFrozenFrustum(*ImGui::GetWindowDrawList(), origin, available);
                 if (auto* view = GetEditorView())
                 {
                     const Vector2 viewportOrigin(origin.x, origin.y);
@@ -954,6 +955,7 @@ namespace FE::Editor
             m_console->FocusInput();
 
         ImGui::MenuItem(FE_ICON_COD_HISTORY " History", nullptr, &m_historyVisible);
+        ImGui::MenuItem(FE_ICON_MD_TUNE " Rendering", nullptr, &m_renderingVisible);
     }
 
 
@@ -1028,6 +1030,7 @@ namespace FE::Editor
     void Application::DrawImGuiWindows()
     {
         UpdateWindowTitle();
+        m_rendering.SetView(GetEditorView());
 
         if (ImGui::BeginMainMenuBar())
         {
@@ -1097,6 +1100,9 @@ namespace FE::Editor
         DrawHistoryWindow();
         if (m_consoleVisible)
             m_console->Draw("Console", &m_consoleVisible);
+
+        if (m_renderingVisible)
+            m_rendering.Draw(&m_renderingVisible);
 
         DrawGameEditorWindows();
         EndInspectorInteraction();

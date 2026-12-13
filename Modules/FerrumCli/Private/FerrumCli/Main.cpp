@@ -4,19 +4,13 @@
 #include <Core/IO/BaseIO.h>
 #include <Core/IO/Path.h>
 #include <Core/Jobs/Jobs.h>
-#include <Core/Logging/Logger.h>
 #include <Core/Strings/Encoding.h>
-#include <Graphics/Assets/TextureStreamer.h>
-#include <Graphics/Renderer.h>
 #include <charconv>
 
 namespace FE::FerrumCli
 {
     namespace
     {
-        //! Ready frames that a smoke run renders unless --frames sets a count.
-        constexpr uint32_t kSmokeFrameCount = 8;
-
         constexpr const char* kEngineName = "Ferrum";
 
         festd::inline_vector<LaunchLayer*, 4> GLaunchLayers;
@@ -98,7 +92,7 @@ namespace FE::FerrumCli
                     Framework::ResolveProjectPath(project.m_settingsFile, project.m_settings.m_shaderDirectory);
             }
 
-            settings.m_world = project.m_world;
+            settings.m_world = project.m_settings.m_world;
             settings.m_startPaused = static_cast<bool>(options.m_paused);
             if (options.m_world && !ParseAssetID(options.m_world.Get(), settings.m_world))
             {
@@ -113,34 +107,6 @@ namespace FE::FerrumCli
             }
 
             return true;
-        }
-
-
-        void ReportSmoke(GameFramework::Application& application, const ProjectDescriptor& project)
-        {
-            const Framework::ScheduleDiagnostics diagnostics = application.GetWorld().GetScheduleDiagnostics();
-            Logger::LogInfo("{} rendered its world successfully: {} scheduler jobs, {} cascade batches, {} callbacks",
-                            Env::GetApplicationInfo().m_name,
-                            diagnostics.m_jobs,
-                            diagnostics.m_treeBatches,
-                            diagnostics.m_callbacks);
-
-            if (project.m_reportSmoke != nullptr)
-                project.m_reportSmoke(application);
-
-            const Graphics::TextureStreamer* textures = Graphics::Renderer::Get().GetTextureStreamer();
-            if (textures == nullptr)
-                return;
-
-            const Graphics::TextureStreamer::Statistics statistics = textures->GetStatistics();
-            Logger::LogInfo(
-                "Texture streaming: {} budgeted bytes, {} reserved heap bytes, {} reserved textures, {} tiles mapped, {} "
-                "tiles unmapped",
-                textures->GetBudgetedBytes(),
-                textures->GetMappedHeapBytes(),
-                statistics.m_reservedTextureCount,
-                statistics.m_mappedTileCount,
-                statistics.m_unmappedTileCount);
         }
 
 
@@ -335,13 +301,7 @@ namespace FE::FerrumCli
 
         int32_t exitCode = 1;
         if (application->Initialize(settings))
-        {
-            // Smoke runs default to a few frames; --frames lets them settle, e.g. for the shadow statistics.
-            const bool isSmoke = static_cast<bool>(options.m_smoke);
-            exitCode = application->Run(isSmoke && frameLimit == 0 ? kSmokeFrameCount : frameLimit);
-            if (isSmoke && exitCode == 0)
-                ReportSmoke(*application, project);
-        }
+            exitCode = application->Run(frameLimit);
 
         application->Shutdown();
         for (LaunchLayer* layer : GLaunchLayers)

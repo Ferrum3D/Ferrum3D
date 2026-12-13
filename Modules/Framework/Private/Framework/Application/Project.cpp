@@ -1,6 +1,5 @@
 ﻿#include <Framework/Application/Project.h>
 
-#include <Core/CLI/CommandLine.h>
 #include <Core/IO/FileStream.h>
 #include <Core/IO/MemoryStream.h>
 #include <Core/Serialization/JsonSerialization.h>
@@ -58,25 +57,6 @@ namespace FE::Framework
     {
         IO::ReadOnlyMemoryStream stream{ contents };
         return ReadProject(stream);
-    }
-
-
-    festd::expected<Project, festd::fixed_string> LoadProjectArgument(const int32_t argc, const char** argv, IO::Path& path)
-    {
-        festd::inline_vector<festd::string_view, 16> args;
-        for (int32_t index = 1; index < argc; ++index)
-            args.push_back(argv[index]);
-
-        const festd::optional<festd::string_view> argument = Cli::GetValue(festd::span{ args.data(), args.size() }, "--project");
-        if (!argument || argument->empty())
-            return festd::unexpected(festd::fixed_string{ "Option '--project' is required" });
-
-        path = IO::GetAbsolutePath(*argument);
-        auto project = LoadProject(path);
-        if (!project)
-            return festd::unexpected(Fmt::FixedFormat("{}: {}", path, festd::string_view{ project.error() }));
-
-        return project;
     }
 
 

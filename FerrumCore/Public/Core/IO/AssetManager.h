@@ -147,13 +147,6 @@ namespace FE::IO
         //! DependencyReloadPolicy.
         static void Tick();
 
-        //! @brief Tick on the main thread until every valid request completes, e.g. for assets that startup cannot go on
-        //! without.
-        //!
-        //! Between ticks the thread sleeps until a background load has work for Tick; it polls only while a streamer finalizes
-        //! asynchronously, such as a GPU upload.
-        static void TickUntilCompleted(festd::span<const AssetRequest> requests);
-
 #if FE_DEVELOPMENT
         //! @brief Install deterministic discovery barriers for tests; both groups are retained until replaced or cleared.
         //!

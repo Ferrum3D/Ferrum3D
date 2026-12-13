@@ -2,9 +2,10 @@
     "$type": "5410B504-4343-4C2D-8F5C-F2BE7AD2375A",
     "$typename": "FE::Framework::Project",
     "$version": 0,
-    "$schema": "0x1bf1888efc975ea4",
+    "$schema": "0x893c328e909ce5a4",
     "$value": {
         "m_name": "Ferrum3D - Game Sample",
-        "m_assetDirectory": "Assets"
+        "m_assetDirectory": "Assets",
+        "m_world": "AAA69126-4427-4055-B1C4-04013AAE10A0"
     }
 }

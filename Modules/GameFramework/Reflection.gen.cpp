@@ -331,27 +331,15 @@ namespace FE::GameFramework
         FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_2f63d347123d4124a0cb2aacee290dc3(Application* thisPtr,
                                                                                               const Rtti::TypeID typeID)
         {
-            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[3 * sizeof(Rtti::TypeID)] = {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
                 0x2f, 0x63, 0xd3, 0x47, 0x12, 0x3d, 0x41, 0x24,
                 0xa0, 0xcb, 0x2a, 0xac, 0xee, 0x29, 0x0d, 0xc3, // FE::GameFramework::Application (this type)
-                0xaf, 0x07, 0xed, 0xca, 0x2d, 0x55, 0x4e, 0x2d,
-                0xa5, 0xef, 0x85, 0xed, 0x53, 0xb4, 0xcd, 0xab, // FE::Framework::Application
-                0xb4, 0xfa, 0x5c, 0x63, 0x69, 0xc0, 0x46, 0x66,
-                0x8a, 0x92, 0x72, 0x6f, 0x07, 0x0d, 0x76, 0x9b, // FE::Memory::RefCountedObjectBase
             };
 
             __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
             __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
             if (_mm_movemask_epi8(mask) == 0xffff)
                 return thisPtr;
-            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 1 * sizeof(Rtti::TypeID)));
-            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
-            if (_mm_movemask_epi8(mask) == 0xffff)
-                return static_cast<FE::Framework::Application*>(thisPtr);
-            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 2 * sizeof(Rtti::TypeID)));
-            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
-            if (_mm_movemask_epi8(mask) == 0xffff)
-                return static_cast<FE::Memory::RefCountedObjectBase*>(thisPtr);
 
             return nullptr;
         }
@@ -386,12 +374,7 @@ namespace FE::GameFramework
             0xa0, 0xcb, 0x2a, 0xac, 0xee, 0x29, 0x0d, 0xc3, // FE::GameFramework::Application
         };
 
-        static constexpr alignas(16) festd::array<uint8_t, 2 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
-            0xaf, 0x07, 0xed, 0xca, 0x2d, 0x55, 0x4e, 0x2d,
-            0xa5, 0xef, 0x85, 0xed, 0x53, 0xb4, 0xcd, 0xab, // FE::Framework::Application
-            0xb4, 0xfa, 0x5c, 0x63, 0x69, 0xc0, 0x46, 0x66,
-            0x8a, 0x92, 0x72, 0x6f, 0x07, 0x0d, 0x76, 0x9b, // FE::Memory::RefCountedObjectBase
-        };
+        static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
 
         static const festd::array<Rtti::FieldInfo, 0> kFields = {};
@@ -1308,6 +1291,91 @@ namespace FE::GameFramework
         return 0;
     }
 
+} // namespace FE::GameFramework
+
+
+namespace FE::GameFramework
+{
+    const Rtti::TypeID CameraViewSettings::TypeID = Rtti::TypeID{
+        0x86, 0x7b, 0xf4, 0x77, 0xe0, 0xa7, 0x4e, 0x6b, 0x9c, 0x55, 0xcb, 0x8c, 0x90, 0xe8, 0xc9, 0x6f,
+    };
+
+    namespace
+    {
+        FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_867bf477e0a74e6b9c55cb8c90e8c96f(CameraViewSettings* thisPtr,
+                                                                                              const Rtti::TypeID typeID)
+        {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[1 * sizeof(Rtti::TypeID)] = {
+                0x86, 0x7b, 0xf4, 0x77, 0xe0, 0xa7, 0x4e, 0x6b,
+                0x9c, 0x55, 0xcb, 0x8c, 0x90, 0xe8, 0xc9, 0x6f, // FE::GameFramework::CameraViewSettings (this type)
+            };
+
+            __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
+            __m128i mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
+            if (_mm_movemask_epi8(mask) == 0xffff)
+                return thisPtr;
+
+            return nullptr;
+        }
+
+        Rtti::Type& RTTI_GetMutableType_867bf477e0a74e6b9c55cb8c90e8c96f()
+        {
+            static Rtti::Type typeInstance;
+            return typeInstance;
+        }
+    } // namespace
+
+    const Rtti::Type& CameraViewSettings::RTTI_GetType()
+    {
+        return RTTI_GetMutableType_867bf477e0a74e6b9c55cb8c90e8c96f();
+    }
+
+    void CameraViewSettings::Reflect(Rtti::ReflectionContext& context)
+    {
+        Rtti::Type& typeInstance = RTTI_GetMutableType_867bf477e0a74e6b9c55cb8c90e8c96f();
+
+        static constexpr alignas(16) uint8_t kTypeIDBytes[sizeof(Rtti::TypeID)] = {
+            0x86, 0x7b, 0xf4, 0x77, 0xe0, 0xa7, 0x4e, 0x6b,
+            0x9c, 0x55, 0xcb, 0x8c, 0x90, 0xe8, 0xc9, 0x6f, // FE::GameFramework::CameraViewSettings
+        };
+
+        static constexpr alignas(16) festd::array<uint8_t, 0 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {};
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_debugMode = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_culling = {};
+
+        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_shadows = {};
+
+        static const festd::array<Rtti::FieldInfo, 3> kFields = {
+            Rtti::ReflectionContext::CreateFieldInfo("m_debugMode",
+                                                     &CameraViewSettings::m_debugMode,
+                                                     kAttributes_m_debugMode,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_culling",
+                                                     &CameraViewSettings::m_culling,
+                                                     kAttributes_m_culling,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_shadows",
+                                                     &CameraViewSettings::m_shadows,
+                                                     kAttributes_m_shadows,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+        };
+
+        context.ReflectClass<CameraViewSettings>(typeInstance,
+                                                 Rtti::TypeID::LoadAligned(kTypeIDBytes),
+                                                 "FE::GameFramework::CameraViewSettings",
+                                                 kBaseClassTypeIDs,
+                                                 kAttributes,
+                                                 kFields,
+                                                 Rtti::TypeFlags::kNone);
+        typeInstance.m_cast = [](void* instance, Rtti::TypeID target) {
+            return RTTI_TryCastImpl_867bf477e0a74e6b9c55cb8c90e8c96f(static_cast<CameraViewSettings*>(instance), target);
+        };
+    }
+
+    static Rtti::TypeRegistrar GTypeRegistrar_867bf477e0a74e6b9c55cb8c90e8c96f(&CameraViewSettings::Reflect);
 } // namespace FE::GameFramework
 
 

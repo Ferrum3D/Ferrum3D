@@ -240,7 +240,10 @@ TEST_F(ScriptFixture, RuntimeHostsOnlyExposeRuntimeCommands)
 
     festd::string error;
     const Scripting::ScriptID script =
-        runtime.Run("runtime", "assert(entity == nil and component == nil and undo ~= nil and selection.set ~= nil)", error);
+        runtime.Run("runtime",
+                    "assert(entity == nil and component == nil and undo ~= nil and selection.set ~= nil)\n"
+                    "assert(rendering.set ~= nil and rendering.stats ~= nil and camera.place ~= nil)",
+                    error);
     EXPECT_EQ(runtime.GetState(script), ScriptState::kFinished) << runtime.GetError(script).data() << error.c_str();
 }
 

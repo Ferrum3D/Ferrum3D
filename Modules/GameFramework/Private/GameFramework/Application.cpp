@@ -76,12 +76,19 @@ namespace FE::GameFramework
         CallLinkerAnchor_GraphicsCore();
         CallLinkerAnchor_Graphics();
         CallLinkerAnchor_GameFramework();
+
+        Framework::Core::PlatformApplication::Init();
     }
 
 
     Application::~Application()
     {
         FE_Assert(!m_device, "Call Shutdown while the job system is running");
+
+        m_imgui.reset();
+        m_mainWindow.Reset();
+        m_platformApplication.Reset();
+        Framework::Core::PlatformApplication::Shutdown();
     }
 
 
@@ -91,10 +98,8 @@ namespace FE::GameFramework
         m_startPaused = settings.m_startPaused;
         FE_Assert(Threading::IsMainThread() && !m_device);
 
-        InitializeWindow();
-        m_mainWindow->Show(Framework::Core::PlatformWindowShowMode::kNormal);
-        m_mainWindow->SetSize(settings.m_windowSize);
-        InitializeImGui();
+        CreateMainWindow(settings.m_windowSize);
+        m_imgui = festd::make_unique<Framework::ImGuiPlatform>(m_platformApplication.Get(), m_mainWindow.Get());
 
         Core::DeviceFactory::Init(settings.m_graphicsApi);
         auto& factory = Core::DeviceFactory::Get();
@@ -269,8 +274,7 @@ namespace FE::GameFramework
                 for (ApplicationExtension* extension : m_extensions)
                     extension->BeforeWorldUpdate(GetWorld());
 
-                if (const Rc<WaitGroup> waitGroup = ScheduleUpdate())
-                    waitGroup->Wait();
+                UpdateWorld();
             }
             else
             {
@@ -346,7 +350,7 @@ namespace FE::GameFramework
             Core::WaitForGlobalPipelineSets();
 
         m_imguiRenderer.reset();
-        ShutdownImGui();
+        m_imgui.reset();
         m_device->WaitIdle();
         NotifyWorldUnloading();
         m_world.reset();
@@ -375,6 +379,19 @@ namespace FE::GameFramework
         m_meshStreamer = nullptr;
         m_shaderPackageStreamer = nullptr;
         m_shaderCacheStreamer = nullptr;
+    }
+
+
+    void Application::CreateMainWindow(const Vector2Int clientSize)
+    {
+        m_platformApplication = &Framework::Core::PlatformApplication::Get();
+
+        Framework::Core::PlatformWindowDesc windowDesc;
+        windowDesc.m_rect = { 100, 100, 100 + clientSize.x, 100 + clientSize.y };
+        windowDesc.m_title = Env::GetApplicationInfo().m_name;
+        m_mainWindow = m_platformApplication->CreateWindow(windowDesc);
+        m_mainWindow->SetSize(clientSize);
+        m_mainWindow->Show(Framework::Core::PlatformWindowShowMode::kNormal);
     }
 
 
@@ -626,7 +643,7 @@ namespace FE::GameFramework
     }
 
 
-    Rc<WaitGroup> Application::ScheduleUpdate()
+    void Application::UpdateWorld()
     {
         FE_PROFILER_ZONE();
 
@@ -652,13 +669,5 @@ namespace FE::GameFramework
 
         [[maybe_unused]] const bool ended = world.EndUpdate();
         FE_AssertDebug(ended);
-
-        return nullptr;
-    }
-
-
-    void Application::DoRelease()
-    {
-        Memory::DefaultDelete(this);
     }
 } // namespace FE::GameFramework

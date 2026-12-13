@@ -206,15 +206,11 @@ namespace FE::Editor
         FE_FORCE_INLINE void* FE_VECTORCALL RTTI_TryCastImpl_7be656b824ba48ff8f350ab778c3bcd2(Application* thisPtr,
                                                                                               const Rtti::TypeID typeID)
         {
-            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[4 * sizeof(Rtti::TypeID)] = {
+            static constexpr alignas(16) uint8_t kBaseClassTypeIDs[2 * sizeof(Rtti::TypeID)] = {
                 0x7b, 0xe6, 0x56, 0xb8, 0x24, 0xba, 0x48, 0xff,
                 0x8f, 0x35, 0x0a, 0xb7, 0x78, 0xc3, 0xbc, 0xd2, // FE::Editor::Application (this type)
                 0x2f, 0x63, 0xd3, 0x47, 0x12, 0x3d, 0x41, 0x24,
                 0xa0, 0xcb, 0x2a, 0xac, 0xee, 0x29, 0x0d, 0xc3, // FE::GameFramework::Application
-                0xaf, 0x07, 0xed, 0xca, 0x2d, 0x55, 0x4e, 0x2d,
-                0xa5, 0xef, 0x85, 0xed, 0x53, 0xb4, 0xcd, 0xab, // FE::Framework::Application
-                0xb4, 0xfa, 0x5c, 0x63, 0x69, 0xc0, 0x46, 0x66,
-                0x8a, 0x92, 0x72, 0x6f, 0x07, 0x0d, 0x76, 0x9b, // FE::Memory::RefCountedObjectBase
             };
 
             __m128i id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs));
@@ -225,14 +221,6 @@ namespace FE::Editor
             mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
             if (_mm_movemask_epi8(mask) == 0xffff)
                 return static_cast<FE::GameFramework::Application*>(thisPtr);
-            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 2 * sizeof(Rtti::TypeID)));
-            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
-            if (_mm_movemask_epi8(mask) == 0xffff)
-                return static_cast<FE::Framework::Application*>(thisPtr);
-            id = _mm_loadu_si128(reinterpret_cast<const __m128i*>(kBaseClassTypeIDs + 3 * sizeof(Rtti::TypeID)));
-            mask = _mm_cmpeq_epi8(id, typeID.m_simdVector);
-            if (_mm_movemask_epi8(mask) == 0xffff)
-                return static_cast<FE::Memory::RefCountedObjectBase*>(thisPtr);
 
             return nullptr;
         }
@@ -267,13 +255,9 @@ namespace FE::Editor
             0x8f, 0x35, 0x0a, 0xb7, 0x78, 0xc3, 0xbc, 0xd2, // FE::Editor::Application
         };
 
-        static constexpr alignas(16) festd::array<uint8_t, 3 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
+        static constexpr alignas(16) festd::array<uint8_t, 1 * sizeof(Rtti::TypeID)> kBaseClassTypeIDs = {
             0x2f, 0x63, 0xd3, 0x47, 0x12, 0x3d, 0x41, 0x24,
             0xa0, 0xcb, 0x2a, 0xac, 0xee, 0x29, 0x0d, 0xc3, // FE::GameFramework::Application
-            0xaf, 0x07, 0xed, 0xca, 0x2d, 0x55, 0x4e, 0x2d,
-            0xa5, 0xef, 0x85, 0xed, 0x53, 0xb4, 0xcd, 0xab, // FE::Framework::Application
-            0xb4, 0xfa, 0x5c, 0x63, 0x69, 0xc0, 0x46, 0x66,
-            0x8a, 0x92, 0x72, 0x6f, 0x07, 0x0d, 0x76, 0x9b, // FE::Memory::RefCountedObjectBase
         };
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes = {};
 

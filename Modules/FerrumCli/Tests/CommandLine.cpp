@@ -33,20 +33,20 @@ TEST_F(CommandLineFixture, EmptyCommandLineRunsTheGame)
     const auto* run = commandLine.GetSubcommand<RunCommand>();
     ASSERT_NE(run, nullptr);
     ASSERT_NE(run->GetExtension<LaunchOptions>(), nullptr);
-    EXPECT_FALSE(run->GetExtension<LaunchOptions>()->m_smoke);
+    EXPECT_FALSE(run->GetExtension<LaunchOptions>()->m_paused);
 }
 
 
 TEST_F(CommandLineFixture, LeadingOptionsGoToTheDefaultCommand)
 {
-    const festd::string_view arguments[] = { "--smoke", "--frames", "3", "--window=640x480" };
+    const festd::string_view arguments[] = { "--paused", "--frames", "3", "--window=640x480" };
     const CommandLine commandLine = Parse(arguments);
     ASSERT_TRUE(commandLine.IsValid()) << commandLine.GetError().data();
 
     const auto* run = commandLine.GetSubcommand<RunCommand>();
     ASSERT_NE(run, nullptr);
     const LaunchOptions& options = *run->GetExtension<LaunchOptions>();
-    EXPECT_TRUE(options.m_smoke);
+    EXPECT_TRUE(options.m_paused);
     EXPECT_EQ(options.m_frames.Get(), "3");
     EXPECT_EQ(options.m_window.Get(), "640x480");
 }
@@ -75,7 +75,7 @@ TEST_F(CommandLineFixture, ExecutablesWithoutAGameHaveNoDefaultCommand)
     ASSERT_TRUE(commandLine.IsValid());
     EXPECT_EQ(commandLine.m_subcommand, nullptr);
 
-    const festd::string_view options[] = { "--smoke" };
+    const festd::string_view options[] = { "--paused" };
     EXPECT_FALSE(Parse(options, false).IsValid());
 }
 

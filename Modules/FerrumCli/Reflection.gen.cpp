@@ -423,9 +423,6 @@ namespace FE::FerrumCli
             Cli::Description("Exit after this many frames once the world is ready") + Cli::ValueName("count");
         static constexpr auto kAttributes_m_frames = Rtti::DescribeAttributes(kAttributeValues_m_frames);
 
-        static constexpr auto kAttributeValues_m_smoke = Cli::Description("Render a few ready frames, log statistics and exit");
-        static constexpr auto kAttributes_m_smoke = Rtti::DescribeAttributes(kAttributeValues_m_smoke);
-
         static constexpr auto kAttributeValues_m_ecsValidation = Cli::Description("Check ECS schedules before callbacks");
         static constexpr auto kAttributes_m_ecsValidation = Rtti::DescribeAttributes(kAttributeValues_m_ecsValidation);
 
@@ -451,7 +448,7 @@ namespace FE::FerrumCli
             Cli::Description("Read shader sources from the packages in the asset catalog, as shipping builds do");
         static constexpr auto kAttributes_m_shaderPackages = Rtti::DescribeAttributes(kAttributeValues_m_shaderPackages);
 
-        static const festd::array<Rtti::FieldInfo, 13> kFields = {
+        static const festd::array<Rtti::FieldInfo, 12> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_project",
                                                      &LaunchOptions::m_project,
                                                      kAttributes_m_project,
@@ -471,10 +468,6 @@ namespace FE::FerrumCli
             Rtti::ReflectionContext::CreateFieldInfo("m_frames",
                                                      &LaunchOptions::m_frames,
                                                      kAttributes_m_frames,
-                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
-            Rtti::ReflectionContext::CreateFieldInfo("m_smoke",
-                                                     &LaunchOptions::m_smoke,
-                                                     kAttributes_m_smoke,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_ecsValidation",
                                                      &LaunchOptions::m_ecsValidation,

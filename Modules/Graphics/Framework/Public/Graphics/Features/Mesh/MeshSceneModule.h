@@ -164,17 +164,6 @@ namespace FE::Graphics
         void AddMultiViewRenderPasses(Core::FrameGraph& graph, Core::FrameGraphBlackboard& blackboard,
                                       Core::RingUploader& uploader, const MeshMultiViewPass& pass);
 
-        // Indexed batch slots; destroyed batches leave null pointers until their slots are reused.
-        [[nodiscard]] const festd::vector<MeshBatch*>& GetBatches() const
-        {
-            return m_batches;
-        }
-
-        [[nodiscard]] const festd::vector<MeshGroup*>& GetGroups() const
-        {
-            return m_meshGroups;
-        }
-
         [[nodiscard]] IO::AssetRead<MeshAsset> FindAsset(DB::Ref<MeshGroupTable> group) const;
 
         //! Visibility-buffer object identity for this generation-checked instance; zero means absent.

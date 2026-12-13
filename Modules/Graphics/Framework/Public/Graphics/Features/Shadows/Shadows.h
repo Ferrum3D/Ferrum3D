@@ -21,6 +21,8 @@ namespace FE::Graphics::Shadows
 {
     struct Settings final
     {
+        FE_RTTI_Reflect("34056A71-9C08-411A-9143-E4517CD7E640");
+
         //! Clip levels centred on the camera; level i covers m_level0Size * 2^i.
         uint32_t m_levelCount = 8;
         //! Width of the finest clip level in world units.

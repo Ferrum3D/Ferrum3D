@@ -1293,8 +1293,9 @@ namespace FE::Scripting
 
         case Rtti::TypeShape::kString:
             {
+                // Empty strings, e.g. invalid names, may have no data, which Luau rejects.
                 const std::string_view text = type.TryGetShape<Rtti::StringShape>()->m_get(value);
-                lua_pushlstring(state, text.data(), text.size());
+                lua_pushlstring(state, text.empty() ? "" : text.data(), text.size());
                 return;
             }
 

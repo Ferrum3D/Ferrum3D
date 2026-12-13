@@ -23,7 +23,7 @@ namespace FE::FerrumCli
     {
         //! Interval between polls of a running asset server.
         constexpr uint32_t kServerPollMilliseconds = 50;
-        //! Directory of MCP instance files, relative to the executable, which the editor and `ferrum mcp` share.
+        //! Directory of MCP instance files, relative to the executable, which games, editors and `ferrum mcp` share.
         constexpr festd::string_view kMcpInstanceDirectory = ".ferrum/instances";
         constexpr uint32_t kMcpLaunchPollMilliseconds = 250;
         //! Three minutes, for a first launch that compiles shaders.
@@ -88,7 +88,13 @@ namespace FE::FerrumCli
         }
 
 
-        //! @brief Console and scripts of development game clients; the editor has its own.
+        [[nodiscard]] IO::Path GetMcpInstanceDirectory()
+        {
+            return IO::Directory::GetExecutableDirectory() / kMcpInstanceDirectory;
+        }
+
+
+        //! @brief Console, scripts, the Rendering window and MCP of development game clients; the editor has its own.
         struct DevClientLayer final : public LaunchLayer
         {
             void Attach(GameFramework::Application& application, const LaunchContext& context) override
@@ -102,6 +108,16 @@ namespace FE::FerrumCli
                 desc.m_aliases = aliases;
                 m_client = festd::make_unique<Commands::DevClientExtension>(desc);
                 application.AddExtension(*m_client);
+
+                if (!context.m_command.GetExtension<DevLaunchOptions>()->m_mcp)
+                    return;
+
+                Commands::McpServerDesc mcpDesc;
+                mcpDesc.m_instanceDirectory = GetMcpInstanceDirectory();
+                mcpDesc.m_projectFile = context.m_project.m_settingsFile;
+                festd::string error;
+                if (!m_client->StartMcp(mcpDesc, error))
+                    Logger::LogError("MCP: {}", error);
             }
 
             void Detach(GameFramework::Application& application) override
@@ -122,13 +138,11 @@ namespace FE::FerrumCli
         {
             void Attach(GameFramework::Application& application, const LaunchContext& context) override
             {
-                const EditorOptions* options = context.m_command.GetExtension<EditorOptions>();
                 auto* editor = Rtti::Cast<Editor::Application*>(&application);
-                if (options == nullptr || !options->m_mcp || editor == nullptr)
+                if (editor == nullptr || !context.m_command.GetExtension<DevLaunchOptions>()->m_mcp)
                     return;
 
-                editor->EnableMcp(IO::Directory::GetExecutableDirectory() / kMcpInstanceDirectory,
-                                  context.m_project.m_settingsFile);
+                editor->EnableMcp(GetMcpInstanceDirectory(), context.m_project.m_settingsFile);
             }
 
             void Detach(GameFramework::Application&) override {}
@@ -155,7 +169,8 @@ namespace FE::FerrumCli
         }
 
 
-        //! @brief The instance file of a running editor of a project, or of a process; removes the files of exited processes.
+        //! @brief The instance file of a running game or editor of a project, or of a process; removes the files of exited
+        //! processes.
         bool FindMcpInstance(const IO::Path& directory, const festd::string_view projectFile, const uint32_t processID,
                              McpInstance& result)
         {
@@ -381,6 +396,12 @@ namespace FE::FerrumCli
             info.m_name = editorName.c_str();
             info.m_domains = Env::DomainFlags::kRuntime | Env::DomainFlags::kEditor;
             return info;
+        }
+
+
+        GameFramework::Application* CreateDefaultEditor(LaunchContext&)
+        {
+            return Memory::DefaultNew<Editor::Application>();
         }
 
 
@@ -668,15 +689,16 @@ namespace FE::FerrumCli
             return 1;
         }
 
-        // Editors of other projects can share the instance directory, so the project file identifies the editor.
+        // Applications of other projects can share the instance directory, so the project file identifies the application.
         const IO::Path projectFile = IO::GetAbsolutePath(m_project.Get());
-        const IO::Path instanceDirectory = IO::Directory::GetExecutableDirectory() / kMcpInstanceDirectory;
+        const IO::Path instanceDirectory = GetMcpInstanceDirectory();
         McpInstance instance;
         if (!FindMcpInstance(instanceDirectory, projectFile, 0, instance))
         {
             if (!m_launch)
             {
-                IO::EPrintLn("Error: No editor of this project serves MCP; start `ferrum editor --mcp` or pass --launch");
+                IO::EPrintLn("Error: Nothing of this project serves MCP; start `ferrum --mcp` or `ferrum editor --mcp`, or pass "
+                             "--launch");
                 return 1;
             }
 
@@ -694,10 +716,13 @@ namespace FE::FerrumCli
     }
 
 
-    void LinkTools()
+    void LinkTools(ProjectDescriptor& project)
     {
         CallLinkerAnchor_FerrumCliTools();
         CallLinkerAnchor_AssetBuilder();
+
+        if (project.m_createEditor == nullptr)
+            project.m_createEditor = &CreateDefaultEditor;
 
         static DevClientLayer devClientLayer;
         static EditorMcpLayer mcpLayer;

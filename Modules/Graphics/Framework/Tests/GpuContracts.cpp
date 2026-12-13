@@ -1,12 +1,12 @@
 ﻿#include "ConstantsProbe.h"
 #include "DeferredProbe.h"
 #include "DepthPyramidProbe.h"
+#include "DirectionalShadowProbe.h"
 #include "GpuProbe.h"
 #include "MultiViewProbe.h"
 #include "RasterProbe.h"
 #include "ScreenShadowProbe.h"
 #include "ScreenTraceProbe.h"
-#include "DirectionalShadowProbe.h"
 #include "SurfaceProbe.h"
 #include <Core/Base/PlatformInclude.h>
 #include <Core/Jobs/Jobs.h>
@@ -36,6 +36,7 @@
 #include <Graphics/Scene/View.h>
 #include <Graphics/Tables/MeshGroupTable.h>
 #include <Graphics/Tables/MeshInstanceTable.h>
+#include <Graphics/Tables/MeshMemberTable.h>
 #include <Shaders/Lighting/LocalLighting.h>
 #include <Shaders/Materials/TextureMapping.h>
 #include <Shaders/Scene/ViewData.h>
@@ -1397,4 +1398,68 @@ TEST(VisibilityGpu, ComputeWrittenIndirectArgumentsAndRegistryDeduplication)
         copyQueue.Reset();
         device->WaitIdle();
     }
+}
+
+
+TEST(Database, SliceReallocationKeepsRowsWithinSizeClass)
+{
+    Core::DeviceFactory::Init(Core::GraphicsApi::kVulkan);
+    const auto shutdown = festd::defer([] {
+        Core::DeviceFactory::Shutdown();
+    });
+
+    Core::DeviceFactory& factory = Core::DeviceFactory::Get();
+    const auto adapters = factory.EnumerateAdapters();
+    ASSERT_FALSE(adapters.empty());
+
+    Rc<Core::Device> device = factory.CreateDevice(adapters.front().m_name);
+    Rc<Core::GraphicsQueue> queue = device->CreateGraphicsQueue();
+    Rc<Core::AsyncCopyQueue> copyQueue = device->CreateAsyncCopyQueue();
+    Rc<Core::ResourcePool> pool = device->CreateResourcePool(queue.Get(), copyQueue.Get());
+    {
+        DB::Database database(device.Get(), pool.Get());
+        auto table = Rc<MeshMemberTable>(Memory::DefaultNew<MeshMemberTable>(&database));
+        auto rows = table->AllocateRows(65);
+        const uint32_t originalOffset = rows.m_rowIndex;
+        table->WriteRow(originalOffset).m_instance.Get() = { 123 };
+
+        // Growing and shrinking within one allocation keeps existing rows and initializes the exposed ones.
+        ASSERT_TRUE(table->TryReallocateRows(rows, 127));
+        EXPECT_EQ(rows.m_rowIndex, originalOffset);
+        EXPECT_EQ(rows.m_count, 127u);
+        EXPECT_EQ(table->ReadRow(originalOffset).m_instance.Get().m_rowIndex, 123u);
+        EXPECT_EQ(table->ReadRow(originalOffset + 126).m_instance.Get().m_rowIndex, 0u);
+        table->WriteRow(originalOffset + 126).m_instance.Get() = { 456 };
+        ASSERT_TRUE(table->TryReallocateRows(rows, 65));
+        ASSERT_TRUE(table->TryReallocateRows(rows, 127));
+        EXPECT_EQ(table->ReadRow(originalOffset + 126).m_instance.Get().m_rowIndex, 0u);
+
+        // A failed resize leaves both the slice and its contents intact.
+        EXPECT_FALSE(table->TryReallocateRows(rows, 64));
+        EXPECT_FALSE(table->TryReallocateRows(rows, 129));
+        EXPECT_EQ(rows.m_rowIndex, originalOffset);
+        EXPECT_EQ(rows.m_count, 127u);
+        EXPECT_EQ(table->ReadRow(originalOffset).m_instance.Get().m_rowIndex, 123u);
+
+        ASSERT_TRUE(table->TryReallocateRows(rows, 0));
+        EXPECT_EQ(rows.m_count, 0u);
+        EXPECT_FALSE(table->TryReallocateRows(rows, 1));
+        table->Free(rows);
+
+        // The largest slice is one page; it cannot grow beyond it.
+        rows = table->AllocateRows(MeshMemberTable::kRowsPerPage);
+        const uint32_t lastRow = rows.m_rowIndex + rows.m_count - 1;
+        table->WriteRow(lastRow).m_instance.Get() = { 789 };
+        EXPECT_FALSE(table->TryReallocateRows(rows, MeshMemberTable::kRowsPerPage + 1));
+        EXPECT_EQ(rows.m_count, MeshMemberTable::kRowsPerPage);
+        EXPECT_EQ(table->ReadRow(lastRow).m_instance.Get().m_rowIndex, 789u);
+        table->Free(rows);
+    }
+
+    // The copy queue owns an upload buffer of the pool, so the queues go first.
+    device->WaitIdle();
+    queue.Reset();
+    copyQueue.Reset();
+    pool.Reset();
+    device->WaitIdle();
 }

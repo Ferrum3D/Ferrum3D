@@ -47,12 +47,9 @@ namespace FE::FerrumCli
         IO::Path m_settingsFile;
         Framework::Project m_settings;
 
-        IO::AssetID m_world = IO::AssetID::kNull;
         CreateApplicationFunc m_createGame = nullptr;
         //! Null in shipping builds, which do not have the editor.
         CreateApplicationFunc m_createEditor = nullptr;
-        //! Logs project statistics at the end of a successful smoke run.
-        void (*m_reportSmoke)(GameFramework::Application& application) = nullptr;
     };
 
 

@@ -14,19 +14,21 @@ namespace FE::FerrumCli
     };
 
 
-    struct FE_META(Cli::Extends::Of<FerrumCli::EditorCommand>() + Cli::Description("Editor options")) EditorOptions final
+    //! @brief Options of the development builds of every application that ferrum starts.
+    struct FE_META(Cli::Extends::Of<FerrumCli::Launch>() + Cli::Description("Development options")) DevLaunchOptions final
         : public Cli::Extension
     {
         FE_RTTI("41B2A240-CACA-40CA-B48D-D56419D780F6");
         FE_RTTI_Reflect();
 
-        FE_META(Cli::Description("Serve the Model Context Protocol for AI agents; `ferrum mcp` connects to the editor"))
+        FE_META(Cli::Description("Serve the Model Context Protocol for AI agents; `ferrum mcp` connects to the game or editor"))
         Cli::Flag m_mcp;
     };
 
 
-    struct FE_META(Cli::Parent::Of<FerrumCli::CommandLine>() + Cli::Name("mcp")
-                   + Cli::Description("Connect an MCP client on standard input and output to a running editor of this project"))
+    struct FE_META(
+        Cli::Parent::Of<FerrumCli::CommandLine>() + Cli::Name("mcp")
+        + Cli::Description("Connect an MCP client on standard input and output to a running game or editor of a project"))
         McpCommand final : public Command
     {
         FE_RTTI("A379BC37-18F8-47A5-98BB-EC4951DF5D01");
@@ -34,7 +36,8 @@ namespace FE::FerrumCli
 
         FE_META(Cli::Description("Start `ferrum editor --mcp` when no editor of this project serves MCP"))
         Cli::Flag m_launch;
-        FE_META(Cli::Description("Project file of the editor to connect to or launch") + Cli::ValueName("path"))
+        FE_META(Cli::Description("Project file of the game or editor to connect to, or of the editor to launch")
+                + Cli::ValueName("path"))
         Cli::Option m_project;
 
         [[nodiscard]] int32_t Execute(const ProjectDescriptor& project) const override;
@@ -168,8 +171,8 @@ namespace FE::FerrumCli
     };
 
 
-    //! @brief Register the development commands, the asset pipeline and the console of development game clients.
+    //! @brief Register the development commands, the asset pipeline and the development layers of game clients and editors.
     //!
-    //! Call it from the entry point of development builds.
-    void LinkTools();
+    //! Call it from the entry point of development builds. A project without an editor of its own gets the engine's editor.
+    void LinkTools(ProjectDescriptor& project);
 } // namespace FE::FerrumCli
