@@ -20,6 +20,7 @@ namespace FE::Framework::Core
         kNormal,
         kMinimized,
         kMaximized,
+        kHidden,
     };
 
 

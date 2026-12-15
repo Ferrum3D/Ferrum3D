@@ -10,7 +10,7 @@ namespace FE::Graphics::Vulkan
 
         ~Fence() override;
 
-        static Fence* Create(Core::Device* device, uint64_t initialValue);
+        static Fence* Create(Core::Device* device, Env::Name name, uint64_t initialValue);
 
         void Signal(uint64_t value) override;
         void Wait(uint64_t value) override;
@@ -22,10 +22,11 @@ namespace FE::Graphics::Vulkan
         }
 
     private:
-        explicit Fence(Core::Device* device, uint64_t initialValue);
+        explicit Fence(Core::Device* device, Env::Name name, uint64_t initialValue);
         void DoRelease() override;
 
         VkSemaphore m_timelineSemaphore = VK_NULL_HANDLE;
+        Env::Name m_name;
     };
 
     FE_ENABLE_NATIVE_CAST(Fence);

@@ -39,6 +39,10 @@ namespace FE::Graphics::Vulkan
 
         void ReleaseResources();
 
+        //! Wait until the presentation engine released the semaphores of the slot's last present.
+        void WaitForPresent(uint32_t semaphoreIndex);
+        void WaitForPresents();
+
         void DoRelease() override
         {
             Memory::DefaultDelete(this);
@@ -60,6 +64,9 @@ namespace FE::Graphics::Vulkan
         VkSurfaceCapabilitiesKHR m_capabilities = {};
         bool m_needsRecreation = true;
         Core::FenceSyncPoint m_acquireCompletion[kMaxInFlightFrames];
+        bool m_usesPresentFences = false;
+        bool m_isPresentPending[kMaxInFlightFrames] = {};
+        VkFence m_presentFences[kMaxInFlightFrames] = {};
 
         festd::inline_vector<Rc<Semaphore>> m_imageAvailableSemaphores;
         festd::inline_vector<Rc<Semaphore>> m_renderFinishedSemaphores;

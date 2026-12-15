@@ -36,6 +36,9 @@ namespace FE::Framework::Windows
         RectInt GetClientRect() const override;
 
     private:
+        //! Hand a drag that started in this window over to the main window, which then receives the button release.
+        void TransferMouseCapture();
+
         void DoRelease() override
         {
             Memory::DefaultDelete(this);

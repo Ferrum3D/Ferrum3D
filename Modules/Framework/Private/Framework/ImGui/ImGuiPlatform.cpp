@@ -16,6 +16,9 @@ namespace FE::Framework
         constexpr ImGuiBackendFlags kPlatformBackendFlags =
             ImGuiBackendFlags_HasMouseCursors | ImGuiBackendFlags_PlatformHasViewports;
 
+        //! Frames a destroyed viewport's window stays hidden; longer than ImGuiRenderer keeps its swapchain.
+        constexpr int32_t kRetiredWindowFrames = 8;
+
 
         void* AllocateImGuiMemory(const size_t byteSize, void*)
         {
@@ -313,6 +316,7 @@ namespace FE::Framework
 
         ImGui::SetCurrentContext(m_context);
         ImGui::DestroyPlatformWindows();
+        m_retiredWindows.clear();
 
         ImGuiIO& io = ImGui::GetIO();
         FE_Assert(io.BackendRendererUserData == nullptr, "Destroy the ImGui renderer backend first");
@@ -333,6 +337,7 @@ namespace FE::Framework
 
         ImGui::SetCurrentContext(m_context);
         ImGuiIO& io = ImGui::GetIO();
+        ReleaseRetiredWindows();
 
         const uint64_t ticks = Platform::GetTicks();
         const double elapsed = static_cast<double>(ticks - m_previousFrameTicks) * Platform::GetSecondsPerTick();
@@ -408,12 +413,26 @@ namespace FE::Framework
     {
         FE_PROFILER_ZONE();
 
+        // Destroying the swapchain of the foreground window can make the NVIDIA driver lose a pending present of
+        // another window, which deadlocks its next frame. Hide the window now and destroy it after its swapchain.
         if (auto* data = static_cast<ViewportData*>(viewport->PlatformUserData))
+        {
+            data->m_window->Show(Core::PlatformWindowShowMode::kHidden);
+            Get().m_retiredWindows.push_back({ std::move(data->m_window), ImGui::GetFrameCount() });
             Memory::DefaultDelete(data);
+        }
 
         viewport->PlatformUserData = nullptr;
         viewport->PlatformHandle = nullptr;
         viewport->PlatformHandleRaw = nullptr;
+    }
+
+
+    void ImGuiPlatform::ReleaseRetiredWindows()
+    {
+        const int32_t frame = ImGui::GetFrameCount();
+        while (!m_retiredWindows.empty() && frame - m_retiredWindows.front().m_frame >= kRetiredWindowFrames)
+            m_retiredWindows.erase(m_retiredWindows.begin());
     }
 
 

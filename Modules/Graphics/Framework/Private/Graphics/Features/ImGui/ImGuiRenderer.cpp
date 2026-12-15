@@ -12,6 +12,9 @@ namespace FE::Graphics
             | ImGuiBackendFlags_RendererHasTextures | ImGuiBackendFlags_RendererHasViewports;
 
         constexpr int kMaxTextureSize = 8192;
+
+        //! Frames a destroyed viewport keeps its swapchain; shorter than ImGuiPlatform keeps the hidden window.
+        constexpr int32_t kRetiredViewportFrames = 4;
     } // namespace
 
 
@@ -55,6 +58,12 @@ namespace FE::Graphics
         Renderer& renderer = Renderer::Get();
         renderer.WaitForRender();
 
+        m_isShuttingDown = true;
+        for (const RetiredViewport& retired : m_retiredViewports)
+            DestroyViewportData(retired.m_data);
+
+        m_retiredViewports.clear();
+
         // Destroys the secondary platform windows too, so it must run while the platform backend is alive.
         ImGui::DestroyPlatformWindows();
         m_module->ReleaseTextures();
@@ -78,6 +87,8 @@ namespace FE::Graphics
     void ImGuiRenderer::Submit()
     {
         FE_PROFILER_ZONE();
+
+        ReleaseRetiredViewports();
 
         const ImGuiPlatformIO& platformIO = ImGui::GetPlatformIO();
         m_module->SetFrame({ platformIO.Textures.Data, static_cast<uint32_t>(platformIO.Textures.Size) });
@@ -134,12 +145,46 @@ namespace FE::Graphics
         if (data == nullptr)
             return;
 
+        viewport->RendererUserData = nullptr;
+
+        // ImGuiPlatform hides the window now; its swapchain goes a few frames later, see ImGuiPlatform::DestroyViewportWindow.
+        ImGuiRenderer& imguiRenderer = Get();
+        if (!imguiRenderer.m_isShuttingDown)
+        {
+            imguiRenderer.m_retiredViewports.push_back({ data, ImGui::GetFrameCount() });
+            return;
+        }
+
         // The previous frame retains views and swapchains; release them before the platform window is destroyed.
         Renderer::Get().WaitForRender();
-        Get().m_scene->DestroyView(data->m_view.Get());
+        imguiRenderer.DestroyViewportData(data);
+    }
 
+
+    void ImGuiRenderer::DestroyViewportData(ViewportData* data)
+    {
+        m_scene->DestroyView(data->m_view.Get());
         Memory::DefaultDelete(data);
-        viewport->RendererUserData = nullptr;
+    }
+
+
+    void ImGuiRenderer::ReleaseRetiredViewports()
+    {
+        const int32_t frame = ImGui::GetFrameCount();
+        const auto isExpired = [this, frame]() {
+            return !m_retiredViewports.empty() && frame - m_retiredViewports.front().m_frame >= kRetiredViewportFrames;
+        };
+
+        if (!isExpired())
+            return;
+
+        // The previous frame retains views and swapchains.
+        Renderer::Get().WaitForRender();
+        while (isExpired())
+        {
+            DestroyViewportData(m_retiredViewports.front().m_data);
+            m_retiredViewports.erase(m_retiredViewports.begin());
+        }
     }
 
 

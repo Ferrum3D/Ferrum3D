@@ -16,7 +16,7 @@ namespace FE::Graphics::Vulkan
 
         m_device = device;
 
-        m_fence = Fence::Create(m_device, 0);
+        m_fence = Fence::Create(m_device, "GraphicsQueueFence", 0);
         ImplCast(device)->RegisterQueueTimeline(m_fence.Get(), &m_trackedFenceValue);
 
         const VkCommandPool commandPool = ImplCast(device)->GetCommandPool(Core::DeviceQueueType::kGraphics);

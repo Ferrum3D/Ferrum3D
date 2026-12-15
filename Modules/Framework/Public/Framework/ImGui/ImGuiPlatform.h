@@ -2,6 +2,7 @@
 #include <Core/IO/Path.h>
 #include <Framework/Application/Core/PlatformApplication.h>
 #include <Framework/Application/Core/PlatformWindow.h>
+#include <festd/vector.h>
 
 struct ImGuiContext;
 struct ImGuiViewport;
@@ -37,6 +38,13 @@ namespace FE::Framework
     private:
         struct ViewportData;
 
+        //! Platform window of a destroyed viewport, hidden until ImGuiRenderer has destroyed its swapchain.
+        struct RetiredWindow final
+        {
+            Rc<Core::PlatformWindow> m_window;
+            int32_t m_frame = 0;
+        };
+
         static ImGuiPlatform& Get();
         static Core::PlatformWindow* GetWindow(ImGuiViewport* viewport);
 
@@ -46,6 +54,7 @@ namespace FE::Framework
         static void UpdateViewportWindow(ImGuiViewport* viewport);
 
         void ProcessEvents();
+        void ReleaseRetiredWindows();
         void UpdateModifier(ImGuiKey key, bool isDown);
         void UpdateMonitors();
         void UpdateCursor();
@@ -55,6 +64,7 @@ namespace FE::Framework
         ImGuiContext* m_context = nullptr;
         //! Window layout of the UI, next to the executable; ImGui reads the file name for as long as the context exists.
         IO::Path m_settingsFile;
+        festd::vector<RetiredWindow> m_retiredWindows;
         uint64_t m_previousFrameTicks = 0;
         //! Held left and right modifier keys, which ImGui reports as one modifier.
         uint32_t m_heldModifierSides = 0;

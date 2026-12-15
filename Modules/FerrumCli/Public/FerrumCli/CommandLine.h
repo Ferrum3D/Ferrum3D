@@ -87,6 +87,8 @@ namespace FE::FerrumCli
         Cli::Flag m_apiValidation;
         FE_META(Cli::Description("Enable GPU-assisted Vulkan validation, which includes API validation"))
         Cli::Flag m_gpuValidation;
+        FE_META(Cli::Description("Present without swapchain maintenance fences, as on devices that do not support them"))
+        Cli::Flag m_noPresentFences;
         FE_META(Cli::Description("Log the times of GPU profiler zones"))
         Cli::Flag m_gpuTimings;
         FE_META(Cli::Description("Frames averaged by each GPU timing log, 120 by default") + Cli::ValueName("count"))

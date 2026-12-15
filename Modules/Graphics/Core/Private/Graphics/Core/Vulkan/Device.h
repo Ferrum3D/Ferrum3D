@@ -174,6 +174,12 @@ namespace FE::Graphics::Vulkan
             return m_supportsSparseTextures;
         }
 
+        //! Whether presents can signal fences once the presentation engine no longer uses their semaphores.
+        [[nodiscard]] bool SupportsPresentFences() const
+        {
+            return m_supportsPresentFences;
+        }
+
         //! The first queue of a family. Queue objects that use the same family share it, along with its lock.
         [[nodiscard]] Rc<DeviceQueue> GetQueue(uint32_t familyIndex) const;
 
@@ -240,6 +246,7 @@ namespace FE::Graphics::Vulkan
         uint32_t m_videoMemoryBudgetCookie = 0;
         uint32_t m_sparseQueueFamily = kInvalidIndex;
         bool m_supportsSparseTextures = false;
+        bool m_supportsPresentFences = false;
         festd::fixed_vector<Rc<DeviceQueue>, 4> m_queues;
 
         VkDevice m_nativeDevice = VK_NULL_HANDLE;

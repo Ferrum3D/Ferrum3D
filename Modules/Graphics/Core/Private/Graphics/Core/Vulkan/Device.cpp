@@ -161,6 +161,32 @@ namespace FE::Graphics::Vulkan
             FE_AssertMsg(found, "Vulkan device extension {} was not found", festd::string_view(extension));
         }
 
+        festd::inline_vector<const char*> enabledExtensions;
+        for (const char* extension : kRequiredDeviceExtensions)
+            enabledExtensions.push_back(extension);
+
+        VkPhysicalDeviceSwapchainMaintenance1FeaturesEXT swapchainMaintenanceFeatures{};
+        swapchainMaintenanceFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SWAPCHAIN_MAINTENANCE_1_FEATURES_EXT;
+        const char* swapchainMaintenance = m_deviceFactory->GetSwapchainMaintenanceExtension();
+        const bool hasSwapchainMaintenance = swapchainMaintenance != nullptr
+            && std::any_of(availableExt.begin(), availableExt.end(), [swapchainMaintenance](const VkExtensionProperties& props) {
+                                                 return festd::string_view(swapchainMaintenance) == props.extensionName;
+                                             });
+
+        if (hasSwapchainMaintenance)
+        {
+            VkPhysicalDeviceFeatures2 query{};
+            query.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+            query.pNext = &swapchainMaintenanceFeatures;
+            vkGetPhysicalDeviceFeatures2(nativeAdapter, &query);
+            m_supportsPresentFences = swapchainMaintenanceFeatures.swapchainMaintenance1;
+        }
+
+        if (m_supportsPresentFences)
+            enabledExtensions.push_back(swapchainMaintenance);
+
+        Logger::LogInfo("Present fences: {}", m_supportsPresentFences ? swapchainMaintenance : "off");
+
         constexpr float queuePriority = 1.0f;
         festd::inline_vector<VkDeviceQueueCreateInfo> queuesCI{};
         for (auto& queue : m_queueFamilyIndices)
@@ -185,7 +211,7 @@ namespace FE::Graphics::Vulkan
 
         VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR computeShaderDerivativesFeatures{};
         computeShaderDerivativesFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_FEATURES_KHR;
-        computeShaderDerivativesFeatures.pNext = nullptr;
+        computeShaderDerivativesFeatures.pNext = m_supportsPresentFences ? &swapchainMaintenanceFeatures : nullptr;
         computeShaderDerivativesFeatures.computeDerivativeGroupLinear = true;
         computeShaderDerivativesFeatures.computeDerivativeGroupQuads = true;
 
@@ -264,8 +290,8 @@ namespace FE::Graphics::Vulkan
         deviceCI.pNext = &deviceFeatures2;
         deviceCI.queueCreateInfoCount = queuesCI.size();
         deviceCI.pQueueCreateInfos = queuesCI.data();
-        deviceCI.enabledExtensionCount = static_cast<uint32_t>(kRequiredDeviceExtensions.size());
-        deviceCI.ppEnabledExtensionNames = kRequiredDeviceExtensions.data();
+        deviceCI.enabledExtensionCount = enabledExtensions.size();
+        deviceCI.ppEnabledExtensionNames = enabledExtensions.data();
 
         VerifyVk(vkCreateDevice(m_nativeAdapter, &deviceCI, VK_NULL_HANDLE, &m_nativeDevice));
         volkLoadDevice(m_nativeDevice);
@@ -314,7 +340,7 @@ namespace FE::Graphics::Vulkan
 
     Rc<Core::Fence> Device::CreateFence(const uint64_t initialValue)
     {
-        return Fence::Create(this, initialValue);
+        return Fence::Create(this, "Fence", initialValue);
     }
 
 

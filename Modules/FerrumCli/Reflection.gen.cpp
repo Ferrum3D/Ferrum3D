@@ -433,6 +433,10 @@ namespace FE::FerrumCli
             Cli::Description("Enable GPU-assisted Vulkan validation, which includes API validation");
         static constexpr auto kAttributes_m_gpuValidation = Rtti::DescribeAttributes(kAttributeValues_m_gpuValidation);
 
+        static constexpr auto kAttributeValues_m_noPresentFences =
+            Cli::Description("Present without swapchain maintenance fences, as on devices that do not support them");
+        static constexpr auto kAttributes_m_noPresentFences = Rtti::DescribeAttributes(kAttributeValues_m_noPresentFences);
+
         static constexpr auto kAttributeValues_m_gpuTimings = Cli::Description("Log the times of GPU profiler zones");
         static constexpr auto kAttributes_m_gpuTimings = Rtti::DescribeAttributes(kAttributeValues_m_gpuTimings);
 
@@ -448,7 +452,7 @@ namespace FE::FerrumCli
             Cli::Description("Read shader sources from the packages in the asset catalog, as shipping builds do");
         static constexpr auto kAttributes_m_shaderPackages = Rtti::DescribeAttributes(kAttributeValues_m_shaderPackages);
 
-        static const festd::array<Rtti::FieldInfo, 12> kFields = {
+        static const festd::array<Rtti::FieldInfo, 13> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_project",
                                                      &LaunchOptions::m_project,
                                                      kAttributes_m_project,
@@ -480,6 +484,10 @@ namespace FE::FerrumCli
             Rtti::ReflectionContext::CreateFieldInfo("m_gpuValidation",
                                                      &LaunchOptions::m_gpuValidation,
                                                      kAttributes_m_gpuValidation,
+                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
+            Rtti::ReflectionContext::CreateFieldInfo("m_noPresentFences",
+                                                     &LaunchOptions::m_noPresentFences,
+                                                     kAttributes_m_noPresentFences,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
             Rtti::ReflectionContext::CreateFieldInfo("m_gpuTimings",
                                                      &LaunchOptions::m_gpuTimings,

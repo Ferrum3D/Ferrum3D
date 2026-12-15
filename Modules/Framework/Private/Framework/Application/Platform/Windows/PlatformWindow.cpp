@@ -48,14 +48,7 @@ namespace FE::Framework::Windows
 
         if (m_hwnd)
         {
-            if (GetCapture() == m_hwnd)
-            {
-                ReleaseCapture();
-
-                if (!isMainWindow)
-                    SetCapture(mainWindow->m_hwnd);
-            }
-
+            TransferMouseCapture();
             DestroyWindow(m_hwnd);
             m_hwnd = nullptr;
         }
@@ -141,6 +134,14 @@ namespace FE::Framework::Windows
         FE_Assert(Threading::IsMainThread());
         FE_AssertDebug(m_hwnd);
 
+        // A hidden window keeps its parent, which Windows activates in its place.
+        if (showMode == Core::PlatformWindowShowMode::kHidden)
+        {
+            TransferMouseCapture();
+            ShowWindow(m_hwnd, SW_HIDE);
+            return;
+        }
+
         if (m_parent)
             SetWindowLongPtrW(m_hwnd, GWLP_HWNDPARENT, 0);
 
@@ -168,6 +169,19 @@ namespace FE::Framework::Windows
 
         if (m_parent)
             SetWindowLongPtrW(m_hwnd, GWLP_HWNDPARENT, reinterpret_cast<LONG_PTR>(m_parent->m_hwnd));
+    }
+
+
+    void PlatformWindow::TransferMouseCapture()
+    {
+        if (GetCapture() != m_hwnd)
+            return;
+
+        ReleaseCapture();
+
+        const HWND mainWindow = ImplCast(m_application->GetMainWindow())->m_hwnd;
+        if (m_hwnd != mainWindow)
+            SetCapture(mainWindow);
     }
 
 

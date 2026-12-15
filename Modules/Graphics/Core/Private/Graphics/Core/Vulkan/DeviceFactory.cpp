@@ -13,6 +13,11 @@ namespace FE::Graphics::Vulkan
 {
     namespace
     {
+        // Promoted from the EXT extensions with the same structures; older SDK headers only define the EXT names.
+        constexpr const char* kKhrSurfaceMaintenance = "VK_KHR_surface_maintenance1";
+        constexpr const char* kKhrSwapchainMaintenance = "VK_KHR_swapchain_maintenance1";
+
+
         Logger::Severity GetLogMessageType(const VkDebugReportFlagsEXT flags)
         {
             switch (static_cast<VkDebugReportFlagBitsEXT>(flags))
@@ -150,6 +155,34 @@ namespace FE::Graphics::Vulkan
             FE_AssertMsg(found, "Vulkan instance extension {} was not found", extSlice);
         }
 
+        const auto hasExtension = [&extensions](const festd::string_view name) {
+            return eastl::any_of(extensions.begin(), extensions.end(), [name](const VkExtensionProperties& props) {
+                return name == props.extensionName;
+            });
+        };
+
+        festd::inline_vector<const char*> enabledExtensions;
+        for (const char* extension : kRequiredInstanceExtensions)
+            enabledExtensions.push_back(extension);
+
+        // Present fences need surface maintenance on the instance; without it swapchains fall back to idle waits.
+        const bool allowPresentFences = !Cli::Check("--no-present-fences");
+        if (allowPresentFences && hasExtension(VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME))
+        {
+            if (hasExtension(kKhrSurfaceMaintenance))
+            {
+                enabledExtensions.push_back(VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME);
+                enabledExtensions.push_back(kKhrSurfaceMaintenance);
+                m_swapchainMaintenanceExtension = kKhrSwapchainMaintenance;
+            }
+            else if (hasExtension(VK_EXT_SURFACE_MAINTENANCE_1_EXTENSION_NAME))
+            {
+                enabledExtensions.push_back(VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME);
+                enabledExtensions.push_back(VK_EXT_SURFACE_MAINTENANCE_1_EXTENSION_NAME);
+                m_swapchainMaintenanceExtension = VK_EXT_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME;
+            }
+        }
+
         VkApplicationInfo appInfo{};
         appInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
         appInfo.apiVersion = VK_API_VERSION_1_3;
@@ -168,8 +201,8 @@ namespace FE::Graphics::Vulkan
         instanceCI.pApplicationInfo = &appInfo;
         instanceCI.enabledLayerCount = requiredLayers.size();
         instanceCI.ppEnabledLayerNames = requiredLayers.data();
-        instanceCI.enabledExtensionCount = static_cast<uint32_t>(kRequiredInstanceExtensions.size());
-        instanceCI.ppEnabledExtensionNames = kRequiredInstanceExtensions.data();
+        instanceCI.enabledExtensionCount = enabledExtensions.size();
+        instanceCI.ppEnabledExtensionNames = enabledExtensions.data();
 
         VerifyVk(vkCreateInstance(&instanceCI, VK_NULL_HANDLE, &m_instance));
         volkLoadInstance(m_instance);

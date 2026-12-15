@@ -1,5 +1,6 @@
 #pragma once
 #include <Graphics/Renderer.h>
+#include <festd/vector.h>
 
 struct ImGuiViewport;
 
@@ -36,14 +37,25 @@ namespace FE::Graphics
     private:
         struct ViewportData;
 
+        //! Renderer data of a destroyed viewport, kept while ImGuiPlatform hides its window.
+        struct RetiredViewport final
+        {
+            ViewportData* m_data = nullptr;
+            int32_t m_frame = 0;
+        };
+
         static void CreateViewportWindow(ImGuiViewport* viewport);
         static void DestroyViewportWindow(ImGuiViewport* viewport);
         static ImGuiRenderer& Get();
 
         ViewportData* CreateViewportData(const ImGuiViewport& viewport, Core::Viewport* target);
+        void DestroyViewportData(ViewportData* data);
+        void ReleaseRetiredViewports();
 
         Rc<Core::Device> m_device;
         Rc<Scene> m_scene;
         ImGuiSceneModule* m_module = nullptr;
+        festd::vector<RetiredViewport> m_retiredViewports;
+        bool m_isShuttingDown = false;
     };
 } // namespace FE::Graphics

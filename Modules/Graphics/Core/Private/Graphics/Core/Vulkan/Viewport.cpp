@@ -149,12 +149,10 @@ namespace FE::Graphics::Vulkan
     {
         ReleaseResources();
 
-        m_imageAvailableSemaphores.clear();
-        m_renderFinishedSemaphores.clear();
-
         const VkDevice vkDevice = NativeCast(m_device);
         const VkInstance vkInstance = m_deviceFactory->GetNative();
 
+        // The swapchain goes before the semaphores that its presents wait on.
         if (m_swapchain)
         {
             vkDestroySwapchainKHR(vkDevice, m_swapchain, nullptr);
@@ -165,6 +163,15 @@ namespace FE::Graphics::Vulkan
         {
             vkDestroySurfaceKHR(vkInstance, m_surface, nullptr);
             m_surface = VK_NULL_HANDLE;
+        }
+
+        m_imageAvailableSemaphores.clear();
+        m_renderFinishedSemaphores.clear();
+
+        for (const VkFence fence : m_presentFences)
+        {
+            if (fence)
+                vkDestroyFence(vkDevice, fence, nullptr);
         }
     }
 
@@ -181,6 +188,15 @@ namespace FE::Graphics::Vulkan
         {
             m_imageAvailableSemaphores.push_back(Semaphore::Create(m_device, Fmt::FormatName("ImageAvailableSemaphore_{}", i)));
             m_renderFinishedSemaphores.push_back(Semaphore::Create(m_device, Fmt::FormatName("RenderFinishedSemaphore_{}", i)));
+        }
+
+        m_usesPresentFences = ImplCast(m_device)->SupportsPresentFences();
+        if (m_usesPresentFences)
+        {
+            VkFenceCreateInfo fenceCI{};
+            fenceCI.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+            for (VkFence& fence : m_presentFences)
+                VerifyVk(vkCreateFence(NativeCast(m_device), &fenceCI, nullptr, &fence));
         }
 
         CreateSurface();
@@ -213,6 +229,9 @@ namespace FE::Graphics::Vulkan
         const Core::FenceSyncPoint& completion = m_acquireCompletion[semaphoreIndex];
         if (completion.m_fence)
             completion.Wait();
+
+        // The frame signals the slot's render finished semaphore again, so its last present must have released it.
+        WaitForPresent(semaphoreIndex);
 
         const Semaphore* semaphore = m_imageAvailableSemaphores[semaphoreIndex].Get();
         const VkResult result = vkAcquireNextImageKHR(NativeCast(m_device),
@@ -441,6 +460,9 @@ namespace FE::Graphics::Vulkan
 
         m_commandQueue->Drain();
 
+        // Queue idle does not cover presents: the swapchain and its semaphores stay in use until they complete.
+        WaitForPresents();
+
         for (const Rc<Core::Texture>& image : m_images)
         {
             Common::ResourceInstance* instance = nullptr;
@@ -455,6 +477,34 @@ namespace FE::Graphics::Vulkan
 
         m_imageInstances.clear();
         m_images.clear();
+    }
+
+
+    void Viewport::WaitForPresent(const uint32_t semaphoreIndex)
+    {
+        if (!m_isPresentPending[semaphoreIndex])
+            return;
+
+        FE_PROFILER_ZONE();
+
+        constexpr uint64_t kHangReportNs = 5'000'000'000;
+        const VkFence fence = m_presentFences[semaphoreIndex];
+        VkResult result = vkWaitForFences(NativeCast(m_device), 1, &fence, VK_TRUE, kHangReportNs);
+        if (result == VK_TIMEOUT)
+        {
+            Logger::LogError("Viewport present {} has not completed after 5 s", semaphoreIndex);
+            result = vkWaitForFences(NativeCast(m_device), 1, &fence, VK_TRUE, Constants::kMaxU64);
+        }
+
+        VerifyVk(result);
+        m_isPresentPending[semaphoreIndex] = false;
+    }
+
+
+    void Viewport::WaitForPresents()
+    {
+        for (uint32_t semaphoreIndex = 0; semaphoreIndex < kMaxInFlightFrames; ++semaphoreIndex)
+            WaitForPresent(semaphoreIndex);
     }
 
 
@@ -565,7 +615,22 @@ namespace FE::Graphics::Vulkan
         presentInfo.pSwapchains = &m_swapchain;
         presentInfo.pImageIndices = &m_imageIndex;
 
+        VkSwapchainPresentFenceInfoEXT presentFenceInfo{};
+        if (m_usesPresentFences)
+        {
+            WaitForPresent(m_presentSemaphoreIndex);
+            VerifyVk(vkResetFences(NativeCast(m_device), 1, &m_presentFences[m_presentSemaphoreIndex]));
+
+            presentFenceInfo.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_PRESENT_FENCE_INFO_EXT;
+            presentFenceInfo.swapchainCount = 1;
+            presentFenceInfo.pFences = &m_presentFences[m_presentSemaphoreIndex];
+            presentInfo.pNext = &presentFenceInfo;
+        }
+
         const VkResult presentResult = m_commandQueue->GetDeviceQueue()->Present(presentInfo);
+
+        // Rejected presents still execute their semaphore waits and signal their fences.
+        m_isPresentPending[m_presentSemaphoreIndex] = m_usesPresentFences;
         if (presentResult == VK_SUBOPTIMAL_KHR || presentResult == VK_ERROR_OUT_OF_DATE_KHR)
         {
             m_needsRecreation = true;

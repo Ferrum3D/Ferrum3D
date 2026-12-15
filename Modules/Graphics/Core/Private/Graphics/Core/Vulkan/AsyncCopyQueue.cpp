@@ -892,7 +892,7 @@ namespace FE::Graphics::Vulkan
 
         Common::ImplCast(m_uploadBuffer.Get())->AssignInstance(bufferInstance);
 
-        m_fence = Fence::Create(m_device, 0);
+        m_fence = Fence::Create(m_device, "AsyncCopyQueueFence", 0);
         ImplCast(m_device)->RegisterQueueTimeline(m_fence.Get(), &m_fenceValue);
 
         VmaVirtualBlockCreateInfo virtualBlockCI = {};
