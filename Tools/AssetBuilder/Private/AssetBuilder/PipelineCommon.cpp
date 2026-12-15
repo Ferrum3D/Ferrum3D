@@ -127,7 +127,7 @@ namespace FE::AssetBuilder
                 if (extensions.empty())
                     return true;
 
-                const festd::string_view extension = IO::PathView{ path }.extension();
+                const festd::string_view extension = IO::GetExtension(path);
                 for (const festd::string& candidate : extensions)
                 {
                     if (festd::string_view{ candidate } == extension)
@@ -138,7 +138,7 @@ namespace FE::AssetBuilder
             };
 
             // Relative paths are cut from the traversed paths, which are normalized.
-            const IO::Path root = IO::NormalizePath(directory);
+            const IO::Path root = IO::GetAbsolutePath(directory);
             if (!IO::Directory::Exists(root))
             {
                 Logger::LogError("Input directory '{}' does not exist", root);
@@ -148,7 +148,7 @@ namespace FE::AssetBuilder
             festd::vector<IO::Path> files;
             const IO::ResultCode traversal = IO::Directory::TraverseRecursively(root, [&files](const IO::DirectoryEntry& entry) {
                 if (!Bit::AnySet(entry.m_attributes, IO::FileAttributeFlags::kDirectory))
-                    files.push_back(IO::NormalizePath(festd::string_view{ entry.m_path }));
+                    files.push_back(entry.m_path);
 
                 return true;
             });
@@ -161,16 +161,18 @@ namespace FE::AssetBuilder
 
             // Sorting makes the inputs, and therefore the build key and artifact, independent of the traversal order.
             eastl::sort(files.begin(), files.end(), [](const IO::Path& lhs, const IO::Path& rhs) {
-                return festd::string_view{ lhs.data(), lhs.size() } < festd::string_view{ rhs.data(), rhs.size() };
+                return lhs < rhs;
             });
 
             for (const IO::Path& file : files)
             {
-                const festd::string_view path{ file.data(), file.size() };
-                if (!hasExtension(path))
+                if (!hasExtension(file))
                     continue;
 
-                const festd::string_view relativePath = path.substr_ascii(root.size() + 1);
+                festd::string_view relativePath;
+                if (!IO::TryGetRelativePath(file, root, relativePath))
+                    return false;
+
                 festd::vector<std::byte> contents;
                 if (!ReadFile(file, contents))
                 {
@@ -193,46 +195,21 @@ namespace FE::AssetBuilder
         }
 
 
-        bool PathsHaveEqualPrefix(const festd::string_view lhs, const festd::string_view rhs)
-        {
-            if (lhs.size() < rhs.size())
-                return false;
-
-            for (uint32_t index = 0; index < rhs.size(); ++index)
-            {
-                if (ASCII::ToLower(lhs.byte_at(index)) != ASCII::ToLower(rhs.byte_at(index)))
-                    return false;
-            }
-
-            return true;
-        }
-
-
         bool MakeSourceReference(const IO::Path& sourceRoot, const IO::Path& sourcePath, IO::Path& result)
         {
-            const festd::string_view root = sourceRoot;
-            const festd::string_view source = sourcePath;
-            if (root.empty() || source.size() <= root.size() || !PathsHaveEqualPrefix(source, root))
+            festd::string_view relative;
+            if (!IO::TryGetRelativePath(sourcePath, sourceRoot, relative))
                 return false;
 
-            uint32_t relativeOffset = root.size();
-            if (!PathParser::IsPathSeparator(root.byte_at(root.size() - 1)))
-            {
-                if (!PathParser::IsPathSeparator(source.byte_at(relativeOffset)))
-                    return false;
-                ++relativeOffset;
-            }
-
-            result = source.substr(relativeOffset);
-            return !result.empty();
+            result = relative;
+            return true;
         }
 
 
         bool FindSourceRoot(const IO::Path& sourcePath, IO::Path& result)
         {
             result.clear();
-            const IO::Path directory = IO::NormalizePath(IO::PathView(sourcePath).parent_directory());
-            IO::TraversePathUpwards(directory, [&result](const festd::string_view candidate) {
+            IO::TraversePathUpwards(sourcePath.parent_path(), [&result](const festd::string_view candidate) {
                 if (!IO::File::Exists(IO::Path{ candidate } / kSourceDepotRootMarker))
                     return true;
 
@@ -250,15 +227,14 @@ namespace FE::AssetBuilder
 
         bool ResolveSourceReference(const IO::Path& sourceRoot, const IO::Path& reference, IO::Path& result)
         {
-            if (reference.empty() || IO::PathView(reference).is_absolute())
+            if (reference.empty() || reference.has_root_path())
             {
                 Logger::LogError("Source reference '{}' must be relative to the source depot root", reference);
                 return false;
             }
 
-            result = IO::NormalizePath(sourceRoot / reference);
-            IO::Path verifiedReference;
-            if (MakeSourceReference(sourceRoot, result, verifiedReference))
+            result = IO::ResolvePath(sourceRoot, reference);
+            if (IO::IsDescendantOf(result, sourceRoot))
                 return true;
 
             Logger::LogError("Source reference '{}' escapes depot root '{}'", reference, sourceRoot);

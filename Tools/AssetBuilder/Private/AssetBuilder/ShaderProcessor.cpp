@@ -34,8 +34,8 @@ namespace FE::AssetBuilder
             const IO::Path finalData = ArtifactWriter::GetDataPath(outputDirectory, artifactId);
             const IO::Path finalMetadata = ArtifactWriter::GetMetadataPath(outputDirectory, Graphics::kShaderCacheAssetId);
 
-            bool isPublished = IO::Directory::Create(IO::PathView{ finalData }.parent_directory()) == IO::ResultCode::kSuccess
-                && IO::Directory::Create(IO::PathView{ finalMetadata }.parent_directory()) == IO::ResultCode::kSuccess;
+            bool isPublished = IO::Directory::CreateParent(finalData) == IO::ResultCode::kSuccess
+                && IO::Directory::CreateParent(finalMetadata) == IO::ResultCode::kSuccess;
 
             if (isPublished && !IO::File::Exists(finalData))
                 isPublished = IO::File::Move(stagedData, finalData) == IO::ResultCode::kSuccess;

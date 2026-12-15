@@ -404,8 +404,7 @@ namespace FE::Commands
             return false;
         }
 
-        const IO::PathView view{ path };
-        const festd::string name{ view.filename() };
+        const festd::string name{ IO::GetFilename(path) };
         return LoadOverrides(name, festd::string_view{ source.data(), source.size() }, error);
     }
 

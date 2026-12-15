@@ -267,7 +267,7 @@ namespace FE::Graphics::Core
         line.push_back('\n');
 
         const bool exists = IO::File::Exists(manifestPath);
-        if (!exists && IO::Directory::Create(IO::PathView{ manifestPath }.parent_directory()) != IO::ResultCode::kSuccess)
+        if (!exists && IO::Directory::CreateParent(manifestPath) != IO::ResultCode::kSuccess)
             return;
 
         // Another process may hold the manifest open; the permutation is then recorded by a later run.

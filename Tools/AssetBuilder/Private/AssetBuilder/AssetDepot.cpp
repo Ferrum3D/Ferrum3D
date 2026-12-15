@@ -10,14 +10,6 @@ namespace FE::AssetBuilder
 
     namespace
     {
-        //! True if a normalized path is inside a normalized directory, compared case-insensitively.
-        bool IsInsideDirectory(const festd::string_view path, const festd::string_view directory)
-        {
-            return path.size() > directory.size() && PathsHaveEqualPrefix(path, directory)
-                && path.byte_at(directory.size()) == '/';
-        }
-
-
         //! Find the source root of a depot: a marker inside the depot, or else the nearest marked ancestor. A depot without one
         //! is valid and can only contain source-less assets.
         bool FindDepotSourceRoot(const IO::Path& depotDirectory, IO::Path& result)
@@ -25,7 +17,7 @@ namespace FE::AssetBuilder
             festd::vector<IO::Path> markedDirectories;
             IO::Directory::TraverseRecursively(depotDirectory, [&markedDirectories](const IO::DirectoryEntry& entry) {
                 if (entry.m_path.filename() == kSourceDepotRootMarker)
-                    markedDirectories.push_back(IO::NormalizePath(entry.m_path.parent_directory()));
+                    markedDirectories.push_back(entry.m_path.parent_path());
 
                 return true;
             });
@@ -189,10 +181,10 @@ namespace FE::AssetBuilder
         FE_PROFILER_ZONE();
 
         m_settings = {};
-        m_settings.m_outputDirectory = IO::NormalizePath(IO::GetAbsolutePath(settings.m_outputDirectory));
+        m_settings.m_outputDirectory = IO::GetAbsolutePath(settings.m_outputDirectory);
 
         for (const IO::Path& directory : settings.m_depotDirectories)
-            m_settings.m_depotDirectories.push_back(IO::NormalizePath(IO::GetAbsolutePath(directory)));
+            m_settings.m_depotDirectories.push_back(IO::GetAbsolutePath(directory));
 
         m_assets.clear();
         m_watchedDirectories.clear();
@@ -218,14 +210,12 @@ namespace FE::AssetBuilder
         {
             for (const IO::Path& input : asset.m_inputFiles)
             {
-                const festd::string_view inputView{ input.data(), input.size() };
-
                 bool isWatched = false;
                 for (const IO::Path& directory : m_watchedDirectories)
-                    isWatched |= IsInsideDirectory(inputView, festd::string_view{ directory.data(), directory.size() });
+                    isWatched |= IO::IsDescendantOf(input, directory);
 
                 if (!isWatched)
-                    m_watchedDirectories.push_back(IO::NormalizePath(IO::PathView{ input }.parent_directory()));
+                    m_watchedDirectories.push_back(IO::NormalizePath(input.parent_path()));
             }
         }
     }
@@ -244,9 +234,7 @@ namespace FE::AssetBuilder
             return false;
 
         m_watchedDirectories.push_back(depotDirectory);
-        const festd::string_view sourceRootView{ sourceRoot.data(), sourceRoot.size() };
-        const festd::string_view depotView{ depotDirectory.data(), depotDirectory.size() };
-        const bool isSourceRootWatched = sourceRoot.empty() || IsInsideDirectory(sourceRootView, depotView)
+        const bool isSourceRootWatched = sourceRoot.empty() || IO::IsSameOrDescendantOf(sourceRoot, depotDirectory)
             || festd::find_index(GetWatchedDirectories(), sourceRoot) != kInvalidIndex;
         if (!isSourceRootWatched)
             m_watchedDirectories.push_back(sourceRoot);
@@ -254,13 +242,13 @@ namespace FE::AssetBuilder
         festd::vector<IO::Path> definitions;
         IO::Directory::TraverseRecursively(depotDirectory, [&definitions](const IO::DirectoryEntry& entry) {
             if (!Bit::AnySet(entry.m_attributes, IO::FileAttributeFlags::kDirectory) && entry.m_path.extension() == ".asset")
-                definitions.push_back(IO::NormalizePath(festd::string_view{ entry.m_path }));
+                definitions.push_back(entry.m_path);
 
             return true;
         });
 
         eastl::sort(definitions.begin(), definitions.end(), [](const IO::Path& lhs, const IO::Path& rhs) {
-            return festd::string_view{ lhs.data(), lhs.size() } < festd::string_view{ rhs.data(), rhs.size() };
+            return lhs < rhs;
         });
 
         for (IO::Path& definition : definitions)
@@ -338,7 +326,7 @@ namespace FE::AssetBuilder
 
     void AssetDepot::AddInput(const IO::Path& file, const uint32_t assetIndex)
     {
-        auto& assets = m_assetsByInputFile[HashPathKey(festd::string_view{ file.data(), file.size() })];
+        auto& assets = m_assetsByInputFile[HashPathKey(file)];
         if (festd::find_index(festd::span{ assets.data(), assets.size() }, assetIndex) == kInvalidIndex)
             assets.push_back(assetIndex);
     }
@@ -372,12 +360,12 @@ namespace FE::AssetBuilder
 
     bool AssetDepot::IsDefinitionPath(const festd::string_view normalizedPath) const
     {
-        if (IO::PathView{ normalizedPath }.extension() != ".asset")
+        if (IO::GetExtension(normalizedPath) != ".asset")
             return false;
 
         for (const IO::Path& directory : m_settings.m_depotDirectories)
         {
-            if (IsInsideDirectory(normalizedPath, festd::string_view{ directory.data(), directory.size() }))
+            if (IO::IsDescendantOf(normalizedPath, directory))
                 return true;
         }
 
@@ -389,8 +377,7 @@ namespace FE::AssetBuilder
     {
         for (const IO::Path& file : changedFiles)
         {
-            const festd::string_view path{ file.data(), file.size() };
-            const auto inputs = m_assetsByInputFile.find(HashPathKey(path));
+            const auto inputs = m_assetsByInputFile.find(HashPathKey(file));
             if (inputs != m_assetsByInputFile.end())
             {
                 for (const uint32_t assetIndex : inputs->second)
@@ -401,7 +388,7 @@ namespace FE::AssetBuilder
             {
                 for (const IO::Path& directory : m_assets[assetIndex].m_inputDirectories)
                 {
-                    if (IsInsideDirectory(path, festd::string_view{ directory.data(), directory.size() }))
+                    if (IO::IsDescendantOf(file, directory))
                         AppendUnique(result, assetIndex);
                 }
             }

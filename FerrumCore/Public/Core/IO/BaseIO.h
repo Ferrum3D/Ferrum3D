@@ -366,6 +366,9 @@ namespace FE::IO
         //! @brief Create a directory and every missing parent directory.
         ResultCode Create(festd::string_view path);
 
+        //! @brief Create the parent of a file, succeeding immediately for a bare filename.
+        ResultCode CreateParent(PathView file);
+
         //! @brief Delete an empty directory. Missing directories are treated as successfully deleted.
         ResultCode Delete(festd::string_view path);
 

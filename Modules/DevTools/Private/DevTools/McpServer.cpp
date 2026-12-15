@@ -1030,8 +1030,6 @@ namespace FE::Commands
 
         m_pipeName = Fmt::Format("\\\\.\\pipe\\ferrum-mcp-{}-{}", processID, m_token.substr_ascii(0, 8));
 
-        const IO::Path parent{ IO::PathView{ m_desc.m_instanceDirectory }.parent_directory() };
-        IO::Directory::Create(parent);
         IO::Directory::Create(m_desc.m_instanceDirectory);
         m_instanceFile = m_desc.m_instanceDirectory / Fmt::FixedFormat("{}.json", processID);
 
@@ -1047,7 +1045,7 @@ namespace FE::Commands
         WriteKey(writer, "name");
         WriteString(writer, m_desc.m_name);
         WriteKey(writer, "project");
-        const IO::Path projectFile = IO::NormalizePath(IO::GetAbsolutePath(m_desc.m_projectFile));
+        const IO::Path projectFile = IO::GetAbsolutePath(m_desc.m_projectFile);
         WriteString(writer, festd::string_view{ projectFile.data(), projectFile.size() });
         writer.EndObject();
 

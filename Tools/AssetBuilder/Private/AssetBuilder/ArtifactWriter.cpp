@@ -79,7 +79,7 @@ namespace FE::AssetBuilder
         if (m_dataFile)
             return true;
 
-        const IO::ResultCode createResult = IO::Directory::Create(IO::PathView(m_pendingDataPath).parent_directory());
+        const IO::ResultCode createResult = IO::Directory::CreateParent(m_pendingDataPath);
         if (createResult != IO::ResultCode::kSuccess)
         {
             Logger::LogError("Failed to create artifact directory '{}': {}", m_pendingDataPath, IO::GetResultDesc(createResult));
@@ -167,7 +167,7 @@ namespace FE::AssetBuilder
 
     bool ArtifactWriter::WriteMetadata()
     {
-        const IO::ResultCode createResult = IO::Directory::Create(IO::PathView(m_metadataPath).parent_directory());
+        const IO::ResultCode createResult = IO::Directory::CreateParent(m_metadataPath);
         if (createResult != IO::ResultCode::kSuccess)
             return false;
 
@@ -191,7 +191,7 @@ namespace FE::AssetBuilder
         m_record.m_artifactId = MakeArtifactUuid(m_lowHasher.Finalize(), m_highHasher.Finalize());
         m_dataPath = GetDataPath(m_outputRoot, m_record.m_artifactId);
 
-        const IO::ResultCode createResult = IO::Directory::Create(IO::PathView(m_dataPath).parent_directory());
+        const IO::ResultCode createResult = IO::Directory::CreateParent(m_dataPath);
         if (createResult != IO::ResultCode::kSuccess)
         {
             Logger::LogError("Failed to create artifact directory '{}': {}", m_dataPath, IO::GetResultDesc(createResult));

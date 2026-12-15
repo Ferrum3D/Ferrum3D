@@ -3,24 +3,29 @@
 
 namespace FE::PathParser
 {
+    //! @brief Return whether the codepoint is a forward slash or a backslash.
     [[nodiscard]] FE_FORCE_INLINE constexpr bool IsPathSeparator(const int32_t codepoint)
     {
         return codepoint == '/' || codepoint == '\\';
     }
 
 
+    //! @brief Check for a drive letter followed by a colon, including drive-relative paths such as "C:File".
     [[nodiscard]] FE_FORCE_INLINE constexpr bool HasWindowsDrivePrefix(const char* str, const uint32_t length)
     {
         return length >= 2 && ASCII::IsLetter(str[0]) && str[1] == ':';
     }
 
 
+    //! @brief Check for two leading separators followed by the first non-separator byte of a UNC server name.
     [[nodiscard]] FE_FORCE_INLINE constexpr bool HasWindowsUNCPrefix(const char* str, const uint32_t length)
     {
         return length >= 3 && IsPathSeparator(str[0]) && IsPathSeparator(str[1]) && !IsPathSeparator(str[2]);
     }
 
 
+    //! @brief Return the pointer just past the drive or UNC server name, or str if neither is present.
+    //! Separators following the name are left for SkipSeparators.
     [[nodiscard]] constexpr const char* SkipPathRoot(const char* str, const uint32_t length)
     {
         if (length < 2)
@@ -42,6 +47,7 @@ namespace FE::PathParser
     }
 
 
+    //! @brief Return the first non-separator in the byte range, or the end of the range.
     [[nodiscard]] constexpr const char* SkipSeparators(const char* str, const uint32_t length)
     {
         const char* end = str + length;
@@ -52,15 +58,7 @@ namespace FE::PathParser
     }
 
 
-    //! @brief Size of the path's root with the separators after it, e.g. 3 for "C:/Foo", 1 for "/Foo" and 0 for "Foo".
-    [[nodiscard]] constexpr uint32_t GetRootSize(const char* str, const uint32_t length)
-    {
-        const char* afterRoot = SkipPathRoot(str, length);
-        const char* relativeStart = SkipSeparators(afterRoot, length - static_cast<uint32_t>(afterRoot - str));
-        return static_cast<uint32_t>(relativeStart - str);
-    }
-
-
+    //! @brief Return the first separator in the byte range, or the end of the range.
     [[nodiscard]] constexpr const char* SkipUntilSeparator(const char* str, const uint32_t length)
     {
         const char* end = str + length;
@@ -71,39 +69,40 @@ namespace FE::PathParser
     }
 
 
-    [[nodiscard]] constexpr bool IsAbsolutePath(const char* str, const uint32_t length)
+    //! @brief Root boundaries measured in bytes from the start of the original UTF-8 path.
+    struct Root
     {
-        return length > 0 && str[0] == '/' || SkipPathRoot(str, length) != str;
+        uint32_t m_nameEnd; //!< Offset after the drive or UNC server name, or zero for an unnamed root.
+        uint32_t m_end;     //!< Offset after the root name and all following separators.
+        bool m_isUNC;       //!< Whether the root name identifies a UNC server.
+
+        //! @brief Return true for UNC paths and paths with a root directory, including "/Foo" and "C:/Foo".
+        [[nodiscard]] bool IsAbsolute() const
+        {
+            return m_isUNC || m_end > m_nameEnd;
+        }
+    };
+
+
+    //! @brief Locate the root name and directory in a byte range without consuming the first relative component.
+    [[nodiscard]] inline Root ParseRoot(const char* data, const uint32_t size)
+    {
+        const char* nameEnd = SkipPathRoot(data, size);
+        const uint32_t nameSize = static_cast<uint32_t>(nameEnd - data);
+        const char* end = SkipSeparators(nameEnd, size - nameSize);
+        return { nameSize, static_cast<uint32_t>(end - data), HasWindowsUNCPrefix(data, size) };
     }
 
 
-    //! @brief Compare two UTF8-encoded strings that represent file system paths.
-    //!
-    //! This functions works just like UTF8::Compare, except it considers '/' and '\' the same.
-    [[nodiscard]] inline int32_t ComparePaths(const char* lhs, const char* rhs, const uint32_t length1,
-                                              const uint32_t length2) noexcept
+    //! @brief Return the length in bytes of the prefix preserved when walking up the path.
+    //! This includes the UNC share for "//server/share/File", the drive and one separator for "C:/File",
+    //! and just the drive for "C:File". A path without a root has an anchor size of zero.
+    [[nodiscard]] inline uint32_t GetAnchorSize(const char* data, const uint32_t size)
     {
-        uint32_t index1 = 0;
-        uint32_t index2 = 0;
-        while (index1 < length1 && index2 < length2)
-        {
-            int32_t lcp, rcp;
-            const int32_t lhsBytesRead = UTF8::DecodeForward(lhs + index1, static_cast<int32_t>(length1 - index1), &lcp);
-            const int32_t rhsBytesRead = UTF8::DecodeForward(rhs + index2, static_cast<int32_t>(length2 - index2), &rcp);
-            FE_AssertDebug(lhsBytesRead > 0 && rhsBytesRead > 0, "Invalid UTF-8 path");
-            if (lhsBytesRead <= 0 || rhsBytesRead <= 0)
-                return 0;
+        const Root root = ParseRoot(data, size);
+        if (!root.m_isUNC)
+            return root.m_nameEnd + (root.m_end > root.m_nameEnd ? 1u : 0u);
 
-            index1 += static_cast<uint32_t>(lhsBytesRead);
-            index2 += static_cast<uint32_t>(rhsBytesRead);
-
-            if (lcp != rcp && (!IsPathSeparator(lcp) || !IsPathSeparator(rcp)))
-                return lcp < rcp ? -1 : 1;
-        }
-
-        if (length1 == length2)
-            return 0;
-
-        return length1 < length2 ? -1 : 1;
+        return static_cast<uint32_t>(SkipUntilSeparator(data + root.m_end, size - root.m_end) - data);
     }
 } // namespace FE::PathParser

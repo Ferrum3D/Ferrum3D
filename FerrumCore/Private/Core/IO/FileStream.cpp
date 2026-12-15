@@ -163,7 +163,7 @@ namespace FE::IO
 
     bool WriteFileAtomically(const Path& path, const festd::fixed_function<48, bool(FileStream&)>& writer)
     {
-        if (Directory::Create(PathView{ path }.parent_directory()) != ResultCode::kSuccess)
+        if (Directory::CreateParent(path) != ResultCode::kSuccess)
             return false;
 
         Path temporaryPath = path;

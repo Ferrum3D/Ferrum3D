@@ -164,7 +164,7 @@ namespace FE::Graphics::Core
 
                 const Rc completion = WaitGroup::Create();
                 IO::Async::Batch batch{ completion.Get() };
-                batch.SetSource(IO::PathView{ read.m_fullPath });
+                batch.SetSource(read.m_fullPath);
                 batch.ReadAppendToEnd(read.m_source);
                 read.m_controller = IO::Async::Read(std::move(batch));
                 completions.push_back(completion);
@@ -198,21 +198,15 @@ namespace FE::Graphics::Core
         //! Append every virtual path under which a changed file is visible, skipping duplicates.
         void AppendVirtualPaths(const IO::Path& file, festd::vector<Env::Name>& paths)
         {
-            const festd::string_view fileView{ file.data(), file.size() };
-
             ShaderSourceDirectoryRegistry& registry = GetDirectoryRegistry();
             std::shared_lock lock{ registry.m_lock };
 
             for (const ShaderSourceDirectoryEntry& entry : registry.m_entries)
             {
-                const festd::string_view directory{ entry.m_directory.data(), entry.m_directory.size() };
-                if (fileView.size() <= directory.size() || !fileView.starts_with(directory))
+                festd::string_view relativePath;
+                if (!IO::TryGetRelativePath(file, entry.m_directory, relativePath, IO::PathComparison::kExact))
                     continue;
 
-                if (fileView.data()[directory.size()] != '/')
-                    continue;
-
-                const festd::string_view relativePath = fileView.substr_ascii(directory.size() + 1);
                 const Env::Name path{ Fmt::FixedFormat("{}{}", entry.m_virtualPrefix, relativePath) };
                 if (festd::find_index(festd::span{ paths.data(), paths.size() }, path) == kInvalidIndex)
                     paths.push_back(path);
@@ -225,11 +219,11 @@ namespace FE::Graphics::Core
     {
         const IO::Path normalizedDirectory = IO::NormalizePath(directory);
         const IO::Path normalizedPrefix = IO::NormalizePath(virtualPrefix);
-        FE_Assert(IO::PathView{ normalizedDirectory }.is_absolute(), "Shader source directory must be absolute");
+        FE_Assert(normalizedDirectory.is_absolute(), "Shader source directory must be absolute");
 
         ShaderSourceDirectoryEntry entry;
         entry.m_directory = normalizedDirectory;
-        entry.m_virtualPrefix = festd::string_view{ normalizedPrefix.data(), normalizedPrefix.size() };
+        entry.m_virtualPrefix.assign(normalizedPrefix);
         if (!entry.m_virtualPrefix.empty() && !entry.m_virtualPrefix.ends_with("/"))
             entry.m_virtualPrefix.push_back('/');
 

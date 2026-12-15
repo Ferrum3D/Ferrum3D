@@ -180,7 +180,7 @@ namespace FE::FerrumCli
             if (!options.m_project || options.m_project.Get().empty())
                 return festd::unexpected(festd::fixed_string{ "Option '--project' is required" });
 
-            settingsFile = IO::NormalizePath(IO::GetAbsolutePath(options.m_project.Get()));
+            settingsFile = IO::GetAbsolutePath(options.m_project.Get());
             auto project = Framework::LoadProject(settingsFile);
             if (!project)
                 return festd::unexpected(Fmt::FixedFormat("{}: {}", settingsFile, festd::string_view{ project.error() }));

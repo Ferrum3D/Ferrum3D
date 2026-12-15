@@ -579,7 +579,7 @@ namespace FE::Scripting
             if (separator != path.end())
                 result /= path.substr(separator + 1);
 
-            const festd::string_view extension = IO::PathView{ result }.extension();
+            const festd::string_view extension = result.extension();
             if (extension != ".luau" && extension != ".lua")
                 result.append(".luau");
 

@@ -1000,9 +1000,7 @@ namespace FE::Editor
         ImGui::SameLine();
         if (UI::Button("Open", UI::ButtonKind::kPrimary))
         {
-            IO::Path path(m_worldPath);
-            if (IO::PathView(path).is_relative())
-                path = m_assetDirectory / path;
+            const IO::Path path = m_assetDirectory / m_worldPath;
 
             const IO::AssetID world = AssetBrowser::ReadAssetFile(path, Rtti::GetTypeID<Framework::EntityWorldAsset>());
             m_openFailed = !world.IsValid() || !OpenWorld(world);

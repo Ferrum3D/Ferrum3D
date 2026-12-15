@@ -97,17 +97,6 @@ namespace FE::IO::Async
     }
 
 
-    void Batch::SetSource(const PathView& filePath, const size_t fileSize)
-    {
-        FE_Assert(!m_resolvedDataSource.IsValid());
-        m_resolvedDataSource = ResolvedDataSource{
-            .m_filePath = filePath,
-            .m_byteOffset = 0,
-            .m_byteSize = fileSize,
-        };
-    }
-
-
     void Batch::SetCompletionWaitGroup(WaitGroup* waitGroup)
     {
         FE_Assert(waitGroup);

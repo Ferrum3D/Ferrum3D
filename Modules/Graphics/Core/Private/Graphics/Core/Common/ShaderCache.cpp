@@ -55,7 +55,7 @@ namespace FE::Graphics::Core
         template<class TWriter>
         bool WriteFileAtomically(const IO::Path& path, TWriter&& writer)
         {
-            if (IO::Directory::Create(IO::PathView{ path }.parent_directory()) != IO::ResultCode::kSuccess)
+            if (IO::Directory::CreateParent(path) != IO::ResultCode::kSuccess)
                 return false;
 
             IO::Path temporaryPath = path;
@@ -109,7 +109,7 @@ namespace FE::Graphics::Core
 
             festd::pmr::vector<std::byte> bytes;
             IO::Async::Batch batch;
-            batch.SetSource(IO::PathView{ path });
+            batch.SetSource(path);
             batch.ReadAppendToEnd(bytes);
             if (WaitForRead(batch) != IO::ResultCode::kSuccess)
                 return false;
@@ -191,7 +191,7 @@ namespace FE::Graphics::Core
 
             // A shorter file fails the read; a longer one fails the hash check below.
             IO::Async::Batch batch;
-            batch.SetSource(IO::PathView{ byteCodePath }, entry.m_byteCodeSize);
+            batch.SetSource(byteCodePath, entry.m_byteCodeSize);
             batch.Read(byteCode.data(), entry.m_byteCodeSize);
             if (WaitForRead(batch) != IO::ResultCode::kSuccess)
                 continue;

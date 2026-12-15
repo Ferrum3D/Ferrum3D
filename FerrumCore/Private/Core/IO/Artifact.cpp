@@ -27,26 +27,16 @@ namespace FE::IO
         //! True when a serialized payload override stays within the configured artifact-store root.
         bool IsSafeRelativeSource(const Path& source)
         {
-            if (source.empty())
+            if (source.empty() || source.has_root_path())
                 return false;
 
-            const festd::string_view sourceView = source;
-            if (!PathView(sourceView).is_relative())
-                return false;
-
-            bool isSafe = true;
-            TraversePath(sourceView, [&isSafe](const festd::string_view directory) {
-                isSafe = PathView{ directory }.filename() != "..";
-                return isSafe;
-            });
-
-            for (uint32_t index = 0; index < source.size(); ++index)
+            for (const festd::string_view component : source.components())
             {
-                if (source.data()[index] == ':')
-                    isSafe = false;
+                if (component == ".." || component.find_first_of(':') != component.end())
+                    return false;
             }
 
-            return isSafe;
+            return true;
         }
 
 
@@ -236,7 +226,7 @@ namespace FE::IO
 
         // Only the sharded, canonically formatted location produced by ResolveMeta is a metadata file.
         const Path expectedPath = NormalizePath(ResolveMeta(assetId).m_filePath);
-        if (festd::string_view{ expectedPath.data(), expectedPath.size() } != normalizedPath)
+        if (expectedPath != normalizedPath)
             return AssetID::kNull;
 
         return assetId;

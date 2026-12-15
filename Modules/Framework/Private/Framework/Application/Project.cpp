@@ -71,7 +71,7 @@ namespace FE::Framework
         if (!argument || argument->empty())
             return festd::unexpected(festd::fixed_string{ "Option '--project' is required" });
 
-        path = IO::NormalizePath(IO::GetAbsolutePath(*argument));
+        path = IO::GetAbsolutePath(*argument);
         auto project = LoadProject(path);
         if (!project)
             return festd::unexpected(Fmt::FixedFormat("{}: {}", path, festd::string_view{ project.error() }));
@@ -92,9 +92,6 @@ namespace FE::Framework
 
     IO::Path ResolveProjectPath(const IO::Path& projectPath, const IO::Path& path)
     {
-        if (IO::PathView{ path }.is_absolute())
-            return IO::NormalizePath(path);
-
-        return IO::NormalizePath(IO::PathView{ projectPath }.parent_directory() / path);
+        return IO::ResolvePath(projectPath.parent_path(), path);
     }
 } // namespace FE::Framework

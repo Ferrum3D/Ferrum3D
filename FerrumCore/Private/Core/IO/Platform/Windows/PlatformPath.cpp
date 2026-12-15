@@ -60,7 +60,7 @@ namespace FE
             return IO::ResultCode::kSuccess;
 
         const DWORD error = GetLastError();
-        if (error == ERROR_ALREADY_EXISTS)
+        if (error == ERROR_ALREADY_EXISTS && IO::Directory::Exists(path))
             return IO::ResultCode::kSuccess;
 
         return ConvertWin32IOError(error);
@@ -110,7 +110,7 @@ namespace FE
                 }
 
                 IO::DirectoryEntry entry;
-                entry.m_path = IO::PathView{ fullFilename };
+                entry.m_path = fullFilename;
                 entry.m_attributes = attributeFlags;
                 entry.m_stats.m_byteSize = static_cast<uint64_t>(findFileData.nFileSizeHigh) << 32 | findFileData.nFileSizeLow;
                 entry.m_stats.m_creationTime = ConvertFiletimeToDateTime<TZ::UTC>(creationFT);

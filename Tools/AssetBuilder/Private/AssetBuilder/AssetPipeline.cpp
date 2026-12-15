@@ -294,7 +294,7 @@ namespace FE::AssetBuilder
                 const IO::ArtifactID artifactId = context.m_buildStates[artifactIndex].m_artifactId;
                 const IO::Path candidatePath = ArtifactWriter::GetDataPath(context.m_stagingOutputDirectory, artifactId);
                 const IO::Path finalPath = ArtifactWriter::GetDataPath(context.m_finalOutputDirectory, artifactId);
-                const IO::ResultCode createResult = IO::Directory::Create(IO::PathView(finalPath).parent_directory());
+                const IO::ResultCode createResult = IO::Directory::CreateParent(finalPath);
 
                 if (createResult != IO::ResultCode::kSuccess)
                 {
@@ -349,8 +349,7 @@ namespace FE::AssetBuilder
             for (uint32_t index = 0; index < publications.size(); ++index)
             {
                 MetadataPublication& publication = publications[index];
-                const IO::ResultCode createResult =
-                    IO::Directory::Create(IO::PathView(publication.m_finalPath).parent_directory());
+                const IO::ResultCode createResult = IO::Directory::CreateParent(publication.m_finalPath);
                 if (createResult != IO::ResultCode::kSuccess)
                 {
                     RollbackMetadata(festd::span(publications.data(), index));
@@ -401,15 +400,12 @@ namespace FE::AssetBuilder
 
         void RemoveEmptyStagingAncestors(const IO::Path& filePath, const IO::Path& stagingDirectory)
         {
-            IO::Path directory = IO::NormalizePath(IO::PathView(filePath).parent_directory());
-            while (directory.size() >= stagingDirectory.size() && PathsHaveEqualPrefix(directory, stagingDirectory))
-            {
-                if (IO::Directory::Delete(directory) != IO::ResultCode::kSuccess)
-                    break;
-                if (directory == stagingDirectory)
-                    break;
-                directory = IO::NormalizePath(IO::PathView(directory).parent_directory());
-            }
+            IO::TraversePathUpwards(filePath.parent_path(), [&stagingDirectory](const festd::string_view directory) {
+                if (!IO::IsSameOrDescendantOf(directory, stagingDirectory))
+                    return false;
+
+                return IO::Directory::Delete(directory) == IO::ResultCode::kSuccess && directory.size() > stagingDirectory.size();
+            });
         }
 
 
@@ -484,7 +480,7 @@ namespace FE::AssetBuilder
         if (!settings.m_sourceRoot.empty())
             sourceRoot = IO::GetAbsolutePath(settings.m_sourceRoot);
         const IO::Path outputDirectory = IO::GetAbsolutePath(settings.m_outputDirectory);
-        if (IO::PathView(assetFilePath).extension() != ".asset")
+        if (assetFilePath.extension() != ".asset")
         {
             Logger::LogError("Build input '{}' is not an .asset file", assetFilePath);
             return false;

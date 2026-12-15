@@ -1458,7 +1458,7 @@ namespace FE::IO
         festd::vector<Path> changedDataFiles;
         for (const Path& file : m_changedArtifactFiles)
         {
-            const AssetID assetId = ArtifactStore::ParseMetaPath(festd::string_view{ file.data(), file.size() });
+            const AssetID assetId = ArtifactStore::ParseMetaPath(file);
             if (assetId.IsValid())
                 m_pendingReloads.insert(assetId);
             else

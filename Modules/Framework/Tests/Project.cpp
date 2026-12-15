@@ -50,6 +50,8 @@ namespace FE::Framework::Tests
 
     TEST_F(ProjectFiles, ResolvesPathsAgainstTheProjectFile)
     {
+        EXPECT_EQ(ResolveProjectPath("project.json", "Assets"), "Assets");
+
         const IO::Path path = m_directory / "Game/project.json";
         EXPECT_EQ(ResolveProjectPath(path, "Assets"), IO::NormalizePath(m_directory / "Game/Assets"));
         EXPECT_EQ(ResolveProjectPath(path, "../Shared/Assets"), IO::NormalizePath(m_directory / "Shared/Assets"));

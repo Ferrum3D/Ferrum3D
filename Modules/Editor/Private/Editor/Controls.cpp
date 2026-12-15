@@ -815,7 +815,7 @@ namespace FE::Editor
                     if (ImGui::Selectable(asset.m_name.c_str(), asset.m_id == current))
                         SetHandle(asset.m_id, current);
 
-                    ImGui::SetItemTooltip("%s", asset.m_path.AsBaseString().c_str());
+                    ImGui::SetItemTooltip("%s", asset.m_path.c_str());
                     ImGui::PopID();
                 }
 

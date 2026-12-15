@@ -143,6 +143,8 @@ namespace FE::IO
 
         // The parameters only reference the path, so it must outlive the iteration.
         const Path absolutePath = GetAbsolutePath(path);
+        if (absolutePath.empty())
+            return ResultCode::kInvalidArgument;
 
         Platform::DirectoryIterationParams params;
         params.m_path = absolutePath;
@@ -167,7 +169,10 @@ namespace FE::IO
         FE_PROFILER_ZONE_TEXT("%.*s", path.size(), path.data());
 
         const Path absolutePath = GetAbsolutePath(path);
-        const uint32_t rootSize = PathParser::GetRootSize(absolutePath.data(), absolutePath.size());
+        if (absolutePath.empty())
+            return ResultCode::kInvalidArgument;
+
+        const uint32_t rootSize = PathParser::GetAnchorSize(absolutePath.data(), absolutePath.size());
 
         ResultCode result = ResultCode::kSuccess;
         TraversePath(absolutePath, [rootSize, &result](const festd::string_view directory) {
@@ -180,6 +185,13 @@ namespace FE::IO
         });
 
         return result;
+    }
+
+
+    ResultCode Directory::CreateParent(const PathView file)
+    {
+        const PathView parent = file.parent_path();
+        return parent.empty() ? ResultCode::kSuccess : Create(parent);
     }
 
 

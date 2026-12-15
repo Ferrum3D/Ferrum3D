@@ -23,7 +23,7 @@ namespace
 
     void WriteShaderText(const IO::Path& path, const festd::string_view text)
     {
-        ASSERT_EQ(IO::Directory::Create(IO::PathView{ path }.parent_directory()), IO::ResultCode::kSuccess);
+        ASSERT_EQ(IO::Directory::CreateParent(path), IO::ResultCode::kSuccess);
 
         auto stream = IO::FileStream::Open(path, IO::OpenMode::kCreate);
         ASSERT_TRUE(stream);

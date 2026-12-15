@@ -12,214 +12,261 @@ namespace FE::IO
     }
 
 
-    struct PathView final
+    struct Path;
+    struct PathView;
+
+
+    //! Iterates the nonempty components after the root name and separators, including "." and "..".
+    struct PathComponents final
+    {
+        struct Iterator
+        {
+            const char* m_begin;
+            const char* m_end;
+            const char* m_limit;
+
+            [[nodiscard]] festd::string_view operator*() const
+            {
+                return { m_begin, m_end };
+            }
+
+            Iterator& operator++()
+            {
+                m_begin = PathParser::SkipSeparators(m_end, static_cast<uint32_t>(m_limit - m_end));
+                m_end = PathParser::SkipUntilSeparator(m_begin, static_cast<uint32_t>(m_limit - m_begin));
+                return *this;
+            }
+
+            bool operator==(const Iterator&) const = default;
+        };
+
+        festd::string_view m_relative;
+
+        [[nodiscard]] Iterator begin() const
+        {
+            const char* data = m_relative.data();
+            return { data, PathParser::SkipUntilSeparator(data, m_relative.size()), data + m_relative.size() };
+        }
+
+        [[nodiscard]] Iterator end() const
+        {
+            const char* limit = m_relative.data() + m_relative.size();
+            return { limit, limit, limit };
+        }
+    };
+
+
+    [[nodiscard]] inline bool IsAbsolutePath(const festd::string_view path)
+    {
+        return PathParser::ParseRoot(path.data(), path.size()).IsAbsolute();
+    }
+
+
+    [[nodiscard]] festd::string_view GetRootName(festd::string_view path);
+    [[nodiscard]] festd::string_view GetRootDirectory(festd::string_view path);
+    [[nodiscard]] PathView GetRootPath(festd::string_view path);
+    [[nodiscard]] PathView GetRelativePath(festd::string_view path);
+    [[nodiscard]] PathView GetParentPath(festd::string_view path);
+    [[nodiscard]] festd::string_view GetFilename(festd::string_view path);
+    [[nodiscard]] festd::string_view GetStem(festd::string_view path);
+    [[nodiscard]] festd::string_view GetExtension(festd::string_view path);
+
+
+    namespace Internal
+    {
+        template<class T>
+        struct PathQueries
+        {
+            [[nodiscard]] bool is_absolute() const
+            {
+                return IsAbsolutePath(Text());
+            }
+
+            [[nodiscard]] bool is_relative() const
+            {
+                return !is_absolute();
+            }
+
+            [[nodiscard]] bool has_root_name() const
+            {
+                return !root_name().empty();
+            }
+
+            [[nodiscard]] bool has_root_directory() const
+            {
+                return !root_directory().empty();
+            }
+
+            [[nodiscard]] bool has_root_path() const
+            {
+                return !root_path().empty();
+            }
+
+            [[nodiscard]] bool has_relative_path() const
+            {
+                return !relative_path().empty();
+            }
+
+            [[nodiscard]] bool has_filename() const
+            {
+                return !filename().empty();
+            }
+
+            [[nodiscard]] bool has_stem() const
+            {
+                return !stem().empty();
+            }
+
+            [[nodiscard]] bool has_extension() const
+            {
+                return !extension().empty();
+            }
+
+            [[nodiscard]] festd::string_view root_name() const
+            {
+                return GetRootName(Text());
+            }
+
+            [[nodiscard]] festd::string_view root_directory() const
+            {
+                return GetRootDirectory(Text());
+            }
+
+            [[nodiscard]] PathView root_path() const;
+            [[nodiscard]] PathView relative_path() const;
+
+            //! Ignore trailing separators and remove the last component. Roots are their own parent.
+            [[nodiscard]] PathView parent_path() const;
+
+            [[nodiscard]] festd::string_view filename() const
+            {
+                return GetFilename(Text());
+            }
+
+            [[nodiscard]] festd::string_view stem() const
+            {
+                return GetStem(Text());
+            }
+
+            [[nodiscard]] festd::string_view extension() const
+            {
+                return GetExtension(Text());
+            }
+
+            [[nodiscard]] PathComponents components() const
+            {
+                return { GetRelativePath(Text()) };
+            }
+
+        private:
+            [[nodiscard]] festd::string_view Text() const
+            {
+                return static_cast<const T&>(*this).view();
+            }
+        };
+    } // namespace Internal
+
+
+    //! Borrowed UTF-8 path. Queries return slices valid until the backing string changes.
+    struct PathView final : public Internal::PathQueries<PathView>
     {
         using Iter = FE::Internal::StrIterator;
 
         PathView() = default;
 
-        explicit PathView(const char* data)
+        PathView(const char* data)
+            : m_view(data)
         {
-            Parse(data);
         }
 
-        explicit PathView(const festd::string_view view)
+        PathView(const festd::string_view view)
+            : m_view(view)
         {
-            Parse(view);
         }
+
+        PathView(const Path& path);
+        PathView(Path&&) = delete;
 
         explicit PathView(const Env::Name name)
+            : m_view(name)
         {
-            Parse(festd::string_view(name));
+        }
+
+        [[nodiscard]] festd::string_view view() const
+        {
+            return m_view;
+        }
+
+        operator festd::string_view() const
+        {
+            return m_view;
         }
 
         [[nodiscard]] const char* data() const
         {
-            return m_data;
+            return m_view.data();
         }
 
         [[nodiscard]] uint32_t size() const
         {
-            return m_size;
+            return m_view.size();
         }
 
-        [[nodiscard]] bool has_root_name() const
+        [[nodiscard]] bool empty() const
         {
-            return m_rootNameSize > 0;
-        }
-
-        [[nodiscard]] bool has_root_directory() const
-        {
-            return m_hasRootDirectory;
-        }
-
-        [[nodiscard]] bool has_root_path() const
-        {
-            return m_hasRootDirectory || has_root_name();
-        }
-
-        [[nodiscard]] bool has_relative_path() const
-        {
-            return m_hasRelativePath;
-        }
-
-        [[nodiscard]] bool has_filename() const
-        {
-            return m_filenameSize > 0;
-        }
-
-        [[nodiscard]] bool has_stem() const
-        {
-            return m_filenameSize - m_extensionSize > 0;
-        }
-
-        [[nodiscard]] bool has_extension() const
-        {
-            return m_extensionSize > 0;
-        }
-
-        [[nodiscard]] bool is_absolute() const
-        {
-            return has_root_path();
-        }
-
-        [[nodiscard]] bool is_relative() const
-        {
-            return !has_root_path();
-        }
-
-        //! @brief The drive, e.g. "C:", or the server of a UNC path, e.g. "//server".
-        [[nodiscard]] festd::string_view root_name() const
-        {
-            return festd::string_view{ m_data, m_rootNameSize };
-        }
-
-        //! @brief The separator after the root name, as written in the path.
-        [[nodiscard]] festd::string_view root_directory() const
-        {
-            return m_hasRootDirectory ? festd::string_view{ m_data + m_rootNameSize, 1 } : festd::string_view{};
-        }
-
-        [[nodiscard]] festd::string_view root_path() const
-        {
-            return festd::string_view{ m_data, m_rootNameSize + (m_hasRootDirectory ? 1u : 0u) };
-        }
-
-        [[nodiscard]] festd::string_view parent_directory() const
-        {
-            return festd::string_view{ m_data, m_size - m_filenameSize - m_extensionSize };
-        }
-
-        [[nodiscard]] festd::string_view relative_path() const
-        {
-            if (!m_hasRelativePath)
-                return festd::string_view{};
-
-            const uint32_t rootSize = PathParser::GetRootSize(m_data, m_size);
-            return festd::string_view{ m_data + rootSize, m_size - rootSize };
-        }
-
-        [[nodiscard]] festd::string_view filename() const
-        {
-            const uint32_t fullFilenameSize = m_filenameSize + m_extensionSize;
-            return festd::string_view{ m_data + m_size - fullFilenameSize, fullFilenameSize };
-        }
-
-        [[nodiscard]] festd::string_view stem() const
-        {
-            const uint32_t fullFilenameSize = m_filenameSize + m_extensionSize;
-            return festd::string_view{ m_data + m_size - fullFilenameSize, m_filenameSize };
-        }
-
-        [[nodiscard]] festd::string_view extension() const
-        {
-            return festd::string_view{ m_data + m_size - m_extensionSize, m_extensionSize };
-        }
-
-        [[nodiscard]] explicit operator festd::string_view() const
-        {
-            return festd::string_view{ m_data, m_size };
+            return m_view.empty();
         }
 
         [[nodiscard]] Iter begin() const
         {
-            return Iter{ m_data };
+            return m_view.begin();
         }
 
         [[nodiscard]] Iter end() const
         {
-            return Iter{ m_data + m_size };
+            return m_view.end();
         }
 
-        std::strong_ordering operator<=>(const PathView& other) const
+        bool operator==(const festd::string_view other) const
         {
-            const festd::string_view lhs{ *this };
-            const festd::string_view rhs{ other };
-            return lhs <=> rhs;
+            return m_view == other;
+        }
+
+        std::strong_ordering operator<=>(const festd::string_view other) const
+        {
+            return m_view <=> other;
         }
 
     private:
-        void Parse(const festd::string_view view)
-        {
-            m_data = view.data();
-            m_size = view.size();
-
-            const char* afterRoot = PathParser::SkipPathRoot(m_data, m_size);
-            const char* relativeStart = PathParser::SkipSeparators(afterRoot, m_size - static_cast<uint32_t>(afterRoot - m_data));
-            m_rootNameSize = static_cast<uint32_t>(afterRoot - m_data);
-            m_hasRootDirectory = relativeStart > afterRoot;
-            m_hasRelativePath = m_data + m_size > relativeStart;
-
-            const auto reverseLastSeparatorIter = eastl::find_if(view.rbegin(), view.rend(), [](const int32_t codepoint) {
-                return PathParser::IsPathSeparator(codepoint);
-            });
-
-            const auto lastSeparatorIter = reverseLastSeparatorIter.base();
-
-            auto dotIter = lastSeparatorIter;
-            if (dotIter != view.end())
-            {
-                while (true)
-                {
-                    auto afterDot = dotIter;
-                    ++afterDot;
-
-                    const auto newDotIter = eastl::find_if(afterDot, view.end(), [](const int32_t codepoint) {
-                        return codepoint == '.';
-                    });
-
-                    if (newDotIter == view.end())
-                        break;
-
-                    dotIter = newDotIter;
-                }
-            }
-
-            if (dotIter == lastSeparatorIter)
-            {
-                m_extensionSize = 0;
-                m_filenameSize = static_cast<uint32_t>(view.end().m_iter - dotIter.m_iter);
-            }
-            else
-            {
-                m_extensionSize = static_cast<uint32_t>(view.end().m_iter - dotIter.m_iter);
-                m_filenameSize = static_cast<uint32_t>(dotIter.m_iter - lastSeparatorIter.m_iter);
-            }
-        }
-
-        const char* m_data = nullptr;
-        uint32_t m_size = 0;
-
-        uint32_t m_filenameSize : 10;
-        uint32_t m_extensionSize : 10;
-        uint32_t m_rootNameSize : 10;
-        uint32_t m_hasRootDirectory : 1;
-        uint32_t m_hasRelativePath : 1;
+        festd::string_view m_view;
     };
 
 
+    template<class T>
+    inline PathView Internal::PathQueries<T>::root_path() const
+    {
+        return GetRootPath(Text());
+    }
+
+
+    template<class T>
+    inline PathView Internal::PathQueries<T>::relative_path() const
+    {
+        return GetRelativePath(Text());
+    }
+
+
+    template<class T>
+    inline PathView Internal::PathQueries<T>::parent_path() const
+    {
+        return GetParentPath(Text());
+    }
+
+
     //! @brief Represents a file system path.
-    struct Path final : private Internal::PathBase
+    struct Path final
+        : private Internal::PathBase
+        , public Internal::PathQueries<Path>
     {
         using Iter = FE::Internal::StrIterator;
 
@@ -241,6 +288,7 @@ namespace FE::IO
         using Base::find_first_of;
         using Base::find_last_of;
 
+        using Base::c_str;
         using Base::data;
         using Base::empty;
         using Base::length;
@@ -251,8 +299,13 @@ namespace FE::IO
 
         Path() = default;
 
-        Path(const char* str, const uint32_t size = 0)
-            : Base(str, size ? size : ASCII::Length(str))
+        Path(const char* str)
+            : Base(str, ASCII::Length(str))
+        {
+        }
+
+        Path(const char* str, const uint32_t size)
+            : Base(str, size)
         {
         }
 
@@ -270,10 +323,21 @@ namespace FE::IO
 
         operator festd::string_view() const
         {
-            return festd::string_view{ data(), size() };
+            return view();
         }
 
-        //! @brief Append a path segment after a separator; an absolute segment replaces the path. append adds plain text.
+        [[nodiscard]] festd::string_view view() const
+        {
+            return { data(), size() };
+        }
+
+        void remove_extension();
+        void replace_extension(festd::string_view extension);
+        void remove_filename();
+        void replace_filename(festd::string_view filename);
+        void remove_trailing_separators();
+
+        //! Append a path segment after a separator. A root name or leading separator replaces the path.
         void append_path(festd::string_view path);
 
         Base& AsBaseString()
@@ -288,24 +352,9 @@ namespace FE::IO
     };
 
 
-    inline void Path::append_path(const festd::string_view path)
+    inline PathView::PathView(const Path& path)
+        : m_view(path.view())
     {
-        if (empty() || path.empty())
-            return;
-
-        if (PathParser::IsAbsolutePath(path.data(), path.size()))
-        {
-            assign(path.data(), path.size());
-            return;
-        }
-
-        const char lastByte = data()[size() - 1];
-        if (!PathParser::IsPathSeparator(lastByte))
-            push_back('/');
-
-        const char* appendData = PathParser::SkipSeparators(path.data(), path.size());
-        const uint32_t skippedBytesCount = static_cast<uint32_t>(appendData - path.data());
-        append(appendData, path.size() - skippedBytesCount);
     }
 
 
@@ -316,11 +365,10 @@ namespace FE::IO
     }
 
 
-    inline Path operator/(const Path& lhs, const festd::string_view rhs)
+    inline Path operator/(Path lhs, const festd::string_view rhs)
     {
-        Path result = lhs;
-        result /= rhs;
-        return result;
+        lhs /= rhs;
+        return lhs;
     }
 
 
@@ -335,7 +383,7 @@ namespace FE::IO
         const char* data = path.data();
         const uint32_t size = path.size();
 
-        uint32_t end = PathParser::GetRootSize(data, size);
+        uint32_t end = PathParser::GetAnchorSize(data, size);
         if (end > 0 && !func(festd::string_view{ data, end }))
             return;
 
@@ -362,7 +410,7 @@ namespace FE::IO
     void TraversePathUpwards(const festd::string_view path, const TFunc& func)
     {
         const char* data = path.data();
-        const uint32_t rootSize = PathParser::GetRootSize(data, path.size());
+        const uint32_t rootSize = PathParser::GetAnchorSize(data, path.size());
 
         uint32_t size = path.size();
         while (size > 0)
@@ -379,7 +427,32 @@ namespace FE::IO
     }
 
 
-    //! @brief Get absolute path given a relative one.
+    enum class PathComparison : uint8_t
+    {
+        kExact,
+        kCaseInsensitiveASCII,
+        kPlatform,
+    };
+
+
+    //! Lexical comparisons on normalized paths. Both separator spellings are equivalent.
+    //! Platform comparison folds ASCII case on Windows. No filesystem links are resolved.
+    [[nodiscard]] bool IsSamePath(PathView lhs, PathView rhs, PathComparison comparison = PathComparison::kPlatform);
+    [[nodiscard]] bool IsDescendantOf(PathView path, PathView directory, PathComparison comparison = PathComparison::kPlatform);
+    [[nodiscard]] bool IsSameOrDescendantOf(PathView path,
+                                            PathView directory,
+                                            PathComparison comparison = PathComparison::kPlatform);
+
+    //! Return the suffix of a strict descendant, borrowed from path.
+    [[nodiscard]] bool TryGetRelativePath(PathView path,
+                                          PathView directory,
+                                          festd::string_view & result,
+                                          PathComparison comparison = PathComparison::kPlatform);
+
+    //! A drive-relative path requires a base on the same drive. Otherwise resolution returns an empty path.
+    [[nodiscard]] Path ResolvePath(festd::string_view base, festd::string_view path);
+
+    //! @brief Resolve against the working directory and normalize. A different drive without a root directory returns empty.
     Path GetAbsolutePath(festd::string_view path);
 
 

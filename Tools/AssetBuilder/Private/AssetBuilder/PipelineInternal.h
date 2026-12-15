@@ -57,7 +57,6 @@ namespace FE::AssetBuilder::Internal
     //! (relative path, contents) pairs in the AppendLogicalInput format.
     bool ReadDirectoryInputs(const IO::Path& directory, festd::span<const festd::string> extensions,
                              festd::vector<std::byte>& result);
-    bool PathsHaveEqualPrefix(festd::string_view lhs, festd::string_view rhs);
     bool MakeSourceReference(const IO::Path& sourceRoot, const IO::Path& sourcePath, IO::Path& result);
     bool FindSourceRoot(const IO::Path& sourcePath, IO::Path& result);
     bool ResolveSourceReference(const IO::Path& sourceRoot, const IO::Path& reference, IO::Path& result);

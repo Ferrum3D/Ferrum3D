@@ -9,7 +9,7 @@ namespace FE::AssetBuilder
     bool ImportAsset(const ImportAssetSettings& settings)
     {
         const IO::Path assetFilePath = IO::GetAbsolutePath(settings.m_outputFile);
-        if (IO::PathView(assetFilePath).extension() != ".asset")
+        if (assetFilePath.extension() != ".asset")
         {
             Logger::LogError("Import output '{}' is not an .asset file", assetFilePath);
             return false;
@@ -44,16 +44,16 @@ namespace FE::AssetBuilder
             return false;
         }
 
-        const IO::PathView sourceView(sourcePath);
-        if (sourceView.extension() == ".gltf" || sourceView.extension() == ".glb")
+        const festd::string_view extension = sourcePath.extension();
+        if (extension == ".gltf" || extension == ".glb")
             return ImportModel(sourcePath, sourceReference, sourceRoot, assetFilePath);
-        if (sourceView.extension() == ".dds")
+        if (extension == ".dds")
             return ImportTexture(sourcePath, sourceReference, assetFilePath);
-        if (sourceView.extension() == ".ttf" || sourceView.extension() == ".otf")
+        if (extension == ".ttf" || extension == ".otf")
             return ImportFont(sourcePath, sourceReference, assetFilePath);
-        if (sourceView.extension() == ".luau" && sourceView.stem().ends_with(".mat"))
+        if (extension == ".luau" && sourcePath.stem().ends_with(".mat"))
             return ImportMaterial(sourcePath, sourceReference, assetFilePath);
-        if (sourceView.extension() == ".luau" && sourceView.stem().ends_with(".matinst"))
+        if (extension == ".luau" && sourcePath.stem().ends_with(".matinst"))
             return ImportMaterialInstance(sourcePath, sourceReference, assetFilePath);
 
         Logger::LogError("Unsupported source '{}'. Expected .gltf, .glb, .dds, .ttf, .otf, .mat.luau, or .matinst.luau",

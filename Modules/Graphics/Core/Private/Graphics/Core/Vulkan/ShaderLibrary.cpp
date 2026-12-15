@@ -181,11 +181,9 @@ namespace FE::Graphics::Vulkan
         Memory::FiberTempAllocator temp;
         const auto definesList = Core::SplitDefines(shaderInfo.m_defines, &temp);
 
-        const IO::PathView pathView{ shaderInfo.m_name };
-
         Core::ShaderCompilerArgs args;
         args.m_shaderName = shaderInfo.m_name;
-        args.m_stage = Core::GetShaderStageFromName(pathView.stem());
+        args.m_stage = Core::GetShaderStageFromName(IO::GetStem(festd::string_view{ shaderInfo.m_name }));
         args.m_defines = definesList;
 
         Core::ShaderCompilerResult result = m_shaderCompiler->CompileShader(args);

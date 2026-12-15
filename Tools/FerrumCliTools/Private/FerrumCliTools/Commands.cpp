@@ -143,22 +143,6 @@ namespace FE::FerrumCli
         };
 
 
-        //! Paths are compared normalized and absolute; Windows paths ignore case.
-        [[nodiscard]] bool IsSamePath(const festd::string_view lhs, const festd::string_view rhs)
-        {
-            if (lhs.size() != rhs.size())
-                return false;
-
-            for (uint32_t index = 0; index < lhs.size(); ++index)
-            {
-                if (ASCII::ToLower(lhs.byte_at(index)) != ASCII::ToLower(rhs.byte_at(index)))
-                    return false;
-            }
-
-            return true;
-        }
-
-
         [[nodiscard]] bool IsProcessRunning(const uint32_t processID)
         {
             const HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, processID);
@@ -199,7 +183,7 @@ namespace FE::FerrumCli
                 }
 
                 const bool isOtherProcess = processID != 0 && info.m_processID != processID;
-                if (isOtherProcess || !IsSamePath(festd::string_view{ info.m_projectFile }, projectFile))
+                if (isOtherProcess || !IO::IsSamePath(festd::string_view{ info.m_projectFile }, projectFile))
                     continue;
 
                 instance.m_pipeName = std::move(info.m_pipeName);
@@ -415,16 +399,15 @@ namespace FE::FerrumCli
         //! @brief The index of the asset defined by a file in the depots.
         bool FindDepotAsset(const AssetBuilder::AssetDepot& depot, const festd::string_view assetFile, uint32_t& result)
         {
-            const IO::Path path = IO::NormalizePath(IO::GetAbsolutePath(assetFile));
+            const IO::Path path = IO::GetAbsolutePath(assetFile);
             festd::vector<uint32_t> assets;
-            if (depot.IsDefinitionPath(festd::string_view{ path.data(), path.size() }))
+            if (depot.IsDefinitionPath(path))
                 depot.FindAffectedAssets(festd::span{ &path, 1 }, assets);
 
             for (const uint32_t asset : assets)
             {
                 const IO::Path& definition = depot.GetAssets()[asset].m_assetFile;
-                if (IsSamePath(festd::string_view{ definition.data(), definition.size() },
-                               festd::string_view{ path.data(), path.size() }))
+                if (IO::IsSamePath(definition, path))
                 {
                     result = asset;
                     return true;
@@ -473,11 +456,8 @@ namespace FE::FerrumCli
         }
         else if (hasSourceAsset)
         {
-            const IO::PathView sourcePath(m_asset.Get());
-            outputPath = sourcePath.parent_directory();
-            IO::Path outputName(sourcePath.stem());
-            outputName.append(".asset");
-            outputPath /= outputName;
+            outputPath = m_asset.Get();
+            outputPath.replace_extension(".asset");
         }
         else
         {
@@ -689,7 +669,7 @@ namespace FE::FerrumCli
         }
 
         // Editors of other projects can share the instance directory, so the project file identifies the editor.
-        const IO::Path projectFile = IO::NormalizePath(IO::GetAbsolutePath(m_project.Get()));
+        const IO::Path projectFile = IO::GetAbsolutePath(m_project.Get());
         const IO::Path instanceDirectory = IO::Directory::GetExecutableDirectory() / kMcpInstanceDirectory;
         McpInstance instance;
         if (!FindMcpInstance(instanceDirectory, projectFile, 0, instance))

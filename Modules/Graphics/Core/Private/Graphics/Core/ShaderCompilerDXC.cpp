@@ -373,8 +373,7 @@ namespace FE::Graphics::Core
         festd::pmr::vector<LPCWSTR> compilerArgs{ &temp };
         compilerArgs.reserve(32);
 
-        const IO::PathView shaderName{ args.m_shaderName };
-        const festd::string_view shaderFilename = shaderName.filename();
+        const festd::string_view shaderFilename = IO::GetFilename(festd::string_view{ args.m_shaderName });
         const Str::Utf8ToUtf16 shaderNameUtf16{ shaderFilename.data(), shaderFilename.size(), &temp };
         compilerArgs.push_back(shaderNameUtf16.ToWideString());
 

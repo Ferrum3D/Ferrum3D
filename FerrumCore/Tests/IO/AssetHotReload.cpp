@@ -32,7 +32,7 @@ namespace FE::IO::Tests
 
         void WriteBytes(const Path& path, const festd::span<const std::byte> bytes)
         {
-            ASSERT_EQ(Directory::Create(PathView{ path }.parent_directory()), ResultCode::kSuccess);
+            ASSERT_EQ(Directory::CreateParent(path), ResultCode::kSuccess);
 
             auto stream = FileStream::Open(path, OpenMode::kCreate);
             ASSERT_TRUE(stream);

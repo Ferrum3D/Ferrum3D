@@ -27,7 +27,6 @@ namespace FE::IO::Async
 
         void SetSource(const ResolvedDataSource& resolvedDataSource);
         void SetSource(festd::string_view filePath, size_t fileSize = 0);
-        void SetSource(const PathView& filePath, size_t fileSize = 0);
 
         void Read(void* destination, size_t destinationSize, size_t sourceOffset = 0);
         void Read(void* destination, size_t destinationSize, size_t compressedSize, Compression::Method compressionMethod,

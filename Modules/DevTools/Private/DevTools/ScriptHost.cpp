@@ -1218,8 +1218,7 @@ declare function transaction(label: string, body: () -> ()): ()
 
     Scripting::ScriptID ScriptHost::RunFile(const festd::string_view path, festd::string& error)
     {
-        const IO::PathView view{ path };
-        const festd::string name{ view.stem() };
+        const festd::string name{ IO::GetStem(path) };
 
         ScriptRunOptions options;
         options.m_name = name;

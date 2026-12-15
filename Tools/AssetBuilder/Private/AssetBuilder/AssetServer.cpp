@@ -57,13 +57,6 @@ namespace FE::AssetBuilder
         {
             return GetBuildDirectory(outputDirectory) / "server/state.json";
         }
-
-
-        bool IsPathInside(const festd::string_view path, const festd::string_view directory)
-        {
-            return path.size() > directory.size() && PathsHaveEqualPrefix(path, directory)
-                && path.byte_at(directory.size()) == '/';
-        }
     } // namespace
 
 
@@ -203,10 +196,9 @@ namespace FE::AssetBuilder
 
     void AssetServer::Impl::AddChange(IO::Path&& path)
     {
-        const festd::string_view pathView{ path.data(), path.size() };
         for (const IO::Path& ignored : m_ignoredDirectories)
         {
-            if (IsPathInside(pathView, festd::string_view{ ignored.data(), ignored.size() }))
+            if (IO::IsDescendantOf(path, ignored))
                 return;
         }
 
@@ -229,7 +221,7 @@ namespace FE::AssetBuilder
 
         bool areDefinitionsChanged = m_needsFullBuild;
         for (const IO::Path& change : changes)
-            areDefinitionsChanged |= m_depot.IsDefinitionPath(festd::string_view{ change.data(), change.size() });
+            areDefinitionsChanged |= m_depot.IsDefinitionPath(change);
 
         if (areDefinitionsChanged)
         {
@@ -388,7 +380,7 @@ namespace FE::AssetBuilder
     {
         m_impl = Memory::DefaultNew<Impl>();
         m_impl->m_settings = settings;
-        m_impl->m_outputDirectory = IO::NormalizePath(IO::GetAbsolutePath(settings.m_depot.m_outputDirectory));
+        m_impl->m_outputDirectory = IO::GetAbsolutePath(settings.m_depot.m_outputDirectory);
         m_impl->m_ignoredDirectories.push_back(m_impl->m_outputDirectory / "artifacts");
         m_impl->m_ignoredDirectories.push_back(GetBuildDirectory(m_impl->m_outputDirectory));
     }

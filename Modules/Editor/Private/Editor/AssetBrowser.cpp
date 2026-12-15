@@ -47,7 +47,7 @@ namespace FE::Editor
                     AddEntry(m_assets,
                              product.m_assetId,
                              product.m_assetTypeId,
-                             Fmt::Format("{} / {}", IO::PathView(path).stem(), product.m_name),
+                             Fmt::Format("{} / {}", path.stem(), product.m_name),
                              path);
                 }
             }

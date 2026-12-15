@@ -161,8 +161,8 @@ namespace FE::AssetBuilder
 
     festd::string GetAssetServerPipeName(const IO::Path& outputDirectory)
     {
-        const IO::Path normalizedOutput = IO::NormalizePath(IO::GetAbsolutePath(outputDirectory));
-        const uint64_t key = HashPathKey(festd::string_view{ normalizedOutput.data(), normalizedOutput.size() });
+        const IO::Path normalizedOutput = IO::GetAbsolutePath(outputDirectory);
+        const uint64_t key = HashPathKey(normalizedOutput);
 
         festd::string name{ "\\\\.\\pipe\\ferrum-asset-server-" };
         constexpr const char* kDigits = "0123456789abcdef";

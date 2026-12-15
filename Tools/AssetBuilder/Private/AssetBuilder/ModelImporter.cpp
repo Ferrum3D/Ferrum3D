@@ -377,8 +377,8 @@ namespace FE::AssetBuilder
                 },
                 nullptr);
 
-            m_sourceDirectory = IO::PathView(sourcePath).parent_directory();
-            if (IO::PathView(sourcePath).extension() == ".gltf")
+            m_sourceDirectory = sourcePath.parent_path();
+            if (sourcePath.extension() == ".gltf")
             {
                 return m_loader.LoadASCIIFromString(&m_model,
                                                     &m_error,
@@ -431,7 +431,7 @@ namespace FE::AssetBuilder
                     continue;
 
                 const tinygltf::Image& image = m_model.images[texture.source];
-                if (image.uri.empty() || IO::PathView(image.uri.c_str()).extension() != ".dds")
+                if (image.uri.empty() || IO::GetExtension(image.uri.c_str()) != ".dds")
                     continue;
 
                 const IO::Path texturePath = IO::GetAbsolutePath(m_sourceDirectory / festd::string_view(image.uri.c_str()));
