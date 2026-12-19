@@ -6,22 +6,6 @@
 
 namespace FE
 {
-    namespace
-    {
-        IO::Path MakePlatformPreferred(const festd::string_view path)
-        {
-            IO::Path result{ path };
-            for (uint32_t i = 0; i < result.size(); ++i)
-            {
-                if (result.byte_at(i) == '/')
-                    *(result.data() + i) = '\\';
-            }
-
-            return result;
-        }
-    } // namespace
-
-
     IO::Path Platform::GetCurrentDirectory()
     {
         FE_PROFILER_ZONE();
@@ -67,7 +51,7 @@ namespace FE
     }
 
 
-    IO::ResultCode Platform::IterateDirectoryRecursively(const DirectoryIterationParams& params)
+    IO::ResultCode Platform::IterateDirectory(const DirectoryIterationParams& params)
     {
         festd::inline_vector<IO::Path, 4> directoryStack;
         directoryStack.push_back(params.m_path);
@@ -79,7 +63,7 @@ namespace FE
             const IO::Path currentDirectory = directoryStack.back();
             directoryStack.pop_back();
 
-            const IO::Path fullPattern = MakePlatformPreferred(currentDirectory / "*");
+            const IO::Path fullPattern = IO::MakeNativePath(currentDirectory / "*");
             const Str::Utf8ToUtf16 widePattern{ fullPattern.data(), fullPattern.size() };
 
             WIN32_FIND_DATAW findFileData;
@@ -119,7 +103,7 @@ namespace FE
                 if (!params.m_callback(params.m_callbackData, entry))
                     return IO::ResultCode::kCanceled;
 
-                if (Bit::AllSet(attributeFlags, IO::FileAttributeFlags::kDirectory))
+                if (params.m_isRecursive && Bit::AllSet(attributeFlags, IO::FileAttributeFlags::kDirectory))
                     directoryStack.push_back(fullFilename);
             }
             while (FindNextFileW(hFile, &findFileData));

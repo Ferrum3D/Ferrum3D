@@ -439,14 +439,11 @@ namespace FE::IO
     //! Platform comparison folds ASCII case on Windows. No filesystem links are resolved.
     [[nodiscard]] bool IsSamePath(PathView lhs, PathView rhs, PathComparison comparison = PathComparison::kPlatform);
     [[nodiscard]] bool IsDescendantOf(PathView path, PathView directory, PathComparison comparison = PathComparison::kPlatform);
-    [[nodiscard]] bool IsSameOrDescendantOf(PathView path,
-                                            PathView directory,
+    [[nodiscard]] bool IsSameOrDescendantOf(PathView path, PathView directory,
                                             PathComparison comparison = PathComparison::kPlatform);
 
     //! Return the suffix of a strict descendant, borrowed from path.
-    [[nodiscard]] bool TryGetRelativePath(PathView path,
-                                          PathView directory,
-                                          festd::string_view & result,
+    [[nodiscard]] bool TryGetRelativePath(PathView path, PathView directory, festd::string_view& result,
                                           PathComparison comparison = PathComparison::kPlatform);
 
     //! A drive-relative path requires a base on the same drive. Otherwise resolution returns an empty path.
@@ -458,6 +455,12 @@ namespace FE::IO
 
     //! @brief Collapse relative directories like '..', and replace all backslashes with forward slashes.
     Path NormalizePath(festd::string_view path);
+
+
+    //! @brief Replace separators with the preferred separator of the platform: backslashes on Windows, unchanged elsewhere.
+    //!
+    //! Engine paths use forward slashes; use this only for operating system APIs that require native separators.
+    Path MakeNativePath(festd::string_view path);
 
 
     namespace Directory

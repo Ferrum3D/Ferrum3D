@@ -71,10 +71,17 @@ namespace FE::IO
         kInvalidArgument = -14,    //!< Argument value has not been accepted.
         kInvalidFormat = -15,      //!< Invalid file format.
         kDecompressionError = -16, //!< Decompression failed.
+        kBusy = -17,               //!< Resource is busy.
+        kBrokenPipe = -18,         //!< The other end of a pipe has closed.
+        kTimedOut = -19,           //!< Operation timed out.
         kUnknownError = kDefaultErrorCode<ResultCode>,
     };
 
     festd::string_view GetResultDesc(ResultCode code);
+
+
+    //! Timeout that never elapses.
+    inline constexpr uint32_t kInfiniteTimeout = Constants::kMaxValue<uint32_t>;
 
 
     //! @brief I/O operation priority.
@@ -371,6 +378,15 @@ namespace FE::IO
 
         //! @brief Delete an empty directory. Missing directories are treated as successfully deleted.
         ResultCode Delete(festd::string_view path);
+
+        //! @brief Iterate over the entries of a directory without descending into subdirectories.
+        //!
+        //! @param path    Path to the directory to iterate over.
+        //! @param pattern Wildcard pattern that files must match; subdirectories are always visited.
+        //! @param f       The function to be called for each directory entry; returning false stops the iteration.
+        ResultCode Traverse(festd::string_view path, festd::string_view pattern,
+                            const festd::fixed_function<48, bool(const DirectoryEntry&)>& f);
+
 
         //! @brief Iterate over a directory recursively.
         //!

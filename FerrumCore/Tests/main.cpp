@@ -1,6 +1,7 @@
 ﻿#include <Core/Base/Platform.h>
 #include <Core/Env/Environment.h>
 #include <Core/Jobs/Jobs.h>
+#include <Env/ProcessChild.h>
 #include <gtest/gtest.h>
 
 using namespace FE;
@@ -12,6 +13,13 @@ int main(int argc, char** argv)
     Env::ApplicationInfo appInfo;
     appInfo.m_name = "FerrumCoreTests";
     Env::Init(appInfo, argc, const_cast<const char**>(argv));
+
+    if (argc >= 2 && strcmp(argv[1], Env::Tests::kProcessChildFlag) == 0)
+    {
+        const int32_t childExitCode = Env::Tests::RunProcessChild(argc - 2, argv + 2);
+        Env::Shutdown();
+        return childExitCode;
+    }
 
     if (Platform::IsDebuggerPresent())
     {

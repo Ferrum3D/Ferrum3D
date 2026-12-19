@@ -21,6 +21,11 @@ namespace FE::Platform
             MultiByteToWideChar(CP_UTF8, 0, str.data(), str.size(), m_value.data(), m_value.size());
         }
 
+        [[nodiscard]] WCHAR* data()
+        {
+            return m_value.data();
+        }
+
         [[nodiscard]] const WCHAR* data() const
         {
             return m_value.data();
@@ -151,6 +156,16 @@ namespace FE::Platform
             return IO::ResultCode::kInvalidSeek;
         case ERROR_NOT_SUPPORTED:
             return IO::ResultCode::kNotSupported;
+        case ERROR_PIPE_BUSY:
+            return IO::ResultCode::kBusy;
+        case ERROR_BROKEN_PIPE:
+        case ERROR_NO_DATA:
+        case ERROR_PIPE_NOT_CONNECTED:
+            return IO::ResultCode::kBrokenPipe;
+        case ERROR_OPERATION_ABORTED:
+            return IO::ResultCode::kCanceled;
+        case ERROR_SEM_TIMEOUT:
+            return IO::ResultCode::kTimedOut;
         default:
             return IO::ResultCode::kUnknownError;
         }

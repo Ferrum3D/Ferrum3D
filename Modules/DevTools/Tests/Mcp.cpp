@@ -1,3 +1,5 @@
+#include <Core/Env/Process.h>
+#include <Core/IO/Pipe.h>
 #include <DevTools/McpServer.h>
 #include <GameFramework/Components/TransformComponents.h>
 #include <gtest/gtest.h>
@@ -66,6 +68,73 @@ namespace
     {
         return text.find(part) != text.end();
     }
+
+
+    struct McpPipeFixture : McpFixture
+    {
+        IO::Path m_instanceDirectory = IO::GetAbsolutePath("mcp-transport-test.ferrum-test-dir");
+        McpServer m_pipeServer{ m_scripts, McpServerDesc{ .m_instanceDirectory = m_instanceDirectory, .m_log = &m_log } };
+        McpInstanceInfo m_instance;
+
+        void SetUp() override
+        {
+            McpFixture::SetUp();
+
+            festd::string error;
+            ASSERT_TRUE(m_pipeServer.Start(error)) << error.c_str();
+
+            const IO::Path instanceFile = m_instanceDirectory / Fmt::FixedFormat("{}.json", Env::GetCurrentProcessID());
+            ASSERT_TRUE(McpServer::ReadInstanceFile(instanceFile, m_instance));
+            EXPECT_EQ(festd::string_view{ m_instance.m_pipeName }, m_pipeServer.GetPipeName());
+        }
+
+        void TearDown() override
+        {
+            m_pipeServer.Stop();
+            IO::Directory::Delete(m_instanceDirectory);
+            McpFixture::TearDown();
+        }
+
+        void Connect(IO::Pipe& client, const festd::string_view token)
+        {
+            ASSERT_EQ(IO::Pipe::Connect(m_instance.m_pipeName, IO::OpenMode::kReadWrite, client, 5000), IO::ResultCode::kSuccess);
+            Send(client, token);
+        }
+
+        static void Send(IO::Pipe& client, const festd::string_view line)
+        {
+            const festd::string message = Fmt::Format("{}\n", line);
+            ASSERT_EQ(client.Write(message.data(), message.size(), 5000), IO::ResultCode::kSuccess);
+        }
+
+        //! Handle messages on this thread until the client receives a line; empty when the server closed the connection.
+        festd::string ReceiveLine(IO::Pipe& client)
+        {
+            festd::string received;
+            for (uint32_t attempt = 0; attempt < 250; ++attempt)
+            {
+                m_pipeServer.Process();
+
+                char byte = 0;
+                size_t bytesRead = 0;
+                const IO::ResultCode result = client.Read(&byte, 1, bytesRead, 20);
+                if (result == IO::ResultCode::kTimedOut)
+                    continue;
+
+                if (result != IO::ResultCode::kSuccess || bytesRead == 0)
+                    return {};
+
+                if (byte == '\n')
+                    return received;
+
+                received.push_back(byte);
+                attempt = 0;
+            }
+
+            ADD_FAILURE() << "The server did not reply in time";
+            return {};
+        }
+    };
 } // namespace
 
 
@@ -158,4 +227,41 @@ TEST_F(McpFixture, ReadsTheLog)
 
     const festd::string screenshot = CallTool("screenshot", "{}");
     EXPECT_TRUE(Contains(screenshot, R"("isError":true)")) << "Without a host there is nothing to capture";
+}
+
+
+TEST_F(McpPipeFixture, ServesAuthenticatedClientsOverThePipe)
+{
+    constexpr festd::string_view kInitialize =
+        R"({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{}}})";
+
+    {
+        IO::Pipe client;
+        Connect(client, m_instance.m_token);
+        Send(client, kInitialize);
+        const festd::string reply = ReceiveLine(client);
+        EXPECT_TRUE(Contains(reply, R"("id":1)")) << reply.c_str();
+        EXPECT_TRUE(Contains(reply, R"("serverInfo":{"name":"ferrum")")) << reply.c_str();
+    }
+
+    // A client without the token is disconnected without a reply.
+    {
+        IO::Pipe client;
+        Connect(client, "not the token");
+        Send(client, kInitialize);
+        EXPECT_TRUE(ReceiveLine(client).empty());
+    }
+
+    // The server stops without waiting for a connected client.
+    IO::Pipe client;
+    Connect(client, m_instance.m_token);
+    Send(client, R"({"jsonrpc":"2.0","id":"list","method":"tools/list"})");
+    const festd::string tools = ReceiveLine(client);
+    EXPECT_TRUE(Contains(tools, R"("id":"list")")) << tools.c_str();
+
+    m_pipeServer.Stop();
+    char byte = 0;
+    size_t bytesRead = 0;
+    EXPECT_EQ(client.Read(&byte, 1, bytesRead, 5000), IO::ResultCode::kSuccess);
+    EXPECT_EQ(bytesRead, 0u);
 }

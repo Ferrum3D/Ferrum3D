@@ -7,11 +7,12 @@
 #include <AssetBuilder/AssetServer.h>
 #include <AssetBuilder/Reflection.gen.h>
 #include <AssetBuilder/ShaderProcessor.h>
-#include <Core/Base/PlatformInclude.h>
+#include <Core/Env/Interrupt.h>
+#include <Core/Env/Process.h>
 #include <Core/IO/BaseIO.h>
 #include <Core/IO/FileStream.h>
+#include <Core/IO/Pipe.h>
 #include <Core/Logging/Logger.h>
-#include <Core/Strings/Encoding.h>
 #include <Core/Threading/Thread.h>
 #include <DevTools/DevClient.h>
 #include <DevTools/McpServer.h>
@@ -23,23 +24,13 @@ namespace FE::FerrumCli
     {
         //! Interval between polls of a running asset server.
         constexpr uint32_t kServerPollMilliseconds = 50;
+        //! A serving asset server accepts status clients when it polls.
+        constexpr uint32_t kStatusConnectMilliseconds = 1000;
         //! Directory of MCP instance files, relative to the executable, which games, editors and `ferrum mcp` share.
         constexpr festd::string_view kMcpInstanceDirectory = ".ferrum/instances";
         constexpr uint32_t kMcpLaunchPollMilliseconds = 250;
         //! Three minutes, for a first launch that compiles shaders.
         constexpr uint32_t kMcpLaunchAttempts = 720;
-
-        std::atomic<bool> GStopRequested = false;
-
-
-        BOOL WINAPI HandleConsoleControl(const DWORD controlType)
-        {
-            if (controlType != CTRL_C_EVENT && controlType != CTRL_BREAK_EVENT && controlType != CTRL_CLOSE_EVENT)
-                return FALSE;
-
-            GStopRequested.store(true);
-            return TRUE;
-        }
 
 
         void ParseDepotList(const festd::string_view list, festd::vector<IO::Path>& directories)
@@ -153,125 +144,94 @@ namespace FE::FerrumCli
         {
             festd::string m_pipeName;
             festd::string m_token;
-            uint32_t m_processID = 0;
+            Env::ProcessID m_processID = 0;
         };
 
 
-        [[nodiscard]] bool IsProcessRunning(const uint32_t processID)
+        struct McpInstanceSearch final
         {
-            const HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, processID);
-            if (process == nullptr)
-                return false;
+            festd::string_view m_projectFile;
+            Env::ProcessID m_processID = 0;
+            McpInstance& m_result;
+            bool m_isFound = false;
+        };
 
-            const bool isRunning = WaitForSingleObject(process, 0) == WAIT_TIMEOUT;
-            CloseHandle(process);
-            return isRunning;
+
+        //! @brief Take the instance file if it belongs to the search; returns false to stop at a match.
+        bool CheckMcpInstanceFile(const IO::DirectoryEntry& entry, McpInstanceSearch& search)
+        {
+            if (Bit::AnySet(entry.m_attributes, IO::FileAttributeFlags::kDirectory))
+                return true;
+
+            const IO::Path file{ entry.m_path };
+            Commands::McpInstanceInfo info;
+            if (!Commands::McpServer::ReadInstanceFile(file, info))
+                return true;
+
+            if (!Env::IsProcessRunning(info.m_processID))
+            {
+                IO::File::Delete(file);
+                return true;
+            }
+
+            const bool isOtherProcess = search.m_processID != 0 && info.m_processID != search.m_processID;
+            if (isOtherProcess || !IO::IsSamePath(festd::string_view{ info.m_projectFile }, search.m_projectFile))
+                return true;
+
+            search.m_result.m_pipeName = std::move(info.m_pipeName);
+            search.m_result.m_token = std::move(info.m_token);
+            search.m_result.m_processID = info.m_processID;
+            search.m_isFound = true;
+            return false;
         }
 
 
         //! @brief The instance file of a running game or editor of a project, or of a process; removes the files of exited
         //! processes.
-        bool FindMcpInstance(const IO::Path& directory, const festd::string_view projectFile, const uint32_t processID,
+        bool FindMcpInstance(const IO::Path& directory, const festd::string_view projectFile, const Env::ProcessID processID,
                              McpInstance& result)
         {
-            const IO::Path pattern = directory / "*.json";
-            const Str::Utf8ToUtf16 widePattern{ pattern.data(), pattern.size() };
-            WIN32_FIND_DATAW entry;
-            const HANDLE search = FindFirstFileW(widePattern.ToWideString(), &entry);
-            if (search == INVALID_HANDLE_VALUE)
-                return false;
+            McpInstanceSearch search{ projectFile, processID, result };
+            IO::Directory::Traverse(directory, "*.json", [&search](const IO::DirectoryEntry& entry) {
+                return CheckMcpInstanceFile(entry, search);
+            });
 
-            bool isFound = false;
-            do
-            {
-                const Str::Utf16ToUtf8 name{ entry.cFileName };
-                const IO::Path file = directory / festd::string_view{ name.data(), name.size() };
-                McpInstance instance;
-                Commands::McpInstanceInfo info;
-                if (!Commands::McpServer::ReadInstanceFile(file, info))
-                    continue;
-
-                if (!IsProcessRunning(info.m_processID))
-                {
-                    IO::File::Delete(file);
-                    continue;
-                }
-
-                const bool isOtherProcess = processID != 0 && info.m_processID != processID;
-                if (isOtherProcess || !IO::IsSamePath(festd::string_view{ info.m_projectFile }, projectFile))
-                    continue;
-
-                instance.m_pipeName = std::move(info.m_pipeName);
-                instance.m_token = std::move(info.m_token);
-                instance.m_processID = info.m_processID;
-
-                result = std::move(instance);
-                isFound = true;
-            }
-            while (!isFound && FindNextFileW(search, &entry));
-
-            FindClose(search);
-            return isFound;
+            return search.m_isFound;
         }
 
 
         //! @brief Start `ferrum editor --mcp` in a console of its own and wait for its instance file.
         bool LaunchMcpEditor(const IO::Path& instanceDirectory, const IO::Path& projectFile, McpInstance& result)
         {
-            wchar_t executable[MAX_PATH];
-            if (GetModuleFileNameW(nullptr, executable, MAX_PATH) == 0)
-                return false;
-
-            const Str::Utf8ToUtf16 wideProjectFile{ projectFile.data(), projectFile.size() };
-            wchar_t commandLine[2 * MAX_PATH + 64];
-            const int32_t length = _snwprintf_s(commandLine,
-                                                _TRUNCATE,
-                                                L"\"%s\" editor --mcp --project \"%s\"",
-                                                executable,
-                                                wideProjectFile.ToWideString());
-            if (length < 0)
-            {
-                IO::EPrintLn("Error: The path of the project file is too long");
-                return false;
-            }
+            const IO::Path executable = Env::GetExecutablePath();
+            const festd::string_view arguments[] = { "editor", "--mcp", "--project", projectFile };
 
             // A console of its own keeps the editor's log out of this process's standard output, which carries the protocol.
-            STARTUPINFOW startup = {};
-            startup.cb = sizeof(startup);
-            startup.dwFlags = STARTF_USESHOWWINDOW;
-            startup.wShowWindow = SW_SHOWMINNOACTIVE;
-            PROCESS_INFORMATION process = {};
-            const BOOL isCreated = CreateProcessW(nullptr,
-                                                  commandLine,
-                                                  nullptr,
-                                                  nullptr,
-                                                  FALSE,
-                                                  CREATE_NEW_CONSOLE,
-                                                  nullptr,
-                                                  nullptr,
-                                                  &startup,
-                                                  &process);
-            if (!isCreated)
+            Env::ProcessDesc desc;
+            desc.m_executable = executable;
+            desc.m_arguments = arguments;
+            desc.m_streams = Env::ProcessStreams::kNewConsole;
+
+            Env::Process process;
+            const IO::ResultCode spawnResult = Env::Process::Spawn(desc, process);
+            if (spawnResult != IO::ResultCode::kSuccess)
             {
-                IO::EPrintLn("Error: Cannot start the editor ({})", GetLastError());
+                IO::EPrintLn("Error: Cannot start the editor ({})", IO::GetResultDesc(spawnResult));
                 return false;
             }
 
-            CloseHandle(process.hThread);
-            const uint32_t processID = process.dwProcessId;
             bool isFound = false;
             for (uint32_t attempt = 0; attempt < kMcpLaunchAttempts && !isFound; ++attempt)
             {
-                if (WaitForSingleObject(process.hProcess, kMcpLaunchPollMilliseconds) != WAIT_TIMEOUT)
+                if (process.Wait(kMcpLaunchPollMilliseconds))
                 {
                     IO::EPrintLn("Error: The editor exited before it served MCP");
                     break;
                 }
 
-                isFound = FindMcpInstance(instanceDirectory, projectFile, processID, result);
+                isFound = FindMcpInstance(instanceDirectory, projectFile, process.GetID(), result);
             }
 
-            CloseHandle(process.hProcess);
             if (!isFound)
                 IO::EPrintLn("Error: The editor did not serve MCP in time");
 
@@ -279,107 +239,59 @@ namespace FE::FerrumCli
         }
 
 
-        bool WritePipe(const HANDLE pipe, const HANDLE event, const void* data, const DWORD size)
+        //! @brief Copy a stream until it ends, either side fails or a pipe shuts down.
+        void CopyPipe(IO::Pipe& source, IO::Pipe& destination)
         {
-            OVERLAPPED write = {};
-            write.hEvent = event;
-            ResetEvent(event);
-            DWORD written = 0;
-            const bool isStarted = WriteFile(pipe, data, size, nullptr, &write) || GetLastError() == ERROR_IO_PENDING;
-            return isStarted && GetOverlappedResult(pipe, &write, &written, TRUE) && written == size;
-        }
-
-
-        struct McpInputForwarder final
-        {
-            HANDLE m_pipe = nullptr;
-            HANDLE m_doneEvent = nullptr;
-
-            static DWORD WINAPI Run(void* parameter)
+            char buffer[4096];
+            while (true)
             {
-                auto& forwarder = *static_cast<McpInputForwarder*>(parameter);
-                const HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
-                const HANDLE writeEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-                char buffer[4096];
-                DWORD byteCount = 0;
-                while (ReadFile(input, buffer, sizeof(buffer), &byteCount, nullptr) && byteCount > 0)
-                {
-                    if (!WritePipe(forwarder.m_pipe, writeEvent, buffer, byteCount))
-                        break;
-                }
+                size_t byteCount = 0;
+                if (source.Read(buffer, sizeof(buffer), byteCount) != IO::ResultCode::kSuccess || byteCount == 0)
+                    return;
 
-                CloseHandle(writeEvent);
-                SetEvent(forwarder.m_doneEvent);
-                return 0;
+                if (destination.Write(buffer, byteCount) != IO::ResultCode::kSuccess)
+                    return;
             }
-        };
+        }
 
 
         //! @brief Forward standard input to the pipe and the pipe to standard output until either side closes.
         int32_t BridgeMcp(const McpInstance& instance)
         {
-            const Str::Utf8ToUtf16 pipeName{ instance.m_pipeName.data(), instance.m_pipeName.size() };
-            const HANDLE pipe = CreateFileW(pipeName.ToWideString(),
-                                            GENERIC_READ | GENERIC_WRITE,
-                                            0,
-                                            nullptr,
-                                            OPEN_EXISTING,
-                                            FILE_FLAG_OVERLAPPED,
-                                            nullptr);
-            if (pipe == INVALID_HANDLE_VALUE)
+            IO::Pipe pipe;
+            const IO::ResultCode connectResult = IO::Pipe::Connect(instance.m_pipeName, IO::OpenMode::kReadWrite, pipe);
+            if (connectResult != IO::ResultCode::kSuccess)
             {
-                const bool isBusy = GetLastError() == ERROR_PIPE_BUSY;
+                const bool isBusy = connectResult == IO::ResultCode::kBusy;
                 IO::EPrintLn("Error: {}",
                              isBusy ? "Another MCP client is connected to the editor" : "Cannot connect to the editor");
                 return 1;
             }
 
-            const HANDLE readEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-            const HANDLE writeEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-            const HANDLE doneEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
             const festd::string token = Fmt::Format("{}\n", instance.m_token);
-            if (!WritePipe(pipe, writeEvent, token.data(), token.size()))
+            if (pipe.Write(token.data(), token.size()) != IO::ResultCode::kSuccess)
             {
                 IO::EPrintLn("Error: Cannot connect to the editor");
                 return 1;
             }
 
-            McpInputForwarder forwarder{ pipe, doneEvent };
-            const HANDLE inputThread = CreateThread(nullptr, 0, &McpInputForwarder::Run, &forwarder, 0, nullptr);
-            const HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
-            char buffer[4096];
-            while (true)
+            IO::Pipe input = IO::Pipe::OpenStandard(IO::StandardDescriptor::kStdin);
+            IO::Pipe output = IO::Pipe::OpenStandard(IO::StandardDescriptor::kStdout);
+            if (!input.IsOpen() || !output.IsOpen())
             {
-                OVERLAPPED read = {};
-                read.hEvent = readEvent;
-                ResetEvent(readEvent);
-                if (!ReadFile(pipe, buffer, sizeof(buffer), nullptr, &read) && GetLastError() != ERROR_IO_PENDING)
-                    break;
-
-                const HANDLE waits[] = { readEvent, doneEvent };
-                if (WaitForMultipleObjects(2, waits, FALSE, INFINITE) != WAIT_OBJECT_0)
-                {
-                    CancelIoEx(pipe, &read);
-                    break;
-                }
-
-                DWORD byteCount = 0;
-                if (!GetOverlappedResult(pipe, &read, &byteCount, FALSE) || byteCount == 0)
-                    break;
-
-                DWORD written = 0;
-                if (!WriteFile(output, buffer, byteCount, &written, nullptr) || written != byteCount)
-                    break;
+                IO::EPrintLn("Error: The standard streams are not available");
+                return 1;
             }
 
-            // The input thread may block reading standard input; the process exits after this returns anyway.
-            CancelSynchronousIo(inputThread);
-            WaitForSingleObject(inputThread, 1000);
-            CloseHandle(inputThread);
-            CloseHandle(pipe);
-            CloseHandle(readEvent);
-            CloseHandle(writeEvent);
-            CloseHandle(doneEvent);
+            // Whichever side ends first shuts the other down; the thread joins when it goes out of scope.
+            Threading::Thread inputThread{ "MCP input", [&input, &pipe] {
+                                              CopyPipe(input, pipe);
+                                              pipe.Shutdown();
+                                          } };
+
+            CopyPipe(pipe, output);
+            input.Shutdown();
+            pipe.Shutdown();
             return 0;
         }
 
@@ -567,14 +479,13 @@ namespace FE::FerrumCli
                     server.IsUsingChangeJournal() ? "change journal" : "directory watchers");
         IO::Flush(IO::StandardDescriptor::kStdout);
 
-        SetConsoleCtrlHandler(HandleConsoleControl, TRUE);
-        while (!GStopRequested.load())
+        const Env::InterruptScope interruptScope;
+        while (!Env::InterruptScope::IsRequested())
         {
             server.Poll();
             Threading::Sleep(kServerPollMilliseconds);
         }
 
-        SetConsoleCtrlHandler(HandleConsoleControl, FALSE);
         return 0;
     }
 
@@ -589,9 +500,8 @@ namespace FE::FerrumCli
         }
 
         const festd::string pipeName = AssetBuilder::GetAssetServerPipeName(IO::Path{ m_output.Get() });
-        const Str::Utf8ToUtf16 widePipeName{ pipeName.data(), pipeName.size() };
-        const HANDLE pipe = CreateFileW(widePipeName.ToWideString(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
-        if (pipe == INVALID_HANDLE_VALUE)
+        IO::Pipe pipe;
+        if (IO::Pipe::Connect(pipeName, IO::OpenMode::kReadOnly, pipe, kStatusConnectMilliseconds) != IO::ResultCode::kSuccess)
         {
             IO::EPrintLn("Error: No asset server is building into '{}'", m_output.Get());
             return 1;
@@ -599,14 +509,13 @@ namespace FE::FerrumCli
 
         // The server closes the pipe when it stops.
         char buffer[4096];
-        DWORD bytesRead = 0;
-        while (ReadFile(pipe, buffer, sizeof(buffer), &bytesRead, nullptr) && bytesRead > 0)
+        size_t bytesRead = 0;
+        while (pipe.Read(buffer, sizeof(buffer), bytesRead) == IO::ResultCode::kSuccess && bytesRead > 0)
         {
-            IO::Print("{}", festd::string_view{ buffer, bytesRead });
+            IO::Print("{}", festd::string_view{ buffer, static_cast<uint32_t>(bytesRead) });
             IO::Flush(IO::StandardDescriptor::kStdout);
         }
 
-        CloseHandle(pipe);
         return 0;
     }
 

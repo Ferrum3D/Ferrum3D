@@ -3,9 +3,8 @@
 #include <AssetBuilder/AssetPipeline.h>
 #include <AssetBuilder/AssetServer.h>
 #include <AssetBuilder/BuildState.h>
-#include <Core/Base/PlatformInclude.h>
 #include <Core/IO/FileStream.h>
-#include <Core/Strings/Encoding.h>
+#include <Core/IO/Pipe.h>
 #include <Core/Strings/Format.h>
 #include <Core/Threading/Thread.h>
 #include <EntityTestTypes.h>
@@ -262,25 +261,29 @@ TEST_F(AssetServerTest, StatusPipeReportsBuildsAndRejectsASecondServer)
     EXPECT_FALSE(secondServer.Start());
 
     const festd::string pipeName = AssetBuilder::GetAssetServerPipeName(m_output);
-    const Str::Utf8ToUtf16 widePipeName{ pipeName.data(), pipeName.size() };
-    const HANDLE client = CreateFileW(widePipeName.ToWideString(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
-    ASSERT_NE(client, INVALID_HANDLE_VALUE);
+    IO::Pipe client;
+    ASSERT_EQ(IO::Pipe::Connect(pipeName, IO::OpenMode::kReadOnly, client), IO::ResultCode::kSuccess);
 
     const uint32_t buildCount = server.GetCompletedBuildCount();
     WriteDefinition("Definitions/Leaf.asset", Number{ 4 });
     ASSERT_TRUE(PollUntilBuilt(server, buildCount));
 
+    // The messages of the finished build are buffered; a read that times out means they have all arrived.
     festd::string received;
     char buffer[1024];
-    DWORD bytesAvailable = 0;
-    while (PeekNamedPipe(client, nullptr, 0, nullptr, &bytesAvailable, nullptr) && bytesAvailable > 0)
+    while (true)
     {
-        DWORD bytesRead = 0;
-        ASSERT_TRUE(ReadFile(client, buffer, sizeof(buffer), &bytesRead, nullptr));
-        received.append(buffer, bytesRead);
+        size_t bytesRead = 0;
+        const IO::ResultCode result = client.Read(buffer, sizeof(buffer), bytesRead, 100);
+        if (result == IO::ResultCode::kTimedOut)
+            break;
+
+        ASSERT_EQ(result, IO::ResultCode::kSuccess);
+        ASSERT_NE(bytesRead, 0u);
+        received.append(buffer, static_cast<uint32_t>(bytesRead));
     }
 
-    CloseHandle(client);
+    client.Close();
 
     const std::string_view receivedView{ received.data(), received.size() };
     EXPECT_NE(receivedView.find("building: 2 assets"), std::string_view::npos) << received.c_str();

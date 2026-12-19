@@ -90,4 +90,43 @@ namespace FE::IO::Tests
         ASSERT_EQ(result.size(), sizeof(bytes));
         EXPECT_EQ(memcmp(result.data(), bytes, sizeof(bytes)), 0);
     }
+
+
+    TEST(Directory, TraverseStaysInDirectory)
+    {
+        const Path root = GetAbsolutePath("traverse-test.ferrum-test-dir");
+        const Path nested = root / "nested";
+        const Path rootFile = root / "root.json";
+        const Path nestedFile = nested / "nested.json";
+        ASSERT_EQ(Directory::Create(nested), ResultCode::kSuccess);
+        const auto deferCleanup = festd::defer([&] {
+            File::Delete(rootFile);
+            File::Delete(nestedFile);
+            Directory::Delete(nested);
+            Directory::Delete(root);
+        });
+
+        for (const Path& file : { rootFile, nestedFile })
+        {
+            auto stream = FileStream::Open(file, OpenMode::kCreate);
+            ASSERT_TRUE(stream);
+        }
+
+        uint32_t fileCount = 0;
+        uint32_t directoryCount = 0;
+        ASSERT_EQ(Directory::Traverse(root,
+                                      "*.json",
+                                      [&](const DirectoryEntry& entry) {
+                                          if (Bit::AnySet(entry.m_attributes, FileAttributeFlags::kDirectory))
+                                              ++directoryCount;
+                                          else
+                                              ++fileCount;
+
+                                          return true;
+                                      }),
+                  ResultCode::kSuccess);
+
+        EXPECT_EQ(fileCount, 1u);
+        EXPECT_EQ(directoryCount, 1u);
+    }
 } // namespace FE::IO::Tests

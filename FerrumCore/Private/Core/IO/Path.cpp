@@ -355,6 +355,22 @@ namespace FE::IO
     }
 
 
+    Path MakeNativePath(const festd::string_view path)
+    {
+        Path result{ path };
+#if FE_PLATFORM_WINDOWS
+        char* bytes = result.data();
+        for (uint32_t index = 0; index < result.size(); ++index)
+        {
+            if (bytes[index] == '/')
+                bytes[index] = '\\';
+        }
+#endif
+
+        return result;
+    }
+
+
     Path Directory::GetCurrentDirectory()
     {
         return Platform::GetCurrentDirectory();

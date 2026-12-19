@@ -64,7 +64,7 @@ namespace FE::Commands
         McpServer(const McpServer&) = delete;
         McpServer& operator=(const McpServer&) = delete;
 
-        //! @brief Listen on a named pipe and write an instance file that names it; false with a message when either fails.
+        //! @brief Listen on a local pipe and write an instance file that names it; false with a message when either fails.
         bool Start(festd::string& error);
         void Stop();
 

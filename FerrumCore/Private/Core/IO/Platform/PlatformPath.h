@@ -16,9 +16,10 @@ namespace FE::Platform
     {
         festd::string_view m_path;
         festd::string_view m_pattern;
+        bool m_isRecursive = true;
         uintptr_t m_callbackData = 0;
         bool (*m_callback)(uintptr_t callbackData, const IO::DirectoryEntry& directoryEntry) = nullptr;
     };
 
-    IO::ResultCode IterateDirectoryRecursively(const DirectoryIterationParams& params);
+    IO::ResultCode IterateDirectory(const DirectoryIterationParams& params);
 } // namespace FE::Platform

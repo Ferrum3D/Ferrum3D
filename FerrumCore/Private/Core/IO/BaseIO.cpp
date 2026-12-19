@@ -106,6 +106,12 @@ namespace FE::IO
             return "Invalid file format";
         case ResultCode::kDecompressionError:
             return "Block file decompression failed";
+        case ResultCode::kBusy:
+            return "Resource is busy";
+        case ResultCode::kBrokenPipe:
+            return "The other end of the pipe has closed";
+        case ResultCode::kTimedOut:
+            return "Operation timed out";
         case ResultCode::kUnknownError:
         default:
             return "Unknown error";
@@ -136,25 +142,46 @@ namespace FE::IO
     }
 
 
+    namespace
+    {
+        using DirectoryCallback = festd::fixed_function<48, bool(const DirectoryEntry&)>;
+
+
+        ResultCode IterateDirectory(const festd::string_view path, const festd::string_view pattern, const bool isRecursive,
+                                    const DirectoryCallback& f)
+        {
+            // The parameters only reference the path, so it must outlive the iteration.
+            const Path absolutePath = GetAbsolutePath(path);
+            if (absolutePath.empty())
+                return ResultCode::kInvalidArgument;
+
+            Platform::DirectoryIterationParams params;
+            params.m_path = absolutePath;
+            params.m_pattern = pattern;
+            params.m_isRecursive = isRecursive;
+            params.m_callbackData = reinterpret_cast<uintptr_t>(&f);
+            params.m_callback = [](const uintptr_t callbackData, const DirectoryEntry& entry) {
+                return (*reinterpret_cast<const DirectoryCallback*>(callbackData))(entry);
+            };
+
+            return Platform::IterateDirectory(params);
+        }
+    } // namespace
+
+
+    ResultCode Directory::Traverse(const festd::string_view path, const festd::string_view pattern,
+                                   const festd::fixed_function<48, bool(const DirectoryEntry&)>& f)
+    {
+        FE_PROFILER_ZONE_TEXT("%.*s", path.size(), path.data());
+        return IterateDirectory(path, pattern, false, f);
+    }
+
+
     ResultCode Directory::TraverseRecursively(const festd::string_view path, const festd::string_view pattern,
                                               const festd::fixed_function<48, bool(const DirectoryEntry&)>& f)
     {
         FE_PROFILER_ZONE_TEXT("%.*s", path.size(), path.data());
-
-        // The parameters only reference the path, so it must outlive the iteration.
-        const Path absolutePath = GetAbsolutePath(path);
-        if (absolutePath.empty())
-            return ResultCode::kInvalidArgument;
-
-        Platform::DirectoryIterationParams params;
-        params.m_path = absolutePath;
-        params.m_pattern = pattern;
-        params.m_callbackData = reinterpret_cast<uintptr_t>(&f);
-        params.m_callback = [](const uintptr_t callbackData, const DirectoryEntry& entry) {
-            return (*reinterpret_cast<const std::decay_t<decltype(f)>*>(callbackData))(entry);
-        };
-
-        return Platform::IterateDirectoryRecursively(params);
+        return IterateDirectory(path, pattern, true, f);
     }
 
 

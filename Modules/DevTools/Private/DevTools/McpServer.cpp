@@ -1,6 +1,7 @@
-#include <Core/Base/PlatformInclude.h>
+#include <Core/Env/Process.h>
 #include <Core/IO/BaseIO.h>
 #include <Core/IO/FileStream.h>
+#include <Core/IO/Pipe.h>
 #include <Core/Logging/Logger.h>
 #include <Core/Math/Color.h>
 #include <Core/Math/Quaternion.h>
@@ -9,6 +10,7 @@
 #include <Core/Math/Vector4.h>
 #include <Core/RTTI/Traversal.h>
 #include <Core/Strings/Encoding.h>
+#include <Core/Threading/Event.h>
 #include <Core/Threading/Thread.h>
 #include <DevTools/McpServer.h>
 #include <Scripting/Marshal.h>
@@ -34,7 +36,6 @@ namespace FE::Commands
         constexpr uint32_t kDefaultLogLimit = 200;
         constexpr uint32_t kDefaultHistoryLimit = 50;
         constexpr uint32_t kDefaultScreenshotSize = 1024;
-        constexpr uint32_t kPipeBufferSize = 64 * 1024;
         constexpr uint32_t kMaxMessageSize = 64 * 1024 * 1024;
         constexpr int32_t kEntityTag = festd::to_underlying(Scripting::UserdataTag::kEntity);
         constexpr festd::ascii_view kLatestProtocol = "2025-06-18";
@@ -762,89 +763,71 @@ namespace FE::Commands
     struct McpServer::Transport final
     {
         McpServer* m_server = nullptr;
-        HANDLE m_stopEvent = nullptr;
-        HANDLE m_outgoingEvent = nullptr;
+        IO::PipeServer m_listener;
+        Threading::Event m_outgoingEvent = Threading::Event::CreateAutoReset();
+        std::atomic<bool> m_isStopping = false;
+
+        //! The client being served, which a stop shuts down so that it does not wait for the client.
+        Threading::SpinLock m_clientLock;
+        IO::Pipe* m_client = nullptr;
+
         Threading::Thread m_thread;
 
         ~Transport()
         {
-            if (m_stopEvent)
-                SetEvent(m_stopEvent);
+            m_isStopping.store(true);
+            m_listener.Shutdown();
+            {
+                std::lock_guard lock{ m_clientLock };
+                if (m_client != nullptr)
+                    m_client->Shutdown();
+            }
 
             m_thread.Join();
-            if (m_stopEvent)
-                CloseHandle(m_stopEvent);
-
-            if (m_outgoingEvent)
-                CloseHandle(m_outgoingEvent);
         }
 
         void Run();
-        bool Serve(HANDLE pipe);
-        //! @brief Write the queued replies; false when the client disconnected or the server stops.
-        bool WriteOutgoing(HANDLE pipe, HANDLE writeEvent);
-        //! @brief Wait for overlapped I/O or the stop event; a stop cancels the I/O and waits until it is reaped.
-        bool WaitForIo(HANDLE pipe, OVERLAPPED& io, HANDLE event, DWORD& transferred) const;
+        //! @brief Serve one client until it disconnects, breaks the protocol or the server stops.
+        void Serve(IO::Pipe& client);
+        //! @brief Receive the client's messages; returns when the connection should end.
+        void ReadMessages(IO::Pipe& client);
+        //! @brief Write the replies as the server queues them until the connection ends.
+        void WriteOutgoing(IO::Pipe& client, const std::atomic<bool>& isConnected);
     };
 
 
     void McpServer::Transport::Run()
     {
-        const Str::Utf8ToUtf16 pipeName{ m_server->m_pipeName.data(), m_server->m_pipeName.size() };
-        const HANDLE connectEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-        bool isFirstInstance = true;
-        while (WaitForSingleObject(m_stopEvent, 0) != WAIT_OBJECT_0)
+        while (true)
         {
-            DWORD openMode = PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED;
-            if (isFirstInstance)
-                openMode |= FILE_FLAG_FIRST_PIPE_INSTANCE;
+            IO::Pipe client;
+            const IO::ResultCode result = m_listener.Accept(client);
+            if (result == IO::ResultCode::kCanceled)
+                return;
 
-            isFirstInstance = false;
-            const HANDLE pipe = CreateNamedPipeW(pipeName.ToWideString(),
-                                                 openMode,
-                                                 PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
-                                                 1,
-                                                 kPipeBufferSize,
-                                                 kPipeBufferSize,
-                                                 0,
-                                                 nullptr);
-            if (pipe == INVALID_HANDLE_VALUE)
+            if (result != IO::ResultCode::kSuccess)
             {
-                Logger::LogError("MCP: cannot create the pipe {} ({})", m_server->m_pipeName, GetLastError());
-                break;
+                Logger::LogError("MCP: cannot accept clients on {} ({})", m_server->m_pipeName, IO::GetResultDesc(result));
+                return;
             }
 
-            OVERLAPPED connect = {};
-            connect.hEvent = connectEvent;
-            ResetEvent(connectEvent);
-            const DWORD error = ConnectNamedPipe(pipe, &connect) ? ERROR_SUCCESS : GetLastError();
-            bool isConnected = error == ERROR_SUCCESS || error == ERROR_PIPE_CONNECTED;
-            if (error == ERROR_IO_PENDING)
             {
-                const HANDLE waits[] = { connectEvent, m_stopEvent };
-                if (WaitForMultipleObjects(2, waits, FALSE, INFINITE) != WAIT_OBJECT_0)
-                {
-                    CancelIoEx(pipe, &connect);
-                    CloseHandle(pipe);
-                    break;
-                }
+                std::lock_guard lock{ m_clientLock };
+                if (m_isStopping.load())
+                    return;
 
-                DWORD transferred = 0;
-                isConnected = GetOverlappedResult(pipe, &connect, &transferred, FALSE) != FALSE;
+                m_client = &client;
             }
 
-            const bool keepsServing = !isConnected || Serve(pipe);
-            DisconnectNamedPipe(pipe);
-            CloseHandle(pipe);
-            if (!keepsServing)
-                break;
+            Serve(client);
+
+            std::lock_guard lock{ m_clientLock };
+            m_client = nullptr;
         }
-
-        CloseHandle(connectEvent);
     }
 
 
-    bool McpServer::Transport::Serve(const HANDLE pipe)
+    void McpServer::Transport::Serve(IO::Pipe& client)
     {
         // Replies to an earlier client must not reach this one, including those of calls that complete later.
         {
@@ -853,63 +836,34 @@ namespace FE::Commands
             m_server->m_connection.fetch_add(1);
         }
 
-        const HANDLE readEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-        const HANDLE writeEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-        const auto closeEvents = festd::defer([readEvent, writeEvent] {
-            CloseHandle(readEvent);
-            CloseHandle(writeEvent);
-        });
+        std::atomic<bool> isConnected = true;
+        Threading::Thread writer{ "MCP writer", [this, &client, &isConnected] {
+                                     WriteOutgoing(client, isConnected);
+                                 } };
 
+        ReadMessages(client);
+
+        isConnected.store(false);
+        client.Shutdown();
+        m_outgoingEvent.Send();
+        writer.Join();
+    }
+
+
+    void McpServer::Transport::ReadMessages(IO::Pipe& client)
+    {
         festd::vector<char> pending;
         char buffer[4096];
-        OVERLAPPED read = {};
-        bool isReading = false;
         bool isAuthenticated = false;
         while (true)
         {
-            if (!isReading)
-            {
-                read = {};
-                read.hEvent = readEvent;
-                ResetEvent(readEvent);
-                if (!ReadFile(pipe, buffer, sizeof(buffer), nullptr, &read) && GetLastError() != ERROR_IO_PENDING)
-                    return true;
-
-                isReading = true;
-            }
-
-            const HANDLE waits[] = { readEvent, m_outgoingEvent, m_stopEvent };
-            const DWORD signaled = WaitForMultipleObjects(3, waits, FALSE, INFINITE);
-            if (signaled == WAIT_OBJECT_0 + 2)
-            {
-                DWORD ignored = 0;
-                CancelIoEx(pipe, &read);
-                GetOverlappedResult(pipe, &read, &ignored, TRUE);
-                return false;
-            }
-
-            if (signaled == WAIT_OBJECT_0 + 1)
-            {
-                ResetEvent(m_outgoingEvent);
-                if (isAuthenticated && !WriteOutgoing(pipe, writeEvent))
-                {
-                    DWORD ignored = 0;
-                    CancelIoEx(pipe, &read);
-                    GetOverlappedResult(pipe, &read, &ignored, TRUE);
-                    return WaitForSingleObject(m_stopEvent, 0) != WAIT_OBJECT_0;
-                }
-
-                continue;
-            }
-
-            DWORD byteCount = 0;
-            isReading = false;
-            if (!GetOverlappedResult(pipe, &read, &byteCount, FALSE) || byteCount == 0)
-                return true;
+            size_t byteCount = 0;
+            if (client.Read(buffer, sizeof(buffer), byteCount) != IO::ResultCode::kSuccess || byteCount == 0)
+                return;
 
             pending.insert(pending.end(), buffer, buffer + byteCount);
             if (pending.size() > kMaxMessageSize)
-                return true;
+                return;
 
             uint32_t start = 0;
             for (uint32_t index = 0; index < pending.size(); ++index)
@@ -924,13 +878,13 @@ namespace FE::Commands
                 const festd::string_view line{ pending.data() + start, end - start };
                 start = index + 1;
                 if (!UTF8::IsValid(line.data(), line.size()))
-                    return true;
+                    return;
 
                 // The first line proves that the client read the instance file.
                 if (!isAuthenticated)
                 {
                     if (line != festd::string_view{ m_server->m_token })
-                        return true;
+                        return;
 
                     isAuthenticated = true;
                     continue;
@@ -945,38 +899,26 @@ namespace FE::Commands
     }
 
 
-    bool McpServer::Transport::WriteOutgoing(const HANDLE pipe, const HANDLE writeEvent)
+    void McpServer::Transport::WriteOutgoing(IO::Pipe& client, const std::atomic<bool>& isConnected)
     {
         festd::string message;
-        while (m_server->TakeOutgoing(message))
+        while (true)
         {
-            message += '\n';
-            OVERLAPPED write = {};
-            write.hEvent = writeEvent;
-            ResetEvent(writeEvent);
-            DWORD written = 0;
-            const bool isStarted =
-                WriteFile(pipe, message.data(), message.size(), nullptr, &write) || GetLastError() == ERROR_IO_PENDING;
-            if (!isStarted || !WaitForIo(pipe, write, writeEvent, written) || written != message.size())
-                return false;
+            m_outgoingEvent.Wait();
+            if (!isConnected.load())
+                return;
+
+            // A client that stops reading blocks the write until it disconnects or the server stops.
+            while (m_server->TakeOutgoing(message))
+            {
+                message += '\n';
+                if (client.Write(message.data(), message.size()) != IO::ResultCode::kSuccess)
+                {
+                    client.Shutdown();
+                    return;
+                }
+            }
         }
-
-        return true;
-    }
-
-
-    bool McpServer::Transport::WaitForIo(const HANDLE pipe, OVERLAPPED& io, const HANDLE event, DWORD& transferred) const
-    {
-        // A client that stops reading must not keep the server from stopping.
-        const HANDLE waits[] = { event, m_stopEvent };
-        if (WaitForMultipleObjects(2, waits, FALSE, INFINITE) != WAIT_OBJECT_0)
-        {
-            CancelIoEx(pipe, &io);
-            GetOverlappedResult(pipe, &io, &transferred, TRUE);
-            return false;
-        }
-
-        return GetOverlappedResult(pipe, &io, &transferred, FALSE) != FALSE;
     }
 
 
@@ -1015,7 +957,7 @@ namespace FE::Commands
             return false;
         }
 
-        const uint32_t processID = GetCurrentProcessId();
+        const Env::ProcessID processID = Env::GetCurrentProcessID();
         const festd::fixed_string first = Fmt::FixedFormat("{}", Uuid::Random());
         const festd::fixed_string second = Fmt::FixedFormat("{}", Uuid::Random());
         m_token.clear();
@@ -1028,7 +970,17 @@ namespace FE::Commands
             }
         }
 
-        m_pipeName = Fmt::Format("\\\\.\\pipe\\ferrum-mcp-{}-{}", processID, m_token.substr_ascii(0, 8));
+        m_pipeName = IO::MakePipeAddress(Fmt::Format("ferrum-mcp-{}-{}", processID, m_token.substr_ascii(0, 8)));
+
+        // Listen before the instance file names the pipe, so that clients that find the file can connect.
+        auto transport = festd::make_unique<Transport>();
+        transport->m_server = this;
+        const IO::ResultCode listenResult = IO::PipeServer::Create(m_pipeName, IO::OpenMode::kReadWrite, transport->m_listener);
+        if (listenResult != IO::ResultCode::kSuccess)
+        {
+            error = Fmt::Format("cannot create the pipe {} ({})", m_pipeName, IO::GetResultDesc(listenResult));
+            return false;
+        }
 
         IO::Directory::Create(m_desc.m_instanceDirectory);
         m_instanceFile = m_desc.m_instanceDirectory / Fmt::FixedFormat("{}.json", processID);
@@ -1060,13 +1012,10 @@ namespace FE::Commands
             return false;
         }
 
-        m_transport = festd::make_unique<Transport>();
-        m_transport->m_server = this;
-        m_transport->m_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-        m_transport->m_outgoingEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-        Transport* transport = m_transport.get();
-        m_transport->m_thread.Start("MCP", [transport] {
-            transport->Run();
+        m_transport = std::move(transport);
+        Transport* startedTransport = m_transport.get();
+        m_transport->m_thread.Start("MCP", [startedTransport] {
+            startedTransport->Run();
         });
 
         Logger::LogInfo("MCP server listening; `ferrum mcp` finds it through {}", m_instanceFile);
@@ -1620,8 +1569,8 @@ namespace FE::Commands
             m_outgoing.push_back(std::move(message));
         }
 
-        if (m_transport && m_transport->m_outgoingEvent)
-            SetEvent(m_transport->m_outgoingEvent);
+        if (m_transport)
+            m_transport->m_outgoingEvent.Send();
     }
 
 
