@@ -149,7 +149,7 @@ namespace FE::FerrumCli
             settingsFile = IO::GetAbsolutePath(options.m_project.Get());
             auto project = Framework::LoadProject(settingsFile);
             if (!project)
-                return festd::unexpected(Fmt::FixedFormat("{}: {}", settingsFile, festd::string_view{ project.error() }));
+                return festd::unexpected(Fmt::FixedFormat("{}: {}", settingsFile, project.error()));
 
             return project;
 #else
@@ -171,7 +171,7 @@ namespace FE::FerrumCli
             auto settings = ReadProjectFile(options, project.m_settingsFile);
             if (!settings)
             {
-                IO::EPrintLn("Error: Cannot load the project: {}", festd::string_view{ settings.error() });
+                IO::EPrintLn("Error: Cannot load the project: {}", settings.error());
                 return false;
             }
 

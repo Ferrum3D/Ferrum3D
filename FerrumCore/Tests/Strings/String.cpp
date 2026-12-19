@@ -254,6 +254,19 @@ TEST(Strings, ClearUpdatesCStringTerminator)
     EXPECT_STREQ(longStr.c_str(), "");
 }
 
+TEST(Strings, ReserveGrowsLongString)
+{
+    festd::string str(32, 'a');
+    str.reserve(256);
+    EXPECT_GE(str.capacity(), 256);
+    EXPECT_EQ(str, festd::string(32, 'a'));
+
+    festd::basic_inline_string<16> inlineStr(32, 'b');
+    inlineStr.reserve(256);
+    EXPECT_GE(inlineStr.capacity(), 256);
+    EXPECT_EQ(inlineStr, festd::string(32, 'b'));
+}
+
 TEST(Strings, DynamicReservePreservesCStringTerminator)
 {
     festd::string str = "abc";

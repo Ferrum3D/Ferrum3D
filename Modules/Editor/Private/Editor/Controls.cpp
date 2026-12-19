@@ -1141,7 +1141,10 @@ namespace FE::Editor
     {
         festd::inline_string result;
         if (!FormatEnumLabel(type, value, result))
-            result = festd::inline_string(Fmt::FixedFormat("{}", value).c_str());
+        {
+            result.clear();
+            Fmt::FormatTo(result, "{}", value);
+        }
 
         return result;
     }

@@ -15,39 +15,14 @@ namespace FE::Graphics::Core
         constexpr uint32_t kMaxEntriesPerKey = 4;
 
 
-        struct HexString final
-        {
-            char m_data[17];
-
-            explicit HexString(const uint64_t value)
-            {
-                constexpr const char* kDigits = "0123456789abcdef";
-                for (uint32_t index = 0; index < 16; ++index)
-                    m_data[index] = kDigits[(value >> (60 - index * 4)) & 0xf];
-
-                m_data[16] = '\0';
-            }
-
-            [[nodiscard]] festd::string_view Get() const
-            {
-                return festd::string_view{ m_data, 16 };
-            }
-
-            [[nodiscard]] festd::string_view GetShard() const
-            {
-                return festd::string_view{ m_data, 2 };
-            }
-        };
-
-
         IO::Path MakeCachePath(const IO::Path& rootDirectory, const festd::string_view category, const uint64_t key,
                                const festd::string_view extension)
         {
-            const HexString hex{ key };
+            const festd::basic_fixed_string<16> hex = Fmt::FixedFormatSized<16>("{:016x}", key);
 
             IO::Path path = rootDirectory / category;
-            path /= hex.GetShard();
-            path /= Fmt::FixedFormat("{}{}", hex.Get(), extension);
+            path /= festd::string_view{ hex.data(), 2 };
+            path /= Fmt::FixedFormat("{}{}", hex, extension);
             return path;
         }
 
@@ -59,7 +34,7 @@ namespace FE::Graphics::Core
                 return false;
 
             IO::Path temporaryPath = path;
-            temporaryPath.append(Fmt::FixedFormat(".{}.tmp", Uuid::Random()).c_str());
+            Fmt::FormatTo(temporaryPath, ".{}.tmp", Uuid::Random());
 
             {
                 auto stream = IO::FileStream::Open(temporaryPath, IO::OpenMode::kCreate);

@@ -32,9 +32,7 @@ namespace FE::Scripting
         //! @brief A number as Luau prints it, e.g. 300 rather than 3E2.
         festd::fixed_string FormatNumber(const double number)
         {
-            char buffer[64];
-            snprintf(buffer, sizeof(buffer), "%.14g", number);
-            return festd::fixed_string{ buffer };
+            return Fmt::FixedFormat("{:.14g}", number);
         }
 
 

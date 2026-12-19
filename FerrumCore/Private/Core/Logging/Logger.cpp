@@ -43,7 +43,7 @@ namespace FE
 
             void Log(const Logger::Severity severity, const SourceLocation sourceLocation, festd::string_view message) override
             {
-                const auto dateStr = DateTime<TZ::Local>::Now().ToString(DateTimeFormat::kISO8601);
+                const DateTime<TZ::Local> now = DateTime<TZ::Local>::Now();
                 const auto colorStr = GetSeverityColor(severity);
                 const auto severityStr = LogSeverityToString(severity);
 
@@ -52,7 +52,7 @@ namespace FE
                               "{}({}): {} [{}{}\033[0m] {}",
                               sourceLocation.m_fileName,
                               sourceLocation.m_lineNumber,
-                              dateStr,
+                              now,
                               colorStr,
                               severityStr,
                               message);

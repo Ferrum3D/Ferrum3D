@@ -229,8 +229,7 @@ namespace FE::Serialization
         writer.Key("$version");
         writer.Uint(version);
 
-        festd::basic_fixed_string<18> schemaString = "0x";
-        schemaString.append(Fmt::HexFormatter{ schemaHash }.View());
+        const festd::basic_fixed_string<18> schemaString = Fmt::FixedFormatSized<18>("{:#x}", schemaHash);
         writer.Key("$schema");
         writer.String(schemaString.data(), schemaString.size());
         writer.Key("$value");

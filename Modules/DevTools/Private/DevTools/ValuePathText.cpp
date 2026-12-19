@@ -198,19 +198,19 @@ namespace FE::Commands
                 }
 
             case Rtti::PathStep::Kind::kElement:
-                result.append(Fmt::FixedFormat("[{}]", step.m_index).c_str());
+                Fmt::FormatTo(result, "[{}]", step.m_index);
                 break;
 
             case Rtti::PathStep::Kind::kBase:
-                result.append(Fmt::FixedFormat("{}@{}", result.empty() ? "" : ".", step.m_index).c_str());
+                Fmt::FormatTo(result, "{}@{}", result.empty() ? "" : ".", step.m_index);
                 break;
 
             case Rtti::PathStep::Kind::kAlternative:
-                result.append(Fmt::FixedFormat("{}#{}", result.empty() ? "" : ".", step.m_index).c_str());
+                Fmt::FormatTo(result, "{}#{}", result.empty() ? "" : ".", step.m_index);
                 break;
 
             case Rtti::PathStep::Kind::kDynamic:
-                result.append(Fmt::FixedFormat("{}*", result.empty() ? "" : ".").c_str());
+                result.append(result.empty() ? "*" : ".*");
                 break;
             }
 

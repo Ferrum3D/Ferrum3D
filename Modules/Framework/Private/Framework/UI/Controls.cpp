@@ -1050,9 +1050,8 @@ namespace FE::UI
             }
 
             const FontScope font(Font::kSemiBold);
-            char text[32];
-            snprintf(text, sizeof(text), "%.0f", *kelvin);
-            DrawValueText(track, text, "K", Colors::kTextDark, WithAlpha(Colors::kTextDark, 0.7f), true);
+            const festd::fixed_string text = Fmt::FixedFormat("{:.0f}", *kelvin);
+            DrawValueText(track, text.c_str(), "K", Colors::kTextDark, WithAlpha(Colors::kTextDark, 0.7f), true);
         }
 
         ImGui::SameLine(0.0f, spacing);

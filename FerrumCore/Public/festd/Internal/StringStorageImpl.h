@@ -82,7 +82,7 @@ namespace FE::Internal
         {
             if (isLong)
             {
-                if (m_long.m_capacity >= length)
+                if (capacity <= m_long.m_capacity + 1)
                 {
                     m_long.m_size = length;
                     m_long.m_data[length] = '\0';
@@ -355,7 +355,7 @@ namespace FE::Internal
         {
             if (isLong)
             {
-                if (m_long.m_capacity >= length)
+                if (capacity <= m_long.m_capacity + 1)
                 {
                     m_long.m_size = length;
                     m_long.m_data[length] = '\0';

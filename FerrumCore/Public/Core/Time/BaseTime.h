@@ -3,14 +3,6 @@
 
 namespace FE
 {
-    enum class DateTimeFormat
-    {
-        kISO8601,
-        kShort,
-        kLong,
-    };
-
-
     using TimeValue = int64_t;
 
 

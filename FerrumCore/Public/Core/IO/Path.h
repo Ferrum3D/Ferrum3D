@@ -476,22 +476,22 @@ namespace FE::IO
 
 namespace FE::Fmt
 {
-    template<class TBuffer>
-    struct ValueFormatter<TBuffer, IO::PathView>
+    template<>
+    struct ValueFormatter<IO::PathView> : public ValueFormatter<festd::string_view>
     {
-        void Format(TBuffer& buffer, const IO::PathView& value) const
+        void Format(const IO::PathView& value, FormatContext& ctx) const
         {
-            buffer += festd::string_view(value.data(), value.size());
+            ValueFormatter<festd::string_view>::Format(festd::string_view(value.data(), value.size()), ctx);
         }
     };
 
 
-    template<class TBuffer>
-    struct ValueFormatter<TBuffer, IO::Path>
+    template<>
+    struct ValueFormatter<IO::Path> : public ValueFormatter<festd::string_view>
     {
-        void Format(TBuffer& buffer, const IO::Path& value) const
+        void Format(const IO::Path& value, FormatContext& ctx) const
         {
-            buffer += festd::string_view(value.data(), value.size());
+            ValueFormatter<festd::string_view>::Format(festd::string_view(value.data(), value.size()), ctx);
         }
     };
 } // namespace FE::Fmt

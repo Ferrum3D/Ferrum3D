@@ -131,9 +131,7 @@ namespace FE::Commands
             const GameFramework::WorldGraphicsSceneService* graphics = FindGraphics();
             const Graphics::View* view = FindView(graphics);
 
-            char framerate[32];
-            snprintf(framerate, sizeof(framerate), "%.1f FPS", ImGui::GetIO().Framerate);
-            UI::Badge(framerate, UI::Tone::kInfo);
+            UI::Badge(Fmt::FixedFormat("{:.1f} FPS", ImGui::GetIO().Framerate).c_str(), UI::Tone::kInfo);
             if (UI::BeginPropertyGrid("General"))
             {
                 DrawTextureStreaming();
@@ -204,11 +202,8 @@ namespace FE::Commands
         }
 
         constexpr double kMiB = 1024.0 * 1024.0;
-        char text[32];
-        snprintf(text, sizeof(text), "%.1f MiB", double(textures->GetBudgetedBytes()) / kMiB);
-        TextRow("Budgeted textures", text);
-        snprintf(text, sizeof(text), "%.1f MiB", double(textures->GetMappedHeapBytes()) / kMiB);
-        TextRow("Reserved texture heaps", text);
+        TextRow("Budgeted textures", Fmt::FixedFormat("{:.1f} MiB", double(textures->GetBudgetedBytes()) / kMiB).c_str());
+        TextRow("Reserved texture heaps", Fmt::FixedFormat("{:.1f} MiB", double(textures->GetMappedHeapBytes()) / kMiB).c_str());
     }
 
 

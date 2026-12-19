@@ -179,20 +179,10 @@ namespace FE::Cli
                            const festd::string_view description)
         {
             const uint32_t column = Math::Min(labelWidth, kMaxHelpLabelWidth) + 2;
-            result.append("  ");
-            result.append(label);
             if (label.size() + 2 > column)
-            {
-                result += '\n';
-                result.append(column + 2, ' ');
-            }
+                Fmt::FormatTo(result, "  {}\n{:{}}{}\n", label, "", column + 2, description);
             else
-            {
-                result.append(column - label.size(), ' ');
-            }
-
-            result.append(description);
-            result += '\n';
+                Fmt::FormatTo(result, "  {:{}}{}\n", label, column, description);
         }
 
 

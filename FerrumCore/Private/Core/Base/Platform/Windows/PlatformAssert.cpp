@@ -1,14 +1,28 @@
 ﻿#include <Core/Base/Base.h>
 #include <Core/Base/PlatformInclude.h>
 #include <Core/Strings/Encoding.h>
-#include <Core/Strings/Format.h>
 #include <crtdbg.h>
+#include <itoa/jeaiii_to_text.h>
 #include <stdlib.h>
 
 namespace FE
 {
     namespace
     {
+        //! Assertion reports don't use Fmt, since an invalid format string would report another assertion.
+        struct IntFormatter final
+        {
+            explicit IntFormatter(const uint32_t value)
+            {
+                const char* str = jeaiii::to_text_from_integer(m_buffer, value);
+                m_size = static_cast<uint32_t>(str - m_buffer);
+            }
+
+            char m_buffer[10];
+            uint32_t m_size = 0;
+        };
+
+
         struct AssertionReportWriter final
         {
             AssertionReportWriter()
@@ -20,8 +34,8 @@ namespace FE
             {
                 //
                 // NOTE: We cannot use WideString here: it can allocate memory if its inline buffer overflows.
-                // But the Platform::AssertionReport function might have been called from the memory management code,
-                // which means that an allocation here can lead to infinite recursion or memory corruption.
+                // Platform::AssertionReport can be called from memory management code, so an allocation here
+                // can lead to infinite recursion or memory corruption.
                 //
 
                 const uint32_t bufferSize = festd::size(m_buffer);
@@ -46,7 +60,7 @@ namespace FE
 
             void WriteInt(const uint32_t value)
             {
-                const Fmt::IntFormatter<uint32_t> fmt{ value };
+                const IntFormatter fmt{ value };
                 WriteStr(fmt.m_buffer, fmt.m_size);
             }
 
@@ -112,7 +126,7 @@ namespace FE
             WriteFile(errorOutput, text, length, &written, nullptr);
         };
 
-        const Fmt::IntFormatter<uint32_t> line{ sourceLocation.m_lineNumber };
+        const IntFormatter line{ sourceLocation.m_lineNumber };
         writeError(sourceLocation.m_fileName, static_cast<uint32_t>(__builtin_strlen(sourceLocation.m_fileName)));
         writeError("(", 1);
         writeError(line.m_buffer, line.m_size);

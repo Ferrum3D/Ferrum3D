@@ -59,15 +59,13 @@ namespace FE
             {
                 return m_data.m_second;
             }
-
-            [[nodiscard]] festd::basic_fixed_string<64> ToString(DateTimeFormat format) const;
         };
     } // namespace Internal
 
 
     //! @brief A struct that represents date and time, template parameter specifies the time zone.
     //!
-    //! \see TZ::UTC, TZ::Local
+    //! @see TZ::UTC, TZ::Local
     template<class TTimeZone>
     class DateTime final : public Internal::DateTimeBase
     {
@@ -187,3 +185,45 @@ namespace FE
         };
     } // namespace TZ
 } // namespace FE
+
+
+namespace FE::Fmt
+{
+    namespace Internal
+    {
+        struct DateTimeFormatterBase
+        {
+            void Format(const FE::Internal::DateTimeBase& value, FormatContext& ctx) const;
+
+        protected:
+            const char* ParsePattern(ParseContext& ctx, festd::string_view defaultPattern);
+
+        private:
+            FormatSpec m_spec;
+            festd::string_view m_pattern;
+        };
+    } // namespace Internal
+
+
+    //! @brief Formats date and time with a pattern of `%` conversion specifiers after the optional `[[fill]align][width]`.
+    //!
+    //! The default pattern is ISO 8601: `%FT%TZ` for UTC and `%FT%T` for local time.
+    //!
+    //! Specifiers:
+    //! - `%Y` year, at least 4 digits; `%y` last 2 digits of the year;
+    //! - `%m` month `01-12`; `%B` month name; `%b` and `%h` abbreviated month name;
+    //! - `%d` day of month `01-31`; `%e` day of month padded with a space;
+    //! - `%A` weekday name; `%a` abbreviated weekday name; `%u` weekday `1-7` from Monday; `%w` weekday `0-6` from Sunday;
+    //! - `%H` hour `00-23`; `%I` hour `01-12`; `%p` `AM` or `PM`; `%M` minute; `%S` second;
+    //! - `%F` = `%Y-%m-%d`; `%D` = `%m/%d/%y`; `%T` = `%H:%M:%S`; `%R` = `%H:%M`;
+    //! - `%n` newline; `%t` tab; `%%` percent sign.
+    template<class TTimeZone>
+    struct ValueFormatter<DateTime<TTimeZone>> : public Internal::DateTimeFormatterBase
+    {
+        const char* Parse(ParseContext& ctx)
+        {
+            // Local time has no zone designator, its offset from UTC is unknown.
+            return ParsePattern(ctx, std::is_same_v<TTimeZone, TZ::UTC> ? "%FT%TZ" : "%FT%T");
+        }
+    };
+} // namespace FE::Fmt

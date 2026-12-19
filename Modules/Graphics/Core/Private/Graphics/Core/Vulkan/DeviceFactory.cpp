@@ -231,7 +231,7 @@ namespace FE::Graphics::Vulkan
         {
             VkPhysicalDeviceProperties props;
             vkGetPhysicalDeviceProperties(physicalDevice, &props);
-            Logger::LogInfo("Found Vulkan-compatible GPU: {}", festd::string_view(props.deviceName));
+            Logger::LogInfo("Found Vulkan-compatible GPU: {}", props.deviceName);
 
             Core::AdapterInfo& info = m_adapters.emplace_back();
             info.m_kind = Translate(props.deviceType);

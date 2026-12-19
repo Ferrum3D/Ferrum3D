@@ -151,6 +151,91 @@ namespace FE::UTF8
     }
 
 
+    //! @brief Check if a codepoint is a Unicode scalar value: in the Unicode range and not a surrogate.
+    //!
+    //! UTF8::Encode only rejects codepoints outside of the Unicode range, it encodes surrogates.
+    [[nodiscard]] FE_FORCE_INLINE bool IsValidCodepoint(const int32_t codepoint)
+    {
+        return utf8proc_codepoint_valid(codepoint);
+    }
+
+
+    //! @brief Check if a byte continues a UTF-8 sequence rather than starting one.
+    [[nodiscard]] FE_FORCE_INLINE constexpr bool IsContinuationByte(const char byte)
+    {
+        return (static_cast<uint8_t>(byte) & 0xc0) == 0x80;
+    }
+
+
+    //! @brief Get the size of a UTF-8 sequence from its first byte.
+    //!
+    //! @return The number of bytes in the sequence or zero if the byte can't start a sequence.
+    [[nodiscard]] FE_FORCE_INLINE constexpr uint32_t GetSequenceSize(const char leadByte)
+    {
+        const auto byte = static_cast<uint8_t>(leadByte);
+        if (byte < 0x80)
+            return 1;
+
+        if ((byte & 0xe0) == 0xc0)
+            return 2;
+
+        if ((byte & 0xf0) == 0xe0)
+            return 3;
+
+        if ((byte & 0xf8) == 0xf0)
+            return 4;
+
+        return 0;
+    }
+
+
+    //! @brief Count the codepoints in a UTF-8 byte range.
+    //!
+    //! Unlike UTF8::Length, this neither decodes nor validates the string, it counts the bytes that start a sequence.
+    [[nodiscard]] inline uint32_t CountCodepoints(const char* str, const uint32_t byteSize)
+    {
+        uint32_t count = 0;
+        for (uint32_t index = 0; index < byteSize; ++index)
+        {
+            if (!IsContinuationByte(str[index]))
+                ++count;
+        }
+
+        return count;
+    }
+
+
+    //! @brief Get the byte size of the first codepoints of a UTF-8 byte range, without validating it.
+    //!
+    //! @param str            The string.
+    //! @param byteSize       The size of the string in bytes.
+    //! @param maxCodepoints  The maximum number of codepoints in the prefix.
+    //! @param codepointCount The number of codepoints in the prefix.
+    //!
+    //! @return The size of the prefix in bytes.
+    [[nodiscard]] inline uint32_t GetPrefixByteSize(const char* str, const uint32_t byteSize, const uint32_t maxCodepoints,
+                                                    uint32_t& codepointCount)
+    {
+        uint32_t count = 0;
+        for (uint32_t index = 0; index < byteSize; ++index)
+        {
+            if (IsContinuationByte(str[index]))
+                continue;
+
+            if (count == maxCodepoints)
+            {
+                codepointCount = count;
+                return index;
+            }
+
+            ++count;
+        }
+
+        codepointCount = count;
+        return byteSize;
+    }
+
+
     //! @brief Get the length of a null-terminated UTF-8 string as a number of codepoints.
     //!
     //! @param str      The string to get the length of.

@@ -188,7 +188,7 @@ namespace FE::IO
     size_t PrintTo(const StandardDescriptor descriptor, festd::string_view fmt, TArgs&&... args)
     {
         auto adapter = Internal::FormatBufferFileAdapter::Create(descriptor);
-        Fmt::FormatTo<Internal::FormatBufferFileAdapter, TArgs...>(adapter, fmt, std::forward<TArgs>(args)...);
+        Fmt::FormatTo(adapter, fmt, args...);
         return adapter.m_bytesWritten;
     }
 
@@ -197,7 +197,7 @@ namespace FE::IO
     size_t PrintLnTo(const StandardDescriptor descriptor, festd::string_view fmt, TArgs&&... args)
     {
         auto adapter = Internal::FormatBufferFileAdapter::Create(descriptor);
-        Fmt::FormatTo<Internal::FormatBufferFileAdapter, TArgs...>(adapter, fmt, std::forward<TArgs>(args)...);
+        Fmt::FormatTo(adapter, fmt, args...);
         adapter.append('\n');
         return adapter.m_bytesWritten;
     }

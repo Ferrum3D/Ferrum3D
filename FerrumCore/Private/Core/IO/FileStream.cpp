@@ -167,7 +167,7 @@ namespace FE::IO
             return false;
 
         Path temporaryPath = path;
-        temporaryPath.append(Fmt::FixedFormat(".{}.tmp", Uuid::Random()).c_str());
+        Fmt::FormatTo(temporaryPath, ".{}.tmp", Uuid::Random());
 
         {
             auto stream = FileStream::Open(temporaryPath, OpenMode::kCreate);

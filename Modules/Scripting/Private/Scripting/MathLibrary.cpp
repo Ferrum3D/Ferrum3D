@@ -193,9 +193,8 @@ namespace FE::Scripting
         int32_t ToString(lua_State* state)
         {
             const Quaternion value = CheckQuaternion(state, 1);
-            char buffer[128];
-            snprintf(buffer, sizeof(buffer), "quat(%g, %g, %g, %g)", value.x, value.y, value.z, value.w);
-            lua_pushstring(state, buffer);
+            const festd::fixed_string text = Fmt::FixedFormat("quat({:g}, {:g}, {:g}, {:g})", value.x, value.y, value.z, value.w);
+            lua_pushlstring(state, text.data(), text.size());
             return 1;
         }
 

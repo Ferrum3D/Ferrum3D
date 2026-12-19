@@ -390,7 +390,7 @@ namespace FE::FerrumCli
             static festd::fixed_string editorName;
             editorName = "Ferrum Editor";
             if (!project.m_settings.m_name.empty())
-                editorName = Fmt::FixedFormat("{} Editor", festd::string_view{ project.m_settings.m_name });
+                editorName = Fmt::FixedFormat("{} Editor", project.m_settings.m_name);
 
             Env::ApplicationInfo info;
             info.m_name = editorName.c_str();

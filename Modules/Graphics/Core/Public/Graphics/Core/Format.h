@@ -352,11 +352,11 @@ namespace FE::Graphics::Core
 } // namespace FE::Graphics::Core
 
 
-template<class TBuffer>
-struct FE::Fmt::ValueFormatter<TBuffer, FE::Graphics::Core::Format>
+template<>
+struct FE::Fmt::ValueFormatter<FE::Graphics::Core::Format> : public FE::Fmt::ValueFormatter<FE::festd::string_view>
 {
-    void Format(TBuffer& buffer, const Graphics::Core::Format& value) const
+    void Format(const Graphics::Core::Format& value, FormatContext& ctx) const
     {
-        buffer += Graphics::Core::ToString(value);
+        ValueFormatter<festd::string_view>::Format(Graphics::Core::ToString(value), ctx);
     }
 };
