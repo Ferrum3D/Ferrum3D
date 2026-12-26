@@ -96,8 +96,6 @@ namespace FE::Threading
             : m_handle(other.m_handle)
         {
             other.m_handle.Reset();
-            other.m_function = nullptr;
-            other.m_functionDestructor = nullptr;
         }
 
         Thread& operator=(Thread&& other) noexcept
@@ -108,8 +106,6 @@ namespace FE::Threading
             Join();
             m_handle = other.m_handle;
             other.m_handle.Reset();
-            other.m_function = nullptr;
-            other.m_functionDestructor = nullptr;
             return *this;
         }
 
@@ -136,26 +132,17 @@ namespace FE::Threading
                    const size_t stackSize = 0)
         {
             FE_Assert(!m_handle.IsValid(), "Thread already running");
-            m_function = Memory::DefaultNew<TFunc>(std::forward<TFunc>(func));
-            m_functionDestructor = [](void* function) {
-                static_cast<TFunc*>(function)->~TFunc();
-            };
-            m_handle = CreateThread(name, &Thread::Trampoline<TFunc>, reinterpret_cast<uintptr_t>(this), priority, stackSize);
+
+            // The new thread owns the functor and never accesses this object, which can be moved while the thread is running.
+            auto* function = Memory::DefaultNew<TFunc>(std::forward<TFunc>(func));
+            m_handle = CreateThread(name, &Thread::Trampoline<TFunc>, reinterpret_cast<uintptr_t>(function), priority, stackSize);
         }
 
         //! @brief Wait for the thread to exit.
         void Join()
         {
             if (m_handle.IsValid())
-            {
                 CloseThread(m_handle);
-                DestroyFunction();
-            }
-            else
-            {
-                FE_Assert(m_function == nullptr);
-                FE_Assert(m_functionDestructor == nullptr);
-            }
         }
 
         //! @brief Check if the thread was started and not joined yet.
@@ -166,27 +153,13 @@ namespace FE::Threading
 
     private:
         ThreadHandle m_handle;
-        void* m_function = nullptr;
-        void (*m_functionDestructor)(void*) = nullptr;
-
-        void DestroyFunction()
-        {
-            if (m_function)
-            {
-                m_functionDestructor(m_function);
-                Memory::DefaultFree(m_function);
-            }
-
-            m_function = nullptr;
-            m_functionDestructor = nullptr;
-        }
 
         template<class TFunc>
         static void Trampoline(const uintptr_t userData)
         {
-            auto* thread = reinterpret_cast<Thread*>(userData);
-            (*static_cast<TFunc*>(thread->m_function))();
-            thread->DestroyFunction();
+            auto* function = reinterpret_cast<TFunc*>(userData);
+            (*function)();
+            Memory::DefaultDelete(function);
         }
     };
 } // namespace FE::Threading

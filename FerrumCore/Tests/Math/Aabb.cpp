@@ -153,3 +153,11 @@ TEST(Aabb, IgnoresSimdPadding)
     EXPECT_TRUE(Math::CmpEqual(bounds, expected));
     EXPECT_TRUE(Math::CmpEqual(Math::Union(bounds, point), expected));
 }
+
+
+TEST(Aabb, InflateMovesEverySide)
+{
+    const Aabb result = Math::Inflate(Aabb{ Vector3(-1.0f, 0.0f, 1.0f), Vector3(2.0f, 3.0f, 4.0f) }, Vector3(1.0f, 2.0f, 3.0f));
+    EXPECT_TRUE(Math::CmpEqual(result.min, Vector3(-2.0f, -2.0f, -2.0f)));
+    EXPECT_TRUE(Math::CmpEqual(result.max, Vector3(3.0f, 5.0f, 7.0f)));
+}

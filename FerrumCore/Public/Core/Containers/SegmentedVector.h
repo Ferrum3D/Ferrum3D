@@ -131,7 +131,7 @@ namespace FE
                 return *this;
             }
 
-            Iterator operator-(const Iterator& other) const
+            difference_type operator-(const Iterator& other) const
             {
                 const uint32_t lhsIndex = m_segmentIndex * kElementsPerSegment + m_elementIndex;
                 const uint32_t rhsIndex = other.m_segmentIndex * kElementsPerSegment + other.m_elementIndex;
@@ -352,12 +352,13 @@ namespace FE
             }
             else
             {
-                m_size = newSize;
                 if constexpr (!std::is_trivially_destructible_v<T>)
                 {
                     for (auto iter = begin() + newSize; iter != end(); ++iter)
                         iter->~T();
                 }
+
+                m_size = newSize;
             }
         }
 
@@ -366,20 +367,13 @@ namespace FE
         {
             if constexpr (!std::is_trivially_destructible_v<T>)
             {
-                if (m_size == 0)
-                    return;
-
-                const uint32_t lastSegmentIndex = m_size / kElementsPerSegment;
-                const uint32_t lastSegmentSize = m_size % kElementsPerSegment;
-                for (uint32_t segmentIndex = 0;; ++segmentIndex)
+                const uint32_t segmentCount = segment_count();
+                for (uint32_t segmentIndex = 0; segmentIndex < segmentCount; ++segmentIndex)
                 {
                     T* segment = m_segments[segmentIndex];
-                    const uint32_t segmentSize = segmentIndex < lastSegmentIndex ? kElementsPerSegment : lastSegmentSize;
+                    const uint32_t segmentSize = GetSegmentSize(segmentIndex);
                     for (uint32_t elementIndex = 0; elementIndex < segmentSize; ++elementIndex)
                         segment[elementIndex].~T();
-
-                    if (segmentIndex == lastSegmentIndex)
-                        break;
                 }
             }
 
@@ -405,19 +399,12 @@ namespace FE
         //! @brief Copy all elements to a contiguous array that has space for size() elements.
         void copy_to(T* destination)
         {
-            if (m_size == 0)
-                return;
-
-            const uint32_t lastSegmentIndex = m_size / kElementsPerSegment;
-            const uint32_t lastSegmentSize = m_size % kElementsPerSegment;
-            for (uint32_t segmentIndex = 0;; ++segmentIndex)
+            const uint32_t segmentCount = segment_count();
+            for (uint32_t segmentIndex = 0; segmentIndex < segmentCount; ++segmentIndex)
             {
-                const uint32_t segmentSize = segmentIndex < lastSegmentIndex ? kElementsPerSegment : lastSegmentSize;
+                const uint32_t segmentSize = GetSegmentSize(segmentIndex);
                 festd::copy(m_segments[segmentIndex], m_segments[segmentIndex] + segmentSize, destination);
                 destination += segmentSize;
-
-                if (segmentIndex == lastSegmentIndex)
-                    break;
             }
         }
 
@@ -534,6 +521,12 @@ namespace FE
         T** m_segments = nullptr;
         uint32_t m_segmentTableSize = 0;
         uint32_t m_size = 0;
+
+        //! Number of elements in a segment, which must contain at least one.
+        [[nodiscard]] uint32_t GetSegmentSize(const uint32_t segmentIndex) const
+        {
+            return Math::Min(m_size - segmentIndex * kElementsPerSegment, kElementsPerSegment);
+        }
 
         void GrowSegmentTable(const uint32_t minSize)
         {

@@ -61,7 +61,7 @@ m_condition.Wait(lock, [this] {
 
 Start a `Threading::Thread` only for work that spends its time blocked in the operating system, such as serving a pipe or
 waiting for file changes. Everything else is a job. The destructor of a thread waits until its function returns, so ask the
-function to stop first.
+function to stop first. A running thread object can be moved.
 
 Code on such a thread must not use `Memory::FiberTempAllocator`, `Threading::FiberMutex` or `WaitGroup::Wait`. It can
 dispatch jobs and signal wait groups.

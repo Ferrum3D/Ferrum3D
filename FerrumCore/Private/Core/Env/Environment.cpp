@@ -241,7 +241,7 @@ namespace FE
                 if (!cpuInfo.MeetsMinimalRequirements())
                 {
                     const festd::fixed_string message = Fmt::FixedFormat(
-                        "Your CPU {} does not meet minimal requirements. AVX support is required to run application",
+                        "Your CPU {} does not meet minimal requirements. AVX2 and F16C support is required to run application",
                         festd::string_view(cpuInfo.m_cpuName));
                     Platform::FatalInitError(message.c_str());
                 }

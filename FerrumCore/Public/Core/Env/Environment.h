@@ -91,11 +91,10 @@ namespace FE::Env
             return IsValid() ? GetRecord()->m_data : nullptr;
         }
 
-        //! @brief Compare the characters of the name with a null-terminated string.
+        //! @brief Compare the characters of the name with a null-terminated string. An invalid name equals an empty string.
         [[nodiscard]] int32_t compare(const char* s) const
         {
-            const Record* record = GetRecord();
-            return strncmp(record->m_data, s, record->m_size);
+            return strcmp(IsValid() ? c_str() : "", s);
         }
 
         explicit operator bool() const

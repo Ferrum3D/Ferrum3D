@@ -187,18 +187,19 @@ namespace FE::Memory
             return nullptr;
         }
 
-        //! @brief Create the buffer. The memory can be reallocated to the size of the written data.
+        //! @brief Create the buffer. A single segment is reallocated to the size of the written data.
+        //!
+        //! A buffer with more segments is returned as it is, and `allocator` is not used.
         //!
         //! @param allocator The allocator for the reallocated memory or nullptr to use the current one.
         SegmentedBuffer ShrinkAndBuild(std::pmr::memory_resource* allocator = nullptr)
         {
-            if (!m_segments.empty())
+            if (m_segments.size() != 1)
                 return Build();
 
             if (allocator == nullptr)
                 allocator = m_buffer.m_allocator;
 
-            FE_Assert(m_segments.size() == 1);
             auto* oldSegment = m_segments.front();
             const uint32_t newCapacity = oldSegment->m_size + sizeof(SegmentedBuffer::Segment);
             auto* newSegment = new (allocator->allocate(newCapacity)) SegmentedBuffer::Segment;

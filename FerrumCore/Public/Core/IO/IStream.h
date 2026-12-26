@@ -100,7 +100,7 @@ namespace FE::IO
             return WriteFromBuffer(&value, sizeof(T)) == sizeof(T);
         }
 
-        //! @brief Write to this stream from other stream.
+        //! @brief Write to this stream from other stream. Stops early at the end of the other stream or if a write fails.
         //!
         //! @param stream Pointer to stream to write from.
         //! @param size   Size in bytes of data to write.

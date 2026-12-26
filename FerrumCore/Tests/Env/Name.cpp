@@ -56,4 +56,26 @@ namespace FE::Tests
 
         EXPECT_EQ(mismatchedHandleCount, 0u);
     }
+
+
+    TEST(EnvName, ComparesWholeStrings)
+    {
+        const Env::Name name{ std::string_view{ "abc" } };
+        EXPECT_TRUE(name == "abc");
+        EXPECT_FALSE(name == "abcdef");
+        EXPECT_FALSE(name == "ab");
+        EXPECT_FALSE("abcdef" == name);
+        EXPECT_TRUE(name < "abcdef");
+        EXPECT_TRUE(name > "ab");
+        EXPECT_TRUE(name > "");
+    }
+
+
+    TEST(EnvName, InvalidNameComparesAsEmptyString)
+    {
+        const Env::Name name;
+        EXPECT_TRUE(name == "");
+        EXPECT_FALSE(name == "a");
+        EXPECT_TRUE(name < "a");
+    }
 } // namespace FE::Tests

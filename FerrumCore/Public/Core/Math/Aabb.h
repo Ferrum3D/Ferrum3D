@@ -167,10 +167,10 @@ namespace FE
         }
 
 
-        //! @brief Move the maximum corner of a box by a vector. The minimum corner does not change.
+        //! @brief Move every side of a box outwards by the components of a vector.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Aabb FE_VECTORCALL Inflate(const Aabb& lhs, const Vector3 rhs)
         {
-            return Aabb{ lhs.min, lhs.max + rhs };
+            return Aabb{ lhs.min - rhs, lhs.max + rhs };
         }
 
 

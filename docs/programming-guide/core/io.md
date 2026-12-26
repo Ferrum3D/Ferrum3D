@@ -58,6 +58,8 @@ read and decompressed:
 - A completion callback runs on the I/O thread before the wait group is signaled. Keep it short and dispatch a job for real
   work.
 - Decompression runs on background jobs.
+- Waiting batches start in the order of their `IO::Priority`, and in the order of submission if it is the same. A batch that has
+  started is not interrupted.
 
 ## Pipes
 

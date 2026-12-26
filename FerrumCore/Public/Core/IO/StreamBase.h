@@ -31,12 +31,16 @@ namespace FE::IO
             std::byte tempBuffer[512];
             size_t result = 0;
 
-            for (size_t offset = 0; offset < size; offset += sizeof(tempBuffer))
+            while (result < size)
             {
-                const size_t remaining = size - offset;
-                const size_t currentSize = Math::Min(remaining, sizeof(tempBuffer));
-                stream->ReadToBuffer({ tempBuffer, static_cast<uint32_t>(currentSize) });
-                result += WriteFromBuffer({ tempBuffer, static_cast<uint32_t>(currentSize) });
+                const size_t readSize = stream->ReadToBuffer(tempBuffer, Math::Min(size - result, sizeof(tempBuffer)));
+                if (readSize == 0)
+                    break;
+
+                const size_t writtenSize = WriteFromBuffer(tempBuffer, readSize);
+                result += writtenSize;
+                if (writtenSize != readSize)
+                    break;
             }
 
             return result;

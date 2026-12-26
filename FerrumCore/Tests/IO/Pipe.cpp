@@ -2,6 +2,7 @@
 #include <Core/IO/Pipe.h>
 #include <Core/Threading/Thread.h>
 #include <atomic>
+#include <festd/vector.h>
 #include <gtest/gtest.h>
 
 namespace FE::IO::Tests

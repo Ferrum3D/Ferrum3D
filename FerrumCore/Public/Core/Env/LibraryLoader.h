@@ -34,11 +34,13 @@ namespace FE
         LibraryLoader() = default;
         LibraryLoader(festd::string_view libraryName);
 
-        //! @brief Load a library. Must not be called when a library is already loaded.
+        //! @brief Load a library. The previously loaded one is released first, even if loading fails.
         //!
         //! @return False if the library could not be loaded.
         bool Load(const festd::string_view libraryName)
         {
+            Release();
+
             m_handle = Platform::LoadModule(libraryName);
             return m_handle.IsValid();
         }

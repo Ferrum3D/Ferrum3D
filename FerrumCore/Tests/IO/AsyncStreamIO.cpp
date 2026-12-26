@@ -43,6 +43,75 @@ namespace
     };
 
 
+    //! Returns fewer bytes than requested before the end, as pipes do.
+    struct PartialReadStream final : public IO::StreamBase
+    {
+        explicit PartialReadStream(const festd::span<const std::byte> data)
+            : m_data(data)
+        {
+        }
+
+        [[nodiscard]] bool SeekAllowed() const override
+        {
+            return false;
+        }
+
+        [[nodiscard]] bool IsOpen() const override
+        {
+            return true;
+        }
+
+        IO::ResultCode Seek(intptr_t, IO::SeekMode) override
+        {
+            return IO::ResultCode::kNotSupported;
+        }
+
+        [[nodiscard]] uintptr_t Tell() const override
+        {
+            return m_position;
+        }
+
+        [[nodiscard]] size_t Length() const override
+        {
+            return m_data.size();
+        }
+
+        size_t ReadToBuffer(void* buffer, const size_t byteSize) override
+        {
+            const size_t readSize = Math::Min(byteSize, Math::Min(m_data.size() - m_position, size_t{ 100 }));
+            memcpy(buffer, m_data.data() + m_position, readSize);
+            m_position += readSize;
+            return readSize;
+        }
+
+        size_t WriteFromBuffer(const void*, size_t) override
+        {
+            return 0;
+        }
+
+        [[nodiscard]] festd::string_view GetName() override
+        {
+            return "PartialReadStream";
+        }
+
+        [[nodiscard]] IO::OpenMode GetOpenMode() const override
+        {
+            return IO::OpenMode::kReadOnly;
+        }
+
+        void Close() override {}
+
+    private:
+        festd::span<const std::byte> m_data;
+        size_t m_position = 0;
+
+        void DoRelease() override
+        {
+            Memory::DefaultDelete(this);
+        }
+    };
+
+
     festd::vector<std::byte> MakeAsyncTestData(const uint32_t size)
     {
         DefaultRandom random;
@@ -632,6 +701,83 @@ TEST(AsyncStreamIO, QueuedCancellation)
 
     EXPECT_EQ(controller->GetStatus(), IO::Async::Status::kCanceled);
     EXPECT_EQ(controller->GetLastOperationResult(), IO::ResultCode::kCanceled);
+}
+
+
+TEST(AsyncStreamIO, HigherPriorityRunsFirst)
+{
+    constexpr uint32_t kOperationCount = 6;
+    constexpr IO::Priority kPriorities[kOperationCount] = {
+        IO::Priority::kLow,  IO::Priority::kNormal, IO::Priority::kHighest,
+        IO::Priority::kHigh, IO::Priority::kNormal, IO::Priority::kNormal + 1,
+    };
+
+    // Reads of a missing file complete as soon as the scheduler takes them from the queue, so callbacks run in queue order.
+    const IO::Path path{ "async-stream-io-missing-file.bin" };
+    std::byte destination[1];
+
+    // The callback runs on the scheduler thread and blocks it until all operations are in the queue.
+    CompletionLatch isBlocked;
+    CompletionLatch canContinue;
+    IO::Async::Batch blocker({ .m_filePath = path });
+    blocker.Read(destination, sizeof(destination));
+    blocker.InvokeOnCompletion([&] {
+        isBlocked.Signal();
+        canContinue.Wait();
+    });
+    const auto blockerController = IO::Async::Read(blocker, IO::Priority::kNormal);
+    isBlocked.Wait();
+
+    CompletionLatch latch{ kOperationCount };
+    festd::fixed_vector<uint32_t, kOperationCount> order;
+    for (uint32_t operationIndex = 0; operationIndex < kOperationCount; ++operationIndex)
+    {
+        IO::Async::Batch batch({ .m_filePath = path });
+        batch.Read(destination, sizeof(destination));
+        batch.InvokeOnCompletion([&, operationIndex] {
+            order.push_back(operationIndex);
+            latch.Signal();
+        });
+        IO::Async::Read(batch, kPriorities[operationIndex]);
+    }
+
+    canContinue.Signal();
+    latch.Wait();
+
+    constexpr uint32_t kExpectedOrder[kOperationCount] = { 2, 3, 5, 1, 4, 0 };
+    for (uint32_t index = 0; index < kOperationCount; ++index)
+        EXPECT_EQ(order[index], kExpectedOrder[index]);
+}
+
+
+TEST(StreamBase, WriteFromStreamStopsAtTheEnd)
+{
+    const festd::vector<std::byte> data = MakeAsyncTestData(700);
+    IO::ReadOnlyMemoryStream source(data);
+    IO::WriteOnlyMemoryStream destination;
+
+    EXPECT_EQ(destination.WriteFromStream(&source, 2000), data.size());
+    EXPECT_EQ(destination.Length(), data.size());
+
+    festd::pmr::vector<std::byte> written;
+    destination.DumpAll(written);
+    ASSERT_EQ(written.size(), data.size());
+    EXPECT_EQ(memcmp(written.data(), data.data(), data.size()), 0);
+}
+
+
+TEST(StreamBase, WriteFromStreamHandlesPartialReads)
+{
+    const festd::vector<std::byte> data = MakeAsyncTestData(1500);
+    PartialReadStream source(data);
+    IO::WriteOnlyMemoryStream destination;
+
+    EXPECT_EQ(destination.WriteFromStream(&source, 1200), 1200);
+
+    festd::pmr::vector<std::byte> written;
+    destination.DumpAll(written);
+    ASSERT_EQ(written.size(), 1200);
+    EXPECT_EQ(memcmp(written.data(), data.data(), written.size()), 0);
 }
 
 

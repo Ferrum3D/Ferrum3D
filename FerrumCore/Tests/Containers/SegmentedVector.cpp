@@ -202,3 +202,89 @@ TEST(SegmentedVector, AlignedNestedElementsWithLinearAllocator)
             EXPECT_EQ(batches[batchIndex].m_values[valueIndex].m_value, batchIndex * 32 + valueIndex);
     }
 }
+
+
+namespace
+{
+    struct LifetimeCounter final
+    {
+        LifetimeCounter()
+        {
+            ++GLiveCount;
+        }
+
+        LifetimeCounter(const LifetimeCounter&)
+        {
+            ++GLiveCount;
+        }
+
+        ~LifetimeCounter()
+        {
+            --GLiveCount;
+        }
+
+        uint32_t m_value = 0;
+
+        static inline int32_t GLiveCount = 0;
+    };
+} // namespace
+
+
+TEST(SegmentedVector, ShrinkingResizeDestroysRemovedElements)
+{
+    {
+        SegmentedVector<LifetimeCounter, 8> vec;
+        vec.resize(7);
+        EXPECT_EQ(vec.size(), 7);
+        EXPECT_EQ(LifetimeCounter::GLiveCount, 7);
+
+        vec.resize(3);
+        EXPECT_EQ(vec.size(), 3);
+        EXPECT_EQ(LifetimeCounter::GLiveCount, 3);
+
+        vec.resize(3);
+        EXPECT_EQ(LifetimeCounter::GLiveCount, 3);
+
+        vec.resize(0);
+        EXPECT_TRUE(vec.empty());
+        EXPECT_EQ(LifetimeCounter::GLiveCount, 0);
+
+        vec.resize(5);
+        EXPECT_EQ(LifetimeCounter::GLiveCount, 5);
+    }
+
+    EXPECT_EQ(LifetimeCounter::GLiveCount, 0);
+}
+
+
+TEST(SegmentedVector, FullLastSegment)
+{
+    // Eight elements fill the initial table of four segments completely.
+    SegmentedVector<LifetimeCounter, 8> objects;
+    objects.resize(8);
+    objects.clear();
+    EXPECT_EQ(LifetimeCounter::GLiveCount, 0);
+
+    SegmentedVector<int32_t, 8> values;
+    for (int32_t value = 0; value < 8; ++value)
+        values.push_back(value);
+
+    int32_t copy[9];
+    copy[8] = -1;
+    values.copy_to(copy);
+    for (int32_t value = 0; value < 8; ++value)
+        EXPECT_EQ(copy[value], value);
+
+    EXPECT_EQ(copy[8], -1);
+}
+
+
+TEST(SegmentedVector, IteratorDifference)
+{
+    SegmentedVector<int32_t, 8> vec;
+    vec.resize(5);
+
+    EXPECT_EQ(vec.end() - vec.begin(), 5);
+    EXPECT_EQ(vec.begin() - vec.end(), -5);
+    EXPECT_EQ((vec.begin() + 3) - vec.begin(), 3);
+}

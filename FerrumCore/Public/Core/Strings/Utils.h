@@ -11,7 +11,7 @@ namespace FE::Str
     //! @param s         The string to split.
     //! @param tokens    The container to add views of the tokens to.
     //! @param delimiter The codepoint that separates the tokens.
-    //! @param maxTokens The number of tokens after which the rest of the string is added as one more token.
+    //! @param maxTokens The maximum number of tokens. The last one contains the rest of the string with its delimiters.
     template<class TArray>
     void Split(const festd::string_view s, TArray& tokens, const int32_t delimiter = ' ', uint32_t maxTokens = Constants::kMaxU32)
     {
@@ -21,7 +21,7 @@ namespace FE::Str
         auto current = s.begin();
         while (current != s.end())
         {
-            const auto cPos = maxTokens-- == 0 ? s.end() : s.find_first_of(current, delimiter);
+            const auto cPos = --maxTokens == 0 ? s.end() : s.find_first_of(current, delimiter);
             tokens.emplace_back(current.m_iter, cPos.m_iter - current.m_iter);
             current = cPos;
             if (current != s.end())
@@ -47,7 +47,7 @@ namespace FE::Str
     }
 
 
-    //! @brief Split a string into a fixed-capacity vector. The string must not contain more than `TSize` tokens.
+    //! @brief Split a string into at most `TSize` tokens. The last one contains the rest of the string with its delimiters.
     template<uint32_t TSize>
     festd::fixed_vector<festd::string_view, TSize> SplitFixed(const festd::string_view s, const int32_t delimiter = ' ')
     {

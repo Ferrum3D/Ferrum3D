@@ -272,7 +272,7 @@ namespace FE
     template<class T1, class T2>
     bool operator==(T1* lhs, const Rc<T2>& rhs)
     {
-        return rhs == lhs.Get();
+        return lhs == rhs.Get();
     }
 
 

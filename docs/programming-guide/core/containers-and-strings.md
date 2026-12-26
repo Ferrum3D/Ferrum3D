@@ -63,5 +63,6 @@ inherit its format specifiers, as the formatter of `IO::Path` does.
 ## Parsing and matching
 
 `Str::TryParse` converts text to a number and returns an error for malformed or out-of-range input. Use it for
-everything that comes from a user or a file. `Str::Split` splits at a character and `Str::Match` compares with a pattern in
-which `*` stands for any text and `?` for one character.
+everything that comes from a user or a file. `Str::Split` splits at a character; if the number of
+tokens is limited, the last one contains the rest of the string. `Str::Match` compares with a pattern in which `*` stands for any
+text and `?` for one character.

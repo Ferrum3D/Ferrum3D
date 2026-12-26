@@ -418,8 +418,9 @@ namespace FE::IO::Async
     {
         std::unique_lock lk{ m_queueLock };
 
+        // The queue is sorted from the highest priority to the lowest. Operations of the same priority keep their order.
         const auto iter = festd::upper_bound(m_queue, operation->m_priority, [](const Priority lhs, const Operation* rhs) {
-            return lhs < rhs->m_priority;
+            return lhs > rhs->m_priority;
         });
 
         m_queue.insert(iter, operation);

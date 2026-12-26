@@ -84,7 +84,7 @@ namespace FE::Threading
             Memory::CommitVirtual(ptr, kExtendedStackSize - memorySpec.m_pageSize);
 
             auto* runtimeInfo = new (ptr) FiberRuntimeInfo(kFiberTempAllocatorPageSize, &m_tempPagePool);
-            runtimeInfo->m_handle = FiberHandle{ i };
+            runtimeInfo->m_handle = FiberHandle{ i + kNormalFiberCount };
             FE_Assert(IsAlignedPtr(runtimeInfo, kExtendedStackSize));
 
             ptr += kExtendedStackSize - memorySpec.m_pageSize; // top of the stack, last page is reserved

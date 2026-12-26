@@ -162,15 +162,14 @@ namespace FE
 
     namespace Math
     {
-        //! @brief Get the common part of two rectangles. The rectangles must overlap.
+        //! @brief Get the common part of two rectangles, or a zero rectangle if they do not overlap.
         template<class T>
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE RectBase<T> Intersect(const RectBase<T> lhs, const RectBase<T> rhs)
         {
-            RectBase<T> result;
-
             if ((lhs.left >= rhs.right) || (rhs.left >= lhs.right) || (lhs.top >= rhs.bottom) || (rhs.top >= lhs.bottom))
-                return result;
+                return RectBase<T>{ kForceInit };
 
+            RectBase<T> result;
             result.min = Max(lhs.min, rhs.min);
             result.max = Min(lhs.max, rhs.max);
             return result;
@@ -200,14 +199,12 @@ namespace FE
         }
 
 
-        //! @brief Move the maximum corner of a rectangle by a vector. The minimum corner does not change.
+        //! @brief Move every side of a rectangle outwards by the components of a vector.
         template<class T>
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE RectBase<T> FE_VECTORCALL Inflate(const RectBase<T> rect,
                                                                                 const Vector2Base<T> offset)
         {
-            RectBase<T> result = rect;
-            result.max = result.max + offset;
-            return result;
+            return RectBase<T>{ rect.min - offset, rect.max + offset };
         }
 
 
