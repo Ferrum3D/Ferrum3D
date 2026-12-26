@@ -31,7 +31,6 @@ namespace FE::Framework
         EntityLifecycle m_lifecycle;
         EntityMaterializer m_materializer;
         PendingCommands m_pendingCommands;
-        EntityAssetServices* m_assets;
         festd::vector<WorldService*> m_services;
         ReparentHandler m_reparentHandler = nullptr;
         festd::ascii_view m_error;
@@ -43,7 +42,7 @@ namespace FE::Framework
         uint64_t m_frame = 0;
         bool m_explicitFrames = false;
 
-        Impl(EntityWorld& owner, EntityAssetServices* assets);
+        explicit Impl(EntityWorld& owner);
         ~Impl();
 
         EntityRegistry& CreateRegistry(Uuid key);

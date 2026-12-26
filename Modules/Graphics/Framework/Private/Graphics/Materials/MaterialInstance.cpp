@@ -37,6 +37,15 @@ namespace FE::Graphics
     } // namespace
 
 
+    MaterialInstanceRuntime::MaterialInstanceRuntime(IO::AssetPin<MaterialAsset> material, const MaterialInstanceAsset* instance,
+                                                     MaterialParameterAllocator* allocator,
+                                                     Core::PipelineFactory* pipelineFactory)
+        : MaterialInstanceRuntime(material.Get(), instance, allocator, pipelineFactory)
+    {
+        m_materialPin = std::move(material);
+    }
+
+
     MaterialInstanceRuntime::MaterialInstanceRuntime(const MaterialAsset* material, const MaterialInstanceAsset* instance,
                                                      MaterialParameterAllocator* allocator,
                                                      Core::PipelineFactory* pipelineFactory)
@@ -50,6 +59,12 @@ namespace FE::Graphics
         // Read the generation first, so that a reload finishing meanwhile is applied on the next refresh.
         m_shaderReloadGeneration = m_pipelineFactory->GetShaderReloadGeneration();
         FE_Verify(MergeTechniqueLayouts(m_materialLayout, m_instanceLayout), "Failed to build material parameter layouts");
+
+        for (const MaterialParameterValue& parameter : m_instance->m_parameters)
+        {
+            if (parameter.m_texture.GetAssetID().IsValid())
+                m_textures.push_back({ parameter.m_name, IO::AssetManager::Find(parameter.m_texture) });
+        }
 
         m_materialBytes = PackParameters(MaterialParameterScope::kMaterial);
         m_instanceBytes = PackParameters(MaterialParameterScope::kInstance);
@@ -205,6 +220,18 @@ namespace FE::Graphics
     }
 
 
+    const TextureAsset* MaterialInstanceRuntime::FindTexture(const Env::Name parameter) const
+    {
+        for (const Texture& texture : m_textures)
+        {
+            if (texture.m_parameter == parameter)
+                return texture.m_asset.Get();
+        }
+
+        return nullptr;
+    }
+
+
     const Core::ShaderStructLayout& MaterialInstanceRuntime::GetLayout(const MaterialParameterScope scope) const
     {
         return scope == MaterialParameterScope::kMaterial ? m_materialLayout : m_instanceLayout;
@@ -236,7 +263,7 @@ namespace FE::Graphics
                 uint32_t textureIndex = kInvalidIndex;
                 if (value != nullptr && value->m_texture.GetAssetID().IsValid())
                 {
-                    const IO::AssetRead<TextureAsset> texture = value->m_texture.GetAssetHandle().Read();
+                    const TextureAsset* texture = FindTexture(parameter.m_name);
                     FE_Assert(texture && texture->m_texture);
                     textureIndex = texture->m_descriptorIndex;
                     FE_Assert(textureIndex != kInvalidIndex);

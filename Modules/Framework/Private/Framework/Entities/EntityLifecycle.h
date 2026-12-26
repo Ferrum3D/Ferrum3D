@@ -24,13 +24,10 @@ namespace FE::Framework
     };
 
 
-    //! @brief Component load/init/activate state machine, per-entity asset contributions and pending replacements.
+    //! @brief Component load/init/activate state machine, the assets components require and pending replacements.
     //! Every method runs at a main-thread safe point.
     struct EntityLifecycle final
     {
-        //! @brief Hard asset dependency discovered while copying an authored component.
-        using AssetDependency = std::pair<IO::AssetID, Rtti::TypeID>;
-
         static constexpr uint32_t kEntitiesPerFrame = 32;
 
         explicit EntityLifecycle(EntityWorld::Impl& world);
@@ -47,9 +44,9 @@ namespace FE::Framework
         void CancelReplacements(Entity& entity, Rtti::TypeID type = Rtti::TypeID::kNull, bool keepAuthoredValues = false);
         [[nodiscard]] static bool HasPendingReplacements(const Entity& entity);
 
-        //! @brief Contribute discovered dependencies for a freshly copied component, skipping a second discovery pass.
-        void InstallDependencies(Entity& entity, uint32_t column, festd::span<const AssetDependency> dependencies);
-        //! @brief Contribute a dependency from a component Load hook.
+        //! @brief Start loading the assets a stored component refers to, before the component itself is loaded.
+        void RequireReferencedAssets(Entity& entity, uint32_t column);
+        //! @brief Require an asset from a component Load hook.
         void RequireAsset(Entity& entity, IO::AssetID id, Rtti::TypeID type);
         //! @brief Advance one stored component through discovery and loading.
         LifecycleResult LoadComponent(Entity& entity, uint32_t column);
@@ -65,13 +62,19 @@ namespace FE::Framework
         {
             Rtti::TypeID m_component = Rtti::TypeID::kNull;
             uint64_t m_transition = 0;
+
+            [[nodiscard]] bool Owns(const EntityResources::RequiredAsset& asset) const
+            {
+                return asset.m_component == m_component && asset.m_transition == m_transition;
+            }
         };
 
         EntityResources& GetResources(Entity& entity);
-        EntityResidencySet& ResidencyOwner(Entity& entity);
-        void ContributeAsset(Entity& entity, const LoadingScope& scope, IO::AssetID id, Rtti::TypeID type);
-        void ReleaseAssets(Entity& entity, Rtti::TypeID component, uint64_t transition = 0);
-        LifecycleResult PollDependencies(Entity& entity, const LoadingScope& scope);
+        void RequireAsset(Entity& entity, const LoadingScope& scope, IO::AssetID id, Rtti::TypeID type);
+        void RequireReferencedAssets(Entity& entity, const LoadingScope& scope, const Rtti::Type& type, void* data,
+                                     ComponentStage& stage);
+        static void ReleaseAssets(Entity& entity, const LoadingScope& scope);
+        [[nodiscard]] static LifecycleResult PollAssets(const Entity& entity, const LoadingScope& scope);
 
         LifecycleResult LoadValue(Entity& entity, const EntityComponentInfo& info, void* data, ComponentStage& stage,
                                   uint64_t transition = 0);
@@ -90,7 +93,7 @@ namespace FE::Framework
         EntityWorld::Impl& m_world;
         festd::vector<EntityID> m_replacements;
         festd::vector<EntityID> m_roots;
-        //! @brief Component and transition currently allowed to contribute dependencies through RequireAsset.
+        //! @brief Component and transition currently allowed to require assets from its Load hook.
         LoadingScope m_loading;
         uint64_t m_nextTransition = 1;
         FrameQuota m_quota;

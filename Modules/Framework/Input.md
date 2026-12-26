@@ -28,7 +28,7 @@ Override, consumption, and modal blocking are separate policies. The highest con
 
 Values and notifications are separate. Started, Triggered, Completed, and Canceled are ordered events; InProgress is internal state. Default processing triggers once on activation. Continuous processing publishes at most one Triggered notification per action per frame, while retaining activation and release edges. Hold processing triggers once at its threshold and cancels early releases. Short taps preserve events while final held values are zero.
 
-Validation runs at asset building and generation preparation, using an optional generic reflected validator. Processors validate their own configuration. Stable updates reuse compiled mappings and processor classification.
+Validation runs at asset building and when a new version of a mapping table or action is first used, using an optional generic reflected validator. Processors validate their own configuration. Stable updates reuse compiled mappings and processor classification.
 
 Processors are immutable asset configuration; timers belong to each world resolver. Concrete processor classes override `DoRelease` using the engine deletion helper, including offset-base objects. Every concrete polymorphic serializable class must declare and register its own engine RTTI and be default constructible. An unregistered derived class inheriting a base's RTTI is unsupported programmer misuse; inherited metadata cannot detect that mistake without language RTTI. `Rc<T>` serializes inline polymorphic values and does not preserve shared identity or cycles.
 

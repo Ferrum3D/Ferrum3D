@@ -58,61 +58,59 @@ namespace FE::Framework
     EntityResources& EntityLifecycle::GetResources(Entity& entity)
     {
         if (!entity.m_resources)
-            entity.m_resources = Memory::DefaultNew<EntityResources>(*m_world.m_assets);
+            entity.m_resources = Memory::DefaultNew<EntityResources>();
 
         return *entity.m_resources;
     }
 
 
-    EntityResidencySet& EntityLifecycle::ResidencyOwner(Entity& entity)
-    {
-        if (entity.m_residencyScope == ResidencyScope::kRegistry)
-            return entity.m_registry->m_residency;
-
-        return GetResources(entity).m_residency;
-    }
-
-
-    void EntityLifecycle::ContributeAsset(Entity& entity, const LoadingScope& scope, const IO::AssetID id,
-                                          const Rtti::TypeID type)
+    void EntityLifecycle::RequireAsset(Entity& entity, const LoadingScope& scope, const IO::AssetID id, const Rtti::TypeID type)
     {
         if (!id.IsValid())
             return;
 
-        auto& contributions = GetResources(entity).m_assets;
-        for (const auto& contribution : contributions)
+        auto& assets = GetResources(entity).m_assets;
+        for (const auto& required : assets)
         {
-            const bool sameComponent =
-                contribution.m_component == scope.m_component && contribution.m_transition == scope.m_transition;
-            const bool sameAsset = contribution.m_asset == id && contribution.m_expectedType == type;
-            if (sameComponent && sameAsset)
+            const bool sameAsset = required.m_asset.GetAssetID() == id && required.m_asset.GetExpectedTypeID() == type;
+            if (sameAsset && scope.Owns(required))
                 return;
         }
 
-        ResidencyOwner(entity).Add(id, type);
-        contributions.push_back({ scope.m_component, id, type, scope.m_transition });
+        assets.push_back({ scope.m_component, scope.m_transition, IO::AssetManager::Load(id, type) });
     }
 
 
     void EntityLifecycle::RequireAsset(Entity& entity, const IO::AssetID id, const Rtti::TypeID type)
     {
-        FE_Assert(m_loading.m_component.IsValid(), "Require is legal only during dependency discovery or Load");
-        ContributeAsset(entity, m_loading, id, type);
+        FE_Assert(m_loading.m_component.IsValid(), "Require is legal only during Load");
+        RequireAsset(entity, m_loading, id, type);
     }
 
 
-    void EntityLifecycle::InstallDependencies(Entity& entity, const uint32_t column,
-                                              const festd::span<const AssetDependency> dependencies)
+    void EntityLifecycle::RequireReferencedAssets(Entity& entity, const LoadingScope& scope, const Rtti::Type& type, void* data,
+                                                  ComponentStage& stage)
     {
-        const LoadingScope scope{ entity.m_chunk->m_archetype.m_columns[column]->m_type->m_id };
-        for (const auto& [asset, type] : dependencies)
-            ContributeAsset(entity, scope, asset, type);
+        if (HasStage(stage, ComponentStage::kDiscovered))
+            return;
 
-        entity.m_chunk->Stage(entity.m_row, column) |= ComponentStage::kDiscovered;
+        stage |= ComponentStage::kDiscovered;
+        IO::VisitAssetReferences(type, data, [&](const IO::AssetReferenceInfo& reference) {
+            if (reference.m_kind == IO::DependencyKind::kHard)
+                RequireAsset(entity, scope, reference.m_assetId, reference.m_assetType);
+        });
     }
 
 
-    void EntityLifecycle::ReleaseAssets(Entity& entity, const Rtti::TypeID component, const uint64_t transition)
+    void EntityLifecycle::RequireReferencedAssets(Entity& entity, const uint32_t column)
+    {
+        auto& chunk = *entity.m_chunk;
+        const Rtti::Type& type = *chunk.m_archetype.m_columns[column]->m_type;
+        RequireReferencedAssets(entity, { type.m_id }, type, chunk.Get(entity.m_row, column), chunk.Stage(entity.m_row, column));
+    }
+
+
+    void EntityLifecycle::ReleaseAssets(Entity& entity, const LoadingScope& scope)
     {
         if (!entity.m_resources)
             return;
@@ -120,35 +118,31 @@ namespace FE::Framework
         auto& assets = entity.m_resources->m_assets;
         for (auto it = assets.begin(); it != assets.end();)
         {
-            if (it->m_component != component || it->m_transition != transition)
-            {
+            if (scope.Owns(*it))
+                it = assets.erase(it);
+            else
                 ++it;
-                continue;
-            }
-
-            ResidencyOwner(entity).Remove(it->m_asset, it->m_expectedType);
-            it = assets.erase(it);
         }
     }
 
 
-    LifecycleResult EntityLifecycle::PollDependencies(Entity& entity, const LoadingScope& scope)
+    LifecycleResult EntityLifecycle::PollAssets(const Entity& entity, const LoadingScope& scope)
     {
         if (!entity.m_resources)
             return LifecycleResult::kSucceeded;
 
         LifecycleResult result = LifecycleResult::kSucceeded;
-        for (const auto& contribution : entity.m_resources->m_assets)
+        for (const auto& required : entity.m_resources->m_assets)
         {
-            if (contribution.m_component != scope.m_component || contribution.m_transition != scope.m_transition)
+            if (!scope.Owns(required))
                 continue;
 
-            const auto status = ResidencyOwner(entity).Poll(contribution.m_asset, contribution.m_expectedType);
-            if (status == LifecycleResult::kFailed)
-                return status;
+            const IO::AssetState state = required.m_asset.GetState();
+            if (state == IO::AssetState::kFailed)
+                return LifecycleResult::kFailed;
 
-            if (status == LifecycleResult::kPending)
-                result = status;
+            if (state == IO::AssetState::kLoading)
+                result = LifecycleResult::kPending;
         }
 
         return result;
@@ -176,23 +170,16 @@ namespace FE::Framework
             m_loading = {};
         });
 
-        if (!HasStage(stage, ComponentStage::kDiscovered))
-        {
-            stage |= ComponentStage::kDiscovered;
-            IO::VisitAssetReferences(*info.m_type, data, [&](const IO::AssetReferenceInfo& reference) {
-                if (reference.m_kind == IO::DependencyKind::kHard)
-                    ContributeAsset(entity, m_loading, reference.m_assetId, reference.m_assetType);
-            });
-        }
+        RequireReferencedAssets(entity, m_loading, *info.m_type, data, stage);
 
-        auto status = PollDependencies(entity, m_loading);
+        auto status = PollAssets(entity, m_loading);
         if (status == LifecycleResult::kSucceeded)
         {
             ComponentLoadingContext loading{ { entity, m_world.m_owner } };
             stage |= ComponentStage::kLoading;
             status = info.m_load ? info.m_load(data, loading) : LifecycleResult::kSucceeded;
             if (status == LifecycleResult::kSucceeded)
-                status = PollDependencies(entity, m_loading);
+                status = PollAssets(entity, m_loading);
         }
 
         if (status == LifecycleResult::kSucceeded)
@@ -227,7 +214,7 @@ namespace FE::Framework
         if (HasStage(stage, ComponentStage::kLoading) && info.m_unload)
             info.m_unload(data, loading);
 
-        ReleaseAssets(entity, info.m_type->m_id, transition);
+        ReleaseAssets(entity, { info.m_type->m_id, transition });
         stage = ComponentStage::kNone;
     }
 
@@ -330,10 +317,10 @@ namespace FE::Framework
                 info.m_type->m_moveConstructor(entity.m_chunk->Get(entity.m_row, column), replacement.m_data);
                 entity.m_chunk->Stage(entity.m_row, column) = replacement.m_stage;
 
-                for (auto& contribution : entity.m_resources->m_assets)
+                for (auto& required : entity.m_resources->m_assets)
                 {
-                    if (contribution.m_transition == replacement.m_transition)
-                        contribution.m_transition = 0;
+                    if (required.m_transition == replacement.m_transition)
+                        required.m_transition = 0;
                 }
             }
             else

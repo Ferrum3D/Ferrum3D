@@ -43,6 +43,7 @@ namespace FE::Graphics
         : m_type(type)
         , m_targetIndex(targetIndex)
         , m_asyncCopyQueue(asyncCopyQueue)
+        , m_readsDone(WaitGroup::Create(0))
         , m_prepareDone(WaitGroup::Create())
         , m_uploadDone(WaitGroup::Create())
     {
@@ -50,8 +51,8 @@ namespace FE::Graphics
     }
 
 
-    bool AssetStreamingOperation::ReadPayloads(const IO::ArtifactRecord& artifact, const uint32_t firstPayload,
-                                               const uint32_t payloadCount)
+    bool AssetStreamingOperation::StartReadingPayloads(const IO::ArtifactRecord& artifact, const uint32_t firstPayload,
+                                                       const uint32_t payloadCount)
     {
         if (firstPayload > artifact.m_payloads.size() || payloadCount > artifact.m_payloads.size() - firstPayload)
             return false;
@@ -60,12 +61,12 @@ namespace FE::Graphics
         for (uint32_t payloadIndex = firstPayload; payloadIndex < firstPayload + payloadCount; ++payloadIndex)
             ranges.push_back({ payloadIndex, 0, artifact.m_payloads[payloadIndex].m_chunks.size() });
 
-        return ReadPayloadChunks(artifact, ranges);
+        return StartReadingChunks(artifact, ranges);
     }
 
 
-    bool AssetStreamingOperation::ReadPayloadChunks(const IO::ArtifactRecord& artifact,
-                                                    const festd::span<const PayloadChunkRange> ranges)
+    bool AssetStreamingOperation::StartReadingChunks(const IO::ArtifactRecord& artifact,
+                                                     const festd::span<const PayloadChunkRange> ranges)
     {
         if (ranges.empty())
             return !IsCancellationRequested();
@@ -80,40 +81,44 @@ namespace FE::Graphics
                 return false;
         }
 
-        const Rc<WaitGroup> readsDone = WaitGroup::Create(ranges.size());
+        std::lock_guard lock{ m_readMutex };
+        if (IsCancellationRequested())
+            return false;
+
+        m_readsDone = WaitGroup::Create(ranges.size());
+        m_reads.resize(ranges.size());
+        for (uint32_t rangeIndex = 0; rangeIndex < ranges.size(); ++rangeIndex)
         {
-            std::lock_guard lock{ m_readMutex };
-            if (IsCancellationRequested())
-                return false;
+            const PayloadChunkRange& range = ranges[rangeIndex];
+            const IO::ArtifactPayloadRecord& payload = artifact.m_payloads[range.m_payloadIndex];
+            PayloadRead& read = m_reads[rangeIndex];
+            read.m_payloadIndex = range.m_payloadIndex;
+            read.m_payloadOffset = GetChunkOffset(payload, range.m_firstChunk);
+            read.m_firstChunk = range.m_firstChunk;
+            read.m_chunkCount = range.m_chunkCount;
+            read.m_data.reserve(GetChunkOffset(payload, range.m_firstChunk + range.m_chunkCount) - read.m_payloadOffset);
 
-            m_reads.resize(ranges.size());
-            for (uint32_t rangeIndex = 0; rangeIndex < ranges.size(); ++rangeIndex)
+            IO::Async::Batch batch(payload.m_resolvedDataSource, m_readsDone.Get());
+            for (uint32_t chunkIndex = range.m_firstChunk; chunkIndex < range.m_firstChunk + range.m_chunkCount; ++chunkIndex)
             {
-                const PayloadChunkRange& range = ranges[rangeIndex];
-                const IO::ArtifactPayloadRecord& payload = artifact.m_payloads[range.m_payloadIndex];
-                PayloadRead& read = m_reads[rangeIndex];
-                read.m_payloadIndex = range.m_payloadIndex;
-                read.m_payloadOffset = GetChunkOffset(payload, range.m_firstChunk);
-                read.m_firstChunk = range.m_firstChunk;
-                read.m_chunkCount = range.m_chunkCount;
-                read.m_data.reserve(GetChunkOffset(payload, range.m_firstChunk + range.m_chunkCount) - read.m_payloadOffset);
-
-                IO::Async::Batch batch(payload.m_resolvedDataSource, readsDone.Get());
-                for (uint32_t chunkIndex = range.m_firstChunk; chunkIndex < range.m_firstChunk + range.m_chunkCount; ++chunkIndex)
-                {
-                    const IO::ArtifactChunkRecord& chunk = payload.m_chunks[chunkIndex];
-                    batch.ReadAppend(read.m_data,
-                                     chunk.m_compressionMethod,
-                                     chunk.m_compressedSize,
-                                     chunk.m_uncompressedSize,
-                                     chunk.m_offsetInPayload);
-                }
-
-                read.m_controller = IO::Async::Read(std::move(batch));
+                const IO::ArtifactChunkRecord& chunk = payload.m_chunks[chunkIndex];
+                batch.ReadAppend(read.m_data,
+                                 chunk.m_compressionMethod,
+                                 chunk.m_compressedSize,
+                                 chunk.m_uncompressedSize,
+                                 chunk.m_offsetInPayload);
             }
+
+            read.m_controller = IO::Async::Read(std::move(batch));
         }
 
-        readsDone->Wait();
+        return true;
+    }
+
+
+    bool AssetStreamingOperation::FinishReading(const IO::ArtifactRecord& artifact) const
+    {
+        FE_AssertDebug(m_readsDone->IsSignaled());
         if (IsCancellationRequested())
             return false;
 

@@ -1,9 +1,9 @@
 ﻿#pragma once
-#include <Framework/Entities/EntityResidencySet.h>
+#include <Framework/Entities/Base.h>
 
 namespace FE::Framework
 {
-    //! @brief World-owned ownership and asset residency group, not a simulation boundary.
+    //! @brief World-owned ownership group, not a simulation boundary.
     struct EntityRegistry final
     {
         //! Exclude this runtime ownership group from world snapshots.
@@ -28,12 +28,6 @@ namespace FE::Framework
             return m_id;
         }
 
-        //! @brief Inspect shared acquisitions used by entities with registry-scoped residency.
-        [[nodiscard]] const EntityResidencySet& GetResidency() const
-        {
-            return m_residency;
-        }
-
         //! @brief Persistent ownership key used by world definitions and snapshots.
         [[nodiscard]] Uuid GetKey() const
         {
@@ -50,13 +44,11 @@ namespace FE::Framework
         bool m_unloading = false;
         bool m_transient = false;
         const Uuid m_key;
-        EntityResidencySet m_residency;
 
-        EntityRegistry(EntityWorld& world, EntityAssetServices& services, const uint32_t id, const Uuid key)
+        EntityRegistry(EntityWorld& world, const uint32_t id, const Uuid key)
             : m_world(&world)
             , m_id(id)
             , m_key(key)
-            , m_residency(services)
         {
         }
     };

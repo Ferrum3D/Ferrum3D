@@ -1,6 +1,7 @@
 #pragma once
 #include <Core/IO/Artifact.h>
 #include <Core/IO/Async.h>
+#include <Core/Jobs/Jobs.h>
 #include <Core/Threading/Mutex.h>
 #include <Graphics/Core/AsyncCopyQueue.h>
 #include <atomic>
@@ -65,10 +66,30 @@ namespace FE::Graphics
 
         AssetStreamingOperation(AssetStreamingOperationType type, uint32_t targetIndex, Core::AsyncCopyQueue* asyncCopyQueue);
 
-        bool ReadPayloads(const IO::ArtifactRecord& artifact, uint32_t firstPayload, uint32_t payloadCount);
+        //! Runs the functors in background jobs: startReads, which returns false if the preparation failed, then finish once the
+        //! reads are complete. Then signals m_prepareDone.
+        //!
+        //! No job waits for the reads, because decompression needs jobs too and could not start if waiting ones occupied every
+        //! fiber.
+        template<class TStartReads, class TFinish>
+        void StartPreparation(TStartReads startReads, TFinish finish)
+        {
+            Jobs::DispatchBackground([this, startReads = std::move(startReads), finish = std::move(finish)]() mutable {
+                const Rc<WaitGroup> prepareDone = m_prepareDone;
+                if (startReads())
+                    Jobs::DispatchBackground({ m_readsDone }, std::move(finish), prepareDone.Get());
+                else
+                    prepareDone->Signal();
+            });
+        }
 
-        //! Reads and validates the chunks of each range in parallel; m_reads receives one entry per range in order.
-        bool ReadPayloadChunks(const IO::ArtifactRecord& artifact, festd::span<const PayloadChunkRange> ranges);
+        bool StartReadingPayloads(const IO::ArtifactRecord& artifact, uint32_t firstPayload, uint32_t payloadCount);
+
+        //! Starts to read the chunks of each range in parallel; m_reads receives one entry per range in order.
+        bool StartReadingChunks(const IO::ArtifactRecord& artifact, festd::span<const PayloadChunkRange> ranges);
+
+        //! Validates the complete reads. Returns false if any of them failed or the operation was canceled.
+        [[nodiscard]] bool FinishReading(const IO::ArtifactRecord& artifact) const;
 
         //! The buffer of a read and the offset in it, since copy commands reference the start of an allocation.
         struct PayloadBytes final
@@ -86,6 +107,7 @@ namespace FE::Graphics
         uint32_t m_targetIndex = 0;
         Core::AsyncCopyQueue* m_asyncCopyQueue = nullptr;
         festd::vector<PayloadRead> m_reads;
+        Rc<WaitGroup> m_readsDone;
         Rc<WaitGroup> m_prepareDone;
         Rc<WaitGroup> m_uploadDone;
         Core::AsyncCopyCommandList* m_commandList = nullptr;

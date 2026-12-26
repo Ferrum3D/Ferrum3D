@@ -52,8 +52,7 @@ namespace FE::Framework
         EntityCommandList& operator=(const EntityCommandList&) = delete;
 
         //! @brief Record an inactive entity creation, up to 65,535 per list; a null UUID generates a random identity.
-        EntityToken CreateEntity(EntityRegistry& registry, Env::Name name = {}, Uuid uuid = Uuid::kNull,
-                                 ResidencyScope residency = ResidencyScope::kEntity);
+        EntityToken CreateEntity(EntityRegistry& registry, Env::Name name = {}, Uuid uuid = Uuid::kNull);
 
         //! @brief Destroy the target and descendants; later operations on the destroyed target are discarded.
         void Destroy(EntityTarget target);

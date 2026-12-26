@@ -24,16 +24,13 @@ namespace FE::Graphics
         MeshStreamer& operator=(const MeshStreamer&) = delete;
 
         //! Makes the requested LOD and all coarser LODs resident. Asset residency indices remain least-detailed-first.
+        //! The request also applies to the versions of the asset that hot reload loads later.
         void SetResidentLod(const MeshAsset& asset, uint32_t lodIndex);
 
-        IO::AssetFinalizeResult FinalizeAssetLoading(IO::AssetSlot& assetSlot, const IO::ArtifactRecord& artifact,
-                                                     void* candidate) override;
-        IO::AssetFinalizeResult PollFinalize(IO::AssetSlot& assetSlot, void* candidate) override;
-        void CancelFinalize(IO::AssetSlot& assetSlot, void* candidate) override;
+        IO::AssetLoadStatus BeginLoad(const IO::ArtifactRecord& artifact, void* asset) override;
+        IO::AssetLoadStatus PollLoad(void* asset) override;
+        bool Unload(const IO::ArtifactRecord& artifact, void* asset, IO::AssetUnloadMode mode) override;
         void Tick() override;
-        [[nodiscard]] bool HasRunningOperations(const IO::AssetSlot& assetSlot, const void* asset) const override;
-        void OnAssetDestroyed(IO::AssetSlot& assetSlot, void* asset) override;
-        void CancelAssetOperations(IO::AssetSlot& assetSlot, void* asset) override;
 
     private:
         struct Impl;

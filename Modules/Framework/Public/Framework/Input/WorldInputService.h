@@ -55,7 +55,6 @@ namespace FE::Input
         {
             ContextHandle m_handle;
             ContextDefinition m_definition;
-            IO::AssetRequest m_residency;
             bool m_isConfigured = false;
         };
 

@@ -1,82 +1,39 @@
 #include <Core/IO/Assets.h>
-#include <Core/IO/Async.h>
 
-namespace FE::IO
+namespace FE::IO::Internal
 {
-    namespace Internal
+    const void* AssetBase::FindObject(const Rtti::TypeID expectedTypeId) const
     {
-        uint32_t AssetHandleImpl::GetGeneration() const
-        {
-            return m_slot ? m_slot->m_generation.load(std::memory_order_acquire) : 0;
-        }
+        if (m_record == nullptr)
+            return nullptr;
 
-
-        bool AssetHandleImpl::IsReady() const
-        {
-            if (!m_slot)
-            {
-                return false;
-            }
-
-            if (!m_slot->m_completed.load(std::memory_order_acquire))
-            {
-                return false;
-            }
-
-            AssetPublicationGate* gate = m_slot->m_publicationGate.load(std::memory_order_acquire);
-            return !gate || gate->m_isOpen.load(std::memory_order_acquire);
-        }
-
-
-    } // namespace Internal
-
-
-    void WeakResidencyTicket::InternalAddRef()
-    {
-        if (m_slot)
-        {
-            ++m_slot->m_weakRefCount;
-            ++m_slot->m_lifetimeRefCount;
-        }
+        const void* object = m_record->m_object.load(std::memory_order_acquire);
+        return object && m_record->m_typeId == expectedTypeId ? object : nullptr;
     }
 
 
-    void WeakResidencyTicket::InternalRelease()
+    AssetState AssetBase::GetState(const Rtti::TypeID expectedTypeId) const
     {
-        if (m_slot)
-        {
-            AssetSlot* slot = m_slot;
-            --slot->m_weakRefCount;
-            m_slot = nullptr;
-            const uint32_t previous = slot->m_lifetimeRefCount.fetch_sub(1, std::memory_order_acq_rel);
-            FE_Assert(previous > 0, "Asset slot lifetime count underflow");
-            if (previous == 1)
-                Memory::DefaultDelete(slot);
-        }
+        if (m_record == nullptr)
+            return AssetState::kFailed;
+
+        const AssetState state = m_record->m_state.load(std::memory_order_acquire);
+        if (state == AssetState::kReady && m_record->m_typeId != expectedTypeId)
+            return AssetState::kFailed;
+
+        return state;
     }
 
 
-    void ResidencyTicket::InternalAddRef()
+    festd::string_view AssetBase::GetError(const Rtti::TypeID expectedTypeId) const
     {
-        if (m_slot)
-        {
-            ++m_slot->m_strongRefCount;
-            ++m_slot->m_lifetimeRefCount;
-        }
-    }
+        if (GetState(expectedTypeId) != AssetState::kFailed || m_record == nullptr)
+            return {};
 
+        // Other users of the asset may expect its actual type, so a mismatch is not an error of the asset itself.
+        if (m_record->m_state.load(std::memory_order_acquire) == AssetState::kReady)
+            return "the asset has a different type than requested";
 
-    void ResidencyTicket::InternalRelease()
-    {
-        if (m_slot)
-        {
-            AssetSlot* slot = m_slot;
-            --slot->m_strongRefCount;
-            m_slot = nullptr;
-            const uint32_t previous = slot->m_lifetimeRefCount.fetch_sub(1, std::memory_order_acq_rel);
-            FE_Assert(previous > 0, "Asset slot lifetime count underflow");
-            if (previous == 1)
-                Memory::DefaultDelete(slot);
-        }
+        return m_record->m_error;
     }
-} // namespace FE::IO
+} // namespace FE::IO::Internal

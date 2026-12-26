@@ -1,8 +1,11 @@
-#pragma once
+﻿#pragma once
 #include <Core/RTTI/RTTI.h>
 
-//! Metadata that tells the editor how to show reflected values. It is plain data, so runtime modules can annotate their types
-//! without depending on the editor, and shipping builds pay nothing for it.
+//
+// Metadata that tells the editor how to show reflected values. It is plain data, so runtime modules can annotate their types
+// without depending on the editor, and shipping builds pay nothing for it.
+//
+
 namespace FE::Editor
 {
     //! @brief Draw the fields of a struct, or the rows of a multi-row drawer, at the parent level instead of a nested node.

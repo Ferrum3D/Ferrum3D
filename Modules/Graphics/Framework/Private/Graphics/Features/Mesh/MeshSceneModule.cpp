@@ -31,14 +31,14 @@ namespace FE::Graphics
     {
         struct MaterialTexture final
         {
-            IO::AssetRead<TextureAsset> m_texture;
+            const TextureAsset* m_texture = nullptr;
             uint32_t m_mapping = kTextureMappingUnsupported;
         };
 
 
         bool IsTextureRowCurrent(const MaterialTextureTable::Row& row, const MaterialTexture& texture)
         {
-            const TextureAsset& asset = *texture.m_texture.Get();
+            const TextureAsset& asset = *texture.m_texture;
             if (row.m_descriptor.Get() != asset.m_descriptorIndex || row.m_mapping.Get() != texture.m_mapping)
                 return false;
 
@@ -231,15 +231,13 @@ namespace FE::Graphics
         };
 
 
-        uint32_t GetTextureRefinement(const MaterialInstanceAsset& material)
+        uint32_t GetTextureRefinement(const MaterialInstanceRuntime& material)
         {
             uint32_t refinement = 0;
-            for (const MaterialParameterValue& parameter : material.m_parameters)
+            for (const MaterialInstanceRuntime::Texture& texture : material.GetTextures())
             {
-                const auto handle = parameter.m_texture.GetAssetHandle();
-                const IO::AssetRead<TextureAsset> texture = handle.Read();
-                if (texture)
-                    refinement += texture->m_refinementCount;
+                if (texture.m_asset)
+                    refinement += texture.m_asset->m_refinementCount;
             }
 
             return refinement;
@@ -247,14 +245,13 @@ namespace FE::Graphics
     } // namespace
 
 
-    static void FreeInstanceParameters(const IO::AssetLease<MaterialInstanceAsset>& materialLease, const uint32_t generation,
+    static void FreeInstanceParameters(const IO::Asset<MaterialInstanceAsset>& material, const uint32_t version,
                                        const MaterialParameterAllocator::Allocation& parameters)
     {
-        // An older generation's runtime frees its remaining blocks on destruction; never free them through its replacement.
-        if (generation != materialLease.GetGeneration() || !parameters.IsValid())
+        // The runtime of a replaced version freed its remaining blocks when it was destroyed.
+        if (version != material.GetVersion() || !parameters.IsValid())
             return;
 
-        const IO::AssetRead<MaterialInstanceAsset> material = materialLease.Read();
         if (material && material->m_runtime)
             material->m_runtime->FreeInstanceParameters(parameters);
     }
@@ -355,15 +352,13 @@ namespace FE::Graphics
     {
         FE_PROFILER_ZONE();
 
-        FE_Assert(desc.m_asset.IsValid() && desc.m_asset.IsReady());
-        FE_Assert(desc.m_material.IsValid() && desc.m_material.IsReady());
+        FE_Assert(desc.m_asset && desc.m_material);
         FE_Assert(desc.m_batch != nullptr && desc.m_batch->m_parent == this);
         FE_Assert(desc.m_batch->m_meshInstances.size() < MeshBatch::kMaxInstanceCount);
 
         MeshGroup* meshGroup = FindOrCreateMeshGroup(desc.m_asset, desc.m_material);
-        const IO::AssetRead<MaterialInstanceAsset> material = desc.m_material.Read();
-        FE_Assert(material && material->m_runtime);
-        const MaterialParameterAllocator::Allocation parameters = material->m_runtime->AllocateInstanceParameters();
+        FE_Assert(desc.m_material->m_runtime);
+        const MaterialParameterAllocator::Allocation parameters = desc.m_material->m_runtime->AllocateInstanceParameters();
 
         const DB::Ref<MeshInstanceTable> instanceRef = m_meshInstanceTable->AllocateRow();
         FE_Assert(instanceRef.m_rowIndex <= Visibility::kMaxInstanceRow);
@@ -400,7 +395,7 @@ namespace FE::Graphics
         if (record.m_generation != instance.m_generation || record.m_tableRef.m_rowIndex == kInvalidIndex)
             return;
 
-        FreeInstanceParameters(record.m_group->m_material, record.m_materialGeneration, record.m_parameters);
+        FreeInstanceParameters(record.m_group->m_material, record.m_materialVersion, record.m_parameters);
 
         const auto batchRef = festd::find_if(record.m_batch->m_meshInstances, [&](const DB::Ref<MeshInstanceTable> ref) {
             return ref.m_rowIndex == record.m_tableRef.m_rowIndex;
@@ -435,7 +430,7 @@ namespace FE::Graphics
         ++m_frameIndex;
         ReleaseUnusedViewCullingStates();
 
-        // Live groups still poll asset generations and streamed LOD residency.
+        // Live groups still poll asset versions and streamed LOD residency.
         Bit::Traverse(m_activeMeshGroups.view(), [&](const uint32_t groupIndex) {
             UpdateGroup(m_meshGroups[groupIndex]);
         });
@@ -615,27 +610,25 @@ namespace FE::Graphics
     }
 
 
-    void MeshSceneModule::UpdateMaterial(const MeshHandle handle, const IO::AssetLease<MaterialInstanceAsset>& materialLease)
+    void MeshSceneModule::UpdateMaterial(const MeshHandle handle, const IO::Asset<MaterialInstanceAsset>& material)
     {
         FE_PROFILER_ZONE();
 
-        FE_Assert(materialLease.IsValid() && materialLease.IsReady());
+        FE_Assert(material && material->m_runtime);
 
         const auto reference = TranslateHandle(handle);
         FE_Assert(reference.m_rowIndex != kInvalidIndex);
 
         InstanceRecord& record = m_instances[handle.m_value];
         MeshGroup* previous = record.m_group;
-        MeshGroup* group = FindOrCreateMeshGroup(previous->m_asset, materialLease);
+        MeshGroup* group = FindOrCreateMeshGroup(previous->m_asset, material);
         if (group == previous)
             return;
 
-        FreeInstanceParameters(previous->m_material, record.m_materialGeneration, record.m_parameters);
+        FreeInstanceParameters(previous->m_material, record.m_materialVersion, record.m_parameters);
 
-        const auto material = materialLease.Read();
-        FE_Assert(material && material->m_runtime);
         record.m_parameters = material->m_runtime->AllocateInstanceParameters();
-        record.m_materialGeneration = materialLease.GetGeneration();
+        record.m_materialVersion = material.GetVersion();
         record.m_group = group;
         AllocateMeshletVisibility(record);
 
@@ -722,7 +715,7 @@ namespace FE::Graphics
             if (!group->m_buffer)
                 return;
 
-            const auto material = group->m_material.Read();
+            const MaterialInstanceAsset* material = group->m_material.Get();
             if (!material || !material->m_runtime || !material->m_runtime->HasTechnique(role))
                 return;
 
@@ -1350,7 +1343,7 @@ namespace FE::Graphics
         record.m_batch = batch;
         record.m_group = group;
         record.m_parameters = parameters;
-        record.m_materialGeneration = group->m_materialGeneration;
+        record.m_materialVersion = group->m_materialVersion;
 
         MeshHandle handle;
         handle.m_value = handleIndex;
@@ -1368,7 +1361,7 @@ namespace FE::Graphics
         record.m_batch = nullptr;
         record.m_group = nullptr;
         record.m_parameters = {};
-        record.m_materialGeneration = 0;
+        record.m_materialVersion = 0;
         ++record.m_generation;
         m_freeHandles.set(handle.m_value);
     }
@@ -1385,16 +1378,13 @@ namespace FE::Graphics
     }
 
 
-    MeshGroup* MeshSceneModule::FindOrCreateMeshGroup(const IO::AssetLease<MeshAsset>& meshAsset,
-                                                      const IO::AssetLease<MaterialInstanceAsset>& material)
+    MeshGroup* MeshSceneModule::FindOrCreateMeshGroup(const IO::Asset<MeshAsset>& meshAsset,
+                                                      const IO::Asset<MaterialInstanceAsset>& material)
     {
         for (MeshGroup* group : m_meshGroups)
         {
-            if (group != nullptr && group->m_asset.GetAssetSlot() == meshAsset.GetAssetSlot()
-                && group->m_material.GetAssetSlot() == material.GetAssetSlot())
-            {
+            if (group != nullptr && group->m_asset == meshAsset && group->m_material == material)
                 return group;
-            }
         }
 
         FE_PROFILER_ZONE_NAMED("MeshSceneModule::CreateMeshGroup");
@@ -1423,11 +1413,11 @@ namespace FE::Graphics
     {
         FE_PROFILER_ZONE();
 
-        const IO::AssetRead<MeshAsset> mesh = group->m_asset.Read();
-        const IO::AssetRead<MaterialInstanceAsset> material = group->m_material.Read();
+        const MeshAsset* mesh = group->m_asset.Get();
+        const MaterialInstanceAsset* material = group->m_material.Get();
         if (!mesh || !material || !material->m_runtime || !mesh->m_buffer)
         {
-            if (group->m_materialGeneration != 0)
+            if (group->m_materialVersion != 0)
                 ReleaseGroupPipelines(group);
 
             if (m_meshGroupTable->ReadRow(group->m_tableRef).m_renderable.Get() != 0)
@@ -1439,22 +1429,22 @@ namespace FE::Graphics
             if (group->m_buffer)
             {
                 group->m_buffer.Reset();
-                group->m_meshGeneration = 0;
+                group->m_meshVersion = 0;
                 ++m_revision;
             }
 
             return;
         }
 
-        const uint32_t meshGeneration = group->m_asset.GetGeneration();
-        const uint32_t materialGeneration = group->m_material.GetGeneration();
-        const bool meshChanged = group->m_meshGeneration != meshGeneration || group->m_buffer.Get() != mesh->m_buffer.Get()
+        const uint32_t meshVersion = group->m_asset.GetVersion();
+        const uint32_t materialVersion = group->m_material.GetVersion();
+        const bool meshChanged = group->m_meshVersion != meshVersion || group->m_buffer.Get() != mesh->m_buffer.Get()
             || group->m_residentLod != mesh->m_residentLod;
-        const bool materialChanged = group->m_materialGeneration != materialGeneration;
+        const bool materialChanged = group->m_materialVersion != materialVersion;
         if (materialChanged)
             group->m_shadowsSampleMaterial = material->m_runtime->ReadsMaterialInPixelShader(Env::Name("ShadowDepth"));
 
-        const uint32_t textureRefinement = group->m_shadowsSampleMaterial ? GetTextureRefinement(*material.Get()) : 0;
+        const uint32_t textureRefinement = group->m_shadowsSampleMaterial ? GetTextureRefinement(*material->m_runtime) : 0;
         if (materialChanged || group->m_textureRefinement != textureRefinement)
         {
             // Dirty bounds publish static changes, which redraw the shadow pages the instances cast into.
@@ -1464,7 +1454,7 @@ namespace FE::Graphics
             group->m_textureRefinement = textureRefinement;
         }
 
-        UpdateMaterialTextures(group->m_materialRef, *material.Get());
+        UpdateMaterialTextures(group->m_materialRef, *material->m_runtime);
 
         if (!meshChanged && !materialChanged)
             return;
@@ -1536,7 +1526,7 @@ namespace FE::Graphics
                 const uint32_t visibilityWords = Math::CeilDivide(assetLod.m_meshletCount, MeshPass::kMeshletsPerWorkChunk);
                 group->m_meshletVisibilityWords = Math::Max(group->m_meshletVisibilityWords, visibilityWords);
 
-                geometryOffset += CalculateLodPayloadSize(*mesh.Get(), assetLodIndex);
+                geometryOffset += CalculateLodPayloadSize(*mesh, assetLodIndex);
             }
 
             m_meshLodInfoTable->CopyColumn_m_info(group->m_lodsRef, festd::span<const Core::MeshLodInfo>(lodInfos));
@@ -1550,7 +1540,7 @@ namespace FE::Graphics
             tableRow.m_lods.Get() = group->m_lodsRef;
             tableRow.m_finestResidentLod.Get() = finestResidentLod;
             group->m_buffer = mesh->m_buffer;
-            group->m_meshGeneration = meshGeneration;
+            group->m_meshVersion = meshVersion;
             group->m_residentLod = mesh->m_residentLod;
 
             // Reloaded meshes may change their meshlet counts, which invalidates the ranges of existing instances.
@@ -1563,7 +1553,7 @@ namespace FE::Graphics
 
         if (materialChanged)
         {
-            if (group->m_materialGeneration != 0)
+            if (group->m_materialVersion != 0)
                 ReleaseGroupPipelines(group);
 
             const MaterialInstanceTable::RWRow materialRow = m_materialInstanceTable->WriteRow(group->m_materialRef);
@@ -1583,13 +1573,13 @@ namespace FE::Graphics
             for (const MeshHandle handle : group->m_instances)
             {
                 InstanceRecord& record = m_instances[handle.m_value];
-                FreeInstanceParameters(group->m_material, record.m_materialGeneration, record.m_parameters);
+                FreeInstanceParameters(group->m_material, record.m_materialVersion, record.m_parameters);
                 record.m_parameters = material->m_runtime->AllocateInstanceParameters();
-                record.m_materialGeneration = materialGeneration;
+                record.m_materialVersion = materialVersion;
                 m_meshInstanceTable->WriteRow(record.m_tableRef).m_instanceData.Get() = record.m_parameters.m_devicePointer;
             }
 
-            group->m_materialGeneration = materialGeneration;
+            group->m_materialVersion = materialVersion;
         }
 
         tableRow.m_renderable.Get() = 1;
@@ -1597,13 +1587,13 @@ namespace FE::Graphics
 
 
     void MeshSceneModule::UpdateMaterialTextures(const DB::Ref<MaterialInstanceTable> materialRef,
-                                                 const MaterialInstanceAsset& material)
+                                                 const MaterialInstanceRuntime& material)
     {
         TextureStreamer* streamer = Rtti::AssertCast<RendererImpl*>(m_scene->GetRenderer())->GetTextureStreamer();
         festd::inline_vector<MaterialTexture, 8> textures;
-        for (const MaterialParameterValue& parameter : material.m_parameters)
+        for (const MaterialInstanceRuntime::Texture& materialTexture : material.GetTextures())
         {
-            auto texture = parameter.m_texture.GetAssetHandle().Read();
+            const TextureAsset* texture = materialTexture.m_asset.Get();
             if (!texture || texture->m_descriptorIndex == kInvalidIndex)
                 continue;
 
@@ -1615,11 +1605,11 @@ namespace FE::Graphics
 
             // Material shaders record feedback for these textures and clamp their LOD to the resident tiles. Feedback
             // cannot request the tiles of unsupported mappings, so those textures stay fully resident.
-            const uint32_t mapping = material.m_runtime->GetTextureMapping(parameter.m_name);
+            const uint32_t mapping = material.GetTextureMapping(materialTexture.m_parameter);
             if (streamer && mapping != kTextureMappingUnsupported)
-                streamer->RegisterFeedbackConsumer(*texture.Get());
+                streamer->RegisterFeedbackConsumer(*texture);
 
-            textures.push_back({ std::move(texture), mapping });
+            textures.push_back({ texture, mapping });
         }
 
         const MaterialInstanceTable::Row current = m_materialInstanceTable->ReadRow(materialRef);
@@ -1646,7 +1636,7 @@ namespace FE::Graphics
         row.m_textures.Get() = slice;
         for (uint32_t index = 0; index < textures.size(); ++index)
         {
-            const TextureAsset& texture = *textures[index].m_texture.Get();
+            const TextureAsset& texture = *textures[index].m_texture;
             const auto textureRow = m_materialTextureTable->WriteRow(DB::Ref<MaterialTextureTable>{ slice.m_rowIndex + index });
             textureRow.m_descriptor.Get() = texture.m_descriptorIndex;
             textureRow.m_feedbackOffset.Get() = texture.m_feedbackOffset;
@@ -1665,7 +1655,7 @@ namespace FE::Graphics
         m_scene->GetRenderData().m_shadingPipelines.Release(row.m_shadingSlot.Get());
         row.m_evaluationSlot.Get() = kInvalidIndex;
         row.m_shadingSlot.Get() = kInvalidIndex;
-        group->m_materialGeneration = 0;
+        group->m_materialVersion = 0;
     }
 
 
@@ -1691,21 +1681,21 @@ namespace FE::Graphics
     }
 
 
-    IO::AssetRead<MeshAsset> MeshSceneModule::FindAsset(const DB::Ref<MeshGroupTable> group) const
+    IO::Asset<MeshAsset> MeshSceneModule::FindAsset(const DB::Ref<MeshGroupTable> group) const
     {
         if (group.m_rowIndex >= m_meshGroups.size() || m_meshGroups[group.m_rowIndex] == nullptr)
             return {};
 
-        return m_meshGroups[group.m_rowIndex]->m_asset.Read();
+        return m_meshGroups[group.m_rowIndex]->m_asset;
     }
 
 
-    IO::AssetRead<MaterialInstanceAsset> MeshSceneModule::FindMaterial(const DB::Ref<MeshGroupTable> group) const
+    IO::Asset<MaterialInstanceAsset> MeshSceneModule::FindMaterial(const DB::Ref<MeshGroupTable> group) const
     {
         if (group.m_rowIndex >= m_meshGroups.size() || m_meshGroups[group.m_rowIndex] == nullptr)
             return {};
 
-        return m_meshGroups[group.m_rowIndex]->m_material.Read();
+        return m_meshGroups[group.m_rowIndex]->m_material;
     }
 
 

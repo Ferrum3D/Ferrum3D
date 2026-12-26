@@ -3,14 +3,16 @@
 
 namespace FE::Framework
 {
+    //! @brief Loading state of an entity, allocated once its components need assets or are replaced.
     struct EntityResources final
     {
-        struct AssetContribution
+        //! @brief Asset that a component keeps loaded.
+        struct RequiredAsset
         {
             Rtti::TypeID m_component;
-            IO::AssetID m_asset;
-            Rtti::TypeID m_expectedType;
+            //! @brief Replacement that requires the asset, or zero for the stored component.
             uint64_t m_transition = 0;
+            IO::AnyAsset m_asset;
         };
 
         struct Replacement
@@ -21,13 +23,7 @@ namespace FE::Framework
             ComponentStage m_stage = ComponentStage::kNone;
         };
 
-        EntityResidencySet m_residency;
         festd::vector<Replacement> m_replacements;
-        festd::vector<AssetContribution> m_assets;
-
-        explicit EntityResources(EntityAssetServices& services)
-            : m_residency(services)
-        {
-        }
+        festd::vector<RequiredAsset> m_assets;
     };
 } // namespace FE::Framework

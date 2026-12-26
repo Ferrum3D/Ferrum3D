@@ -1,4 +1,3 @@
-#include <Core/Jobs/Jobs.h>
 #include <Graphics/Assets/MeshStreamingOperation.h>
 
 namespace FE::Graphics
@@ -26,17 +25,18 @@ namespace FE::Graphics
 
     void MeshStreamingOperation::Start()
     {
-        Jobs::DispatchBackground(
-            [this]() {
-                Prepare();
-            },
-            m_prepareDone.Get());
+        const auto startReads = [this] {
+            return StartReadingPayloads(m_artifact, 1, m_targetIndex + 1);
+        };
+        StartPreparation(startReads, [this] {
+            Prepare();
+        });
     }
 
 
     void MeshStreamingOperation::Prepare()
     {
-        if (!ReadPayloads(m_artifact, 1, m_targetIndex + 1) || IsCancellationRequested())
+        if (!FinishReading(m_artifact))
             return;
 
         uint64_t totalSize = 0;

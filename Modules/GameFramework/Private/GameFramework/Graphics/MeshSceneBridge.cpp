@@ -17,8 +17,8 @@ namespace FE::GameFramework
         FE_PROFILER_ZONE();
 
         FE_Assert(m_module && component.m_handles.empty());
-        const auto model = component.m_model.GetAssetHandle().Read();
-        const auto material = component.m_material.GetAssetHandle().Read();
+        const auto model = IO::AssetManager::Find(component.m_model);
+        const auto material = IO::AssetManager::Find(component.m_material);
         if (!model || !material || !material->m_runtime || model->m_meshes.empty()
             || model->m_meshes.size() > Graphics::MeshBatch::kMaxInstanceCount)
         {
@@ -29,7 +29,7 @@ namespace FE::GameFramework
         // Validate the whole model before publishing any scene membership.
         for (const auto& link : model->m_meshes)
         {
-            const auto mesh = link.GetAssetHandle().Read();
+            const auto mesh = IO::AssetManager::Find(link);
             if (!mesh || mesh->m_submeshes.empty() || mesh->m_lodErrors.empty())
                 return Framework::LifecycleResult::kFailed;
 
@@ -51,15 +51,13 @@ namespace FE::GameFramework
         component.m_batch = m_module->CreateBatch(batch);
         for (const auto& link : model->m_meshes)
         {
-            const auto handle = link.GetAssetHandle();
-            if (m_meshes)
-                m_meshes->SetResidentLod(*handle.Read().Get(), 0);
-
             Graphics::MeshInstanceDesc desc;
-            desc.m_asset = IO::AssetLease<Graphics::MeshAsset>(handle.GetAssetSlot());
-            desc.m_material =
-                IO::AssetLease<Graphics::MaterialInstanceAsset>(component.m_material.GetAssetHandle().GetAssetSlot());
+            desc.m_asset = IO::AssetManager::Find(link);
+            desc.m_material = material;
             desc.m_batch = component.m_batch;
+            if (m_meshes)
+                m_meshes->SetResidentLod(*desc.m_asset.Get(), 0);
+
             component.m_handles.push_back(m_module->CreateInstance(desc));
         }
 
@@ -87,7 +85,7 @@ namespace FE::GameFramework
     {
         FE_PROFILER_ZONE();
 
-        const auto currentMaterial = component.m_material.GetAssetHandle().Read();
+        const auto currentMaterial = IO::AssetManager::Find(component.m_material);
         if (component.m_batch && currentMaterial && currentMaterial->m_runtime)
         {
             const auto tag = currentMaterial->m_runtime->HasTechnique("ForwardTransparency") ? Graphics::DrawTags::Transparent
@@ -112,14 +110,11 @@ namespace FE::GameFramework
 
         if (component.m_loadedMaterial != component.m_material.GetAssetID())
         {
-            const auto handle = component.m_material.GetAssetHandle();
-            const auto material = handle.Read();
-            if (!material || !material->m_runtime)
+            if (!currentMaterial || !currentMaterial->m_runtime)
                 return;
 
-            const IO::AssetLease<Graphics::MaterialInstanceAsset> lease(handle.GetAssetSlot());
             for (const auto instance : component.m_handles)
-                m_module->UpdateMaterial(instance, lease);
+                m_module->UpdateMaterial(instance, currentMaterial);
 
             component.m_loadedMaterial = component.m_material.GetAssetID();
         }

@@ -16,7 +16,8 @@ namespace FE::Input
     //! One world owns one resolver. Equal priorities are ordered by activation, newest first.
     struct MappingStack final
     {
-        ContextHandle Activate(IO::AssetHandle<MappingTable> table, int32_t priority = 0, bool modal = false);
+        //! The table does not have to be loaded yet, and is applied once it is.
+        ContextHandle Activate(IO::Asset<MappingTable> table, int32_t priority = 0, bool modal = false);
         void Deactivate(ContextHandle context);
         void Clear();
 
@@ -48,11 +49,11 @@ namespace FE::Input
 
         struct TableEntry final
         {
-            IO::AssetHandle<MappingTable> m_table;
+            IO::Asset<MappingTable> m_table;
             ContextHandle m_handle;
             int32_t m_priority = 0;
             bool m_modal = false;
-            uint32_t m_generation = Constants::kMaxU32;
+            uint32_t m_version = Constants::kMaxU32;
             festd::vector<CompiledMapping> m_compiled;
         };
 
@@ -60,8 +61,8 @@ namespace FE::Input
         {
             IO::AssetID m_id = IO::AssetID::kNull;
             uint64_t m_owner = 0;
-            uint32_t m_tableGeneration = 0;
-            uint32_t m_actionGeneration = 0;
+            uint32_t m_tableVersion = 0;
+            uint32_t m_actionVersion = 0;
             ActionProcessorContext m_context;
             Rc<ActionProcessor> m_processor;
             ActionType m_type = ActionType::kBoolean;
@@ -70,7 +71,7 @@ namespace FE::Input
             bool m_discrete = false;
             bool m_valid = false;
             bool m_triggeredThisFrame = false;
-            IO::AssetHandle<Action> m_asset;
+            IO::Asset<Action> m_asset;
         };
 
         festd::vector<TableEntry> m_tables;

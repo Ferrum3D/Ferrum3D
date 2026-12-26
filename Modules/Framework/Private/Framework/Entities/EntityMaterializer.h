@@ -35,7 +35,7 @@ namespace FE::Framework
         [[nodiscard]] festd::span<const EntityUuidBinding> GetBindings(MaterializationToken token) const;
         [[nodiscard]] bool HasPending() const;
 
-        //! @brief Poll definition requests and construct rows within the frame quota; bootstrap is unlimited.
+        //! @brief Poll definition assets and construct rows within the frame quota; bootstrap is unlimited.
         void Advance(bool bootstrap);
         //! @brief Publish readiness after lifecycle advancement and stop polling settled operations.
         void UpdateStatus(bool bootstrap);
@@ -54,10 +54,14 @@ namespace FE::Framework
             //! @brief Owned definition copies for in-memory requests.
             EntityCollectionInstanceAsset m_definition;
             EntityCollection m_collection;
-            //! @brief Published definitions pinned while rows are constructed; the request keeps them resident.
-            IO::AssetRead<EntityCollectionInstanceAsset> m_definitionRead;
-            IO::AssetRead<EntityCollection> m_collectionRead;
-            //! @brief Caller-owned collection, valid only during a synchronous restore.
+            //! @brief Assets that contain the definition of asset requests.
+            IO::Asset<EntityCollectionInstanceAsset> m_placementAsset;
+            IO::Asset<EntityCollection> m_collectionAsset;
+            //! @brief Loaded definition. Rows are constructed over several frames, so all of them use the objects that were
+            //! current when the assets became ready, even after a hot reload.
+            IO::AssetPin<EntityCollectionInstanceAsset> m_loadedDefinition;
+            IO::AssetPin<EntityCollection> m_loadedCollection;
+            //! @brief Collection owned by the caller of a synchronous restore.
             const EntityCollection* m_borrowedCollection = nullptr;
 
             IO::AssetID m_asset = IO::AssetID::kNull;
@@ -67,7 +71,6 @@ namespace FE::Framework
             Uuid m_rootUuid = Uuid::kNull;
             uint32_t m_loadCount = 0;
             festd::string m_error;
-            IO::AssetRequest m_request;
             EntityRegistry* m_registry = nullptr;
             uint64_t m_eligibleEpoch = 0;
             EntityID m_root;
@@ -88,7 +91,7 @@ namespace FE::Framework
             //! @brief Number of runtime rows, including the generated root of non-concrete operations.
             [[nodiscard]] uint32_t GetRecordCount() const;
             [[nodiscard]] const EntityRecord& GetRecord(uint32_t row) const;
-            //! @brief Drop definition copies, pins and the definition request once rows own their dependencies.
+            //! @brief Drop definition copies and assets once rows own their dependencies.
             void ReleaseDefinition();
         };
 
@@ -97,7 +100,7 @@ namespace FE::Framework
         Operation* Find(MaterializationToken token) const;
         void Fail(uint32_t index, festd::string_view error);
 
-        //! @brief Read a completed definition request into the operation.
+        //! @brief Start using the definition assets of the operation once they are loaded.
         LifecycleResult ReadDefinition(Operation& operation);
         //! @brief Validate the complete definition and resolve every row layout before allocating rows.
         bool Validate(Operation& operation);

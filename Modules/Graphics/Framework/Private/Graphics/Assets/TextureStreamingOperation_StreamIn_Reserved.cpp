@@ -1,4 +1,3 @@
-#include <Core/Jobs/Jobs.h>
 #include <Graphics/Assets/TextureStreamingOperation_Reserved.h>
 
 namespace FE::Graphics
@@ -13,11 +12,12 @@ namespace FE::Graphics
                 : TextureStreamingOperation_ReservedUpload(AssetStreamingOperationType::kStreamIn, tiles, copyQueue, mapper)
             {
                 m_texture = asset.m_texture;
-                Jobs::DispatchBackground(
-                    [this, &asset, &artifact] {
-                        PrepareTiles(asset, artifact, false);
-                    },
-                    m_prepareDone.Get());
+                const auto startReads = [this, &asset, &artifact] {
+                    return StartReadingTiles(asset, artifact);
+                };
+                StartPreparation(startReads, [this, &asset, &artifact] {
+                    RecordUploads(asset, artifact);
+                });
             }
 
             void Destroy() override

@@ -38,7 +38,6 @@ namespace FE::Framework
                 EntityRegistry* m_registry = nullptr;
                 uint32_t m_registryId = 0;
                 Env::Name m_name;
-                ResidencyScope m_residency = ResidencyScope::kEntity;
             };
 
             struct Parenting
@@ -157,7 +156,7 @@ namespace FE::Framework
             }
         };
 
-        static_assert(sizeof(Command) == 64);
+        static_assert(sizeof(Command) == 48);
         static_assert(std::is_trivially_copyable_v<Command>);
     } // namespace Internal
 

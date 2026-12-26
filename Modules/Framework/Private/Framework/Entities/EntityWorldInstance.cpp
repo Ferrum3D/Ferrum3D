@@ -55,12 +55,6 @@ namespace FE::Framework
     } // namespace
 
 
-    EntityWorldInstance::EntityWorldInstance(EntityAssetServices* assets)
-        : m_world(assets)
-    {
-    }
-
-
     EntityWorldInstance::~EntityWorldInstance()
     {
         ClearObjects();

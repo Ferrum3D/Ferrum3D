@@ -83,8 +83,11 @@ namespace FE::Graphics
                                                  festd::span<const Core::TextureTileRange> tiles, Core::AsyncCopyQueue* copyQueue,
                                                  Core::SparseTileMapper* mapper);
 
-        //! Reads the data of the tiles, and of the mip tail when the image is new, then records the uploads.
-        void PrepareTiles(const TextureAsset& asset, const IO::ArtifactRecord& artifact, bool uploadsTail);
+        //! Starts to read the data of the tiles, and of the mip tail when the image is new.
+        bool StartReadingTiles(const TextureAsset& asset, const IO::ArtifactRecord& artifact);
+
+        //! Records the uploads of everything that was read.
+        void RecordUploads(const TextureAsset& asset, const IO::ArtifactRecord& artifact);
 
         Core::SparseTileMapper* m_mapper = nullptr;
 

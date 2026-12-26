@@ -588,7 +588,7 @@ namespace FE::Commands
                 return Fail(Fmt::Format("Entity {} already exists", record.m_uuid));
 
             const Env::Name name = ToName(record.m_name);
-            const Framework::EntityToken token = commands.CreateEntity(*target, name, record.m_uuid, record.m_residency);
+            const Framework::EntityToken token = commands.CreateEntity(*target, name, record.m_uuid);
             created.push_back({ record.m_uuid, token });
 
             for (const Rtti::Any& component : record.m_components)
@@ -700,7 +700,6 @@ namespace FE::Commands
             record.m_parentUuid = GetParentUuid(*entity);
             record.m_name = festd::string(entity->GetName());
             record.m_active = entity->WantsActive();
-            record.m_residency = entity->GetResidency();
 
             for (const Framework::EntityComponentInfo* info : m_world->GetComponents(*entity))
             {

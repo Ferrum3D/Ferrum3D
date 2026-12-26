@@ -75,6 +75,13 @@ namespace FE::Graphics
                                       Math::Min(shape.m_height, mipSize.y - offset.y) };
             return { offset, extent };
         }
+
+
+        //! Payload zero is the serialized asset, followed by the mips that are not part of its tail, from the coarsest.
+        uint32_t GetMipPayload(const TextureAsset& asset, const uint32_t mip)
+        {
+            return 1 + (asset.m_desc.m_mipSliceCount - 1 - mip) - asset.m_mipTailOffsets.size();
+        }
     } // namespace
 
 
@@ -199,8 +206,8 @@ namespace FE::Graphics
     }
 
 
-    void TextureStreamingOperation_ReservedUpload::PrepareTiles(const TextureAsset& asset, const IO::ArtifactRecord& artifact,
-                                                                const bool uploadsTail)
+    bool TextureStreamingOperation_ReservedUpload::StartReadingTiles(const TextureAsset& asset,
+                                                                     const IO::ArtifactRecord& artifact)
     {
         const Core::TextureDesc desc = m_texture->GetDesc();
         const uint32_t mipCount = desc.m_mipSliceCount;
@@ -212,26 +219,22 @@ namespace FE::Graphics
             return range.m_mip >= tailMip;
         });
 
-        const auto getPayload = [&](const uint32_t mip) {
-            return 1 + (mipCount - 1 - mip) - tailMipCount;
-        };
-
         const Core::FormatInfo format{ desc.m_imageFormat };
         const uint32_t blockSize = format.m_isBlockCompressed ? 4 : 1;
         const Core::TextureTileShape shape = m_mapper->GetTileShape(desc.m_imageFormat);
         festd::vector<ChunkInterval> intervals;
-        if (uploadsTail)
+        if (m_isNewImage)
         {
             for (uint32_t mip = tailMip; mip < mipCount; ++mip)
             {
                 if (mipCount - 1 - mip < tailMipCount)
                     continue;
 
-                const uint32_t payload = getPayload(mip);
+                const uint32_t payload = GetMipPayload(asset, mip);
                 if (payload >= artifact.m_payloads.size() || artifact.m_payloads[payload].m_chunks.empty())
                 {
                     m_failure = TextureStreamingFailure::kData;
-                    return;
+                    return false;
                 }
 
                 intervals.push_back({ payload, 0, artifact.m_payloads[payload].m_chunks.size() - 1 });
@@ -240,11 +243,11 @@ namespace FE::Graphics
 
         for (const Core::TextureTileRange& range : m_tiles)
         {
-            const uint32_t payload = getPayload(range.m_mip);
+            const uint32_t payload = GetMipPayload(asset, range.m_mip);
             if (payload >= artifact.m_payloads.size())
             {
                 m_failure = TextureStreamingFailure::kData;
-                return;
+                return false;
             }
 
             const Vector2UInt mipSize{ Math::Max(desc.m_width >> range.m_mip, 1u), Math::Max(desc.m_height >> range.m_mip, 1u) };
@@ -265,24 +268,41 @@ namespace FE::Graphics
         for (const ChunkInterval& interval : intervals)
             reads.push_back({ interval.m_payloadIndex, interval.m_firstChunk, interval.m_lastChunk - interval.m_firstChunk + 1 });
 
-        if (!ReadPayloadChunks(artifact, reads))
+        if (StartReadingChunks(artifact, reads))
+            return true;
+
+        m_failure = IsCancellationRequested() ? TextureStreamingFailure::kNone : TextureStreamingFailure::kData;
+        return false;
+    }
+
+
+    void TextureStreamingOperation_ReservedUpload::RecordUploads(const TextureAsset& asset, const IO::ArtifactRecord& artifact)
+    {
+        if (!FinishReading(artifact))
         {
             m_failure = IsCancellationRequested() ? TextureStreamingFailure::kNone : TextureStreamingFailure::kData;
             return;
         }
 
+        const Core::TextureDesc desc = m_texture->GetDesc();
+        const uint32_t mipCount = desc.m_mipSliceCount;
+        const uint32_t tailMipCount = asset.m_mipTailOffsets.size();
+        const Core::FormatInfo format{ desc.m_imageFormat };
+        const uint32_t blockSize = format.m_isBlockCompressed ? 4 : 1;
+        const Core::TextureTileShape shape = m_mapper->GetTileShape(desc.m_imageFormat);
+
         Core::AsyncCopyCommandListBuilder builder = CreateCommandListBuilder();
         uint64_t copyBytes = 0;
-        if (uploadsTail)
+        if (m_isNewImage)
         {
-            for (uint32_t mip = tailMip; mip < mipCount; ++mip)
+            for (uint32_t mip = m_mapper->GetMipTailFirstMip(m_texture.Get()); mip < mipCount; ++mip)
             {
                 const uint32_t assetMip = mipCount - 1 - mip;
                 const uint32_t mipBytes = format.CalculateMipByteSize(desc.GetSize(), mip);
                 const bool isAssetTail = assetMip < tailMipCount;
                 const PayloadBytes bytes = isAssetTail
                     ? PayloadBytes{ asset.m_mipTailData.data(), asset.m_mipTailOffsets[assetMip] }
-                    : FindPayloadBytes(getPayload(mip), 0, mipBytes);
+                    : FindPayloadBytes(GetMipPayload(asset, mip), 0, mipBytes);
                 if (bytes.m_data == nullptr)
                 {
                     m_failure = TextureStreamingFailure::kData;
@@ -311,7 +331,7 @@ namespace FE::Graphics
                 const uint32_t offset =
                     rect.m_offset.y / blockSize * rowPitch + rect.m_offset.x / blockSize * format.m_texelByteSize;
                 const uint32_t size = (rowCount - 1) * rowPitch + rowBytes;
-                const PayloadBytes bytes = FindPayloadBytes(getPayload(range.m_mip), offset, size);
+                const PayloadBytes bytes = FindPayloadBytes(GetMipPayload(asset, range.m_mip), offset, size);
                 if (bytes.m_data == nullptr)
                 {
                     m_failure = TextureStreamingFailure::kData;

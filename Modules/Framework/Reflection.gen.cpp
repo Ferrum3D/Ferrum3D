@@ -2538,9 +2538,7 @@ namespace FE::Framework
 
         static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_active = {};
 
-        static constexpr festd::array<Rtti::Attribute, 0> kAttributes_m_residency = {};
-
-        static const festd::array<Rtti::FieldInfo, 6> kFields = {
+        static const festd::array<Rtti::FieldInfo, 5> kFields = {
             Rtti::ReflectionContext::CreateFieldInfo("m_uuid",
                                                      &EntityRecord::m_uuid,
                                                      kAttributes_m_uuid,
@@ -2560,10 +2558,6 @@ namespace FE::Framework
             Rtti::ReflectionContext::CreateFieldInfo("m_active",
                                                      &EntityRecord::m_active,
                                                      kAttributes_m_active,
-                                                     Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
-            Rtti::ReflectionContext::CreateFieldInfo("m_residency",
-                                                     &EntityRecord::m_residency,
-                                                     kAttributes_m_residency,
                                                      Rtti::FieldFlags::kInstance | Rtti::FieldFlags::kPublic),
         };
 
@@ -2590,7 +2584,6 @@ namespace FE::Framework
             object.Field("m_name", m_name);
             object.Field("m_components", m_components);
             object.Field("m_active", m_active);
-            object.Field("m_residency", m_residency);
         }
 
         return context.GetResultCode();
@@ -2605,7 +2598,6 @@ namespace FE::Framework
             object.Field("m_name", m_name);
             object.Field("m_components", m_components);
             object.Field("m_active", m_active);
-            object.Field("m_residency", m_residency);
         }
 
         return context.GetResultCode();
@@ -2629,8 +2621,6 @@ namespace FE::Framework
             hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_components)>());
             hasher.Update("m_active", 8);
             hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_active)>());
-            hasher.Update("m_residency", 11);
-            hasher.UpdateRaw(FE::Serialization::GetSchemaHash<decltype(m_residency)>());
             hasher.Update(0);
             return hasher.Finalize();
         }();

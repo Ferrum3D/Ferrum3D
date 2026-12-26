@@ -56,11 +56,6 @@ namespace FE::Framework
             return m_wantsActive;
         }
 
-        [[nodiscard]] ResidencyScope GetResidency() const
-        {
-            return m_residencyScope;
-        }
-
         [[nodiscard]] bool IsActive() const
         {
             return m_active;
@@ -106,7 +101,6 @@ namespace FE::Framework
         Memory::ShortPtr<Entity> m_previousSibling{ nullptr };
         Memory::ShortPtr<Entity> m_nextSibling{ nullptr };
 
-        ResidencyScope m_residencyScope = ResidencyScope::kEntity;
         bool m_active = false;
         bool m_wantsActive = true;
         bool m_failed = false;

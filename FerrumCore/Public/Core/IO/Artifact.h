@@ -16,10 +16,10 @@ namespace FE::IO
         //! Target logical asset identity.
         AssetID m_assetId = AssetID::kNull;
 
-        //! Runtime type required at the target; discovery fails if decoded target metadata disagrees.
+        //! Runtime type required at the target; loading fails if the target has another type.
         Rtti::TypeID m_expectedTypeId = Rtti::TypeID::kNull;
 
-        //! Whether the target participates in automatic residency discovery.
+        //! Whether the target is loaded together with this asset.
         DependencyKind m_kind = DependencyKind::kHard;
     };
 
@@ -69,7 +69,7 @@ namespace FE::IO
     //! @brief Normalized metadata for one immutable compiled representation of a logical asset.
     //!
     //! ArtifactStore deserializes this record, validates its identity and layout, and resolves all payload sources before exposing
-    //! it to AssetManager. The record is then pinned by the shared load operation for consistent discovery.
+    //! it to AssetManager. The record is then kept for as long as the asset built from it is loaded.
     struct ArtifactRecord final
     {
         FE_RTTI_Reflect("BFCD80E4-DB85-41F2-B43D-F08EA62AA6EC");

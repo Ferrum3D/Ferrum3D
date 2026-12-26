@@ -3,6 +3,7 @@
 #include <Core/RTTI/ReflectionContext.h>
 #include <Core/Serialization/BinarySerialization.h>
 #include <Core/Serialization/JsonSerialization.h>
+#include <EntityAssetCatalog.h>
 #include <EntityTestTypes.h>
 #include <Framework/Entities/EntitySerialization.h>
 #include <gtest/gtest.h>
@@ -292,31 +293,12 @@ TEST_F(CollectionFixture, ConflictingPlacementRootsAndInvalidHierarchyRejectWith
 
 TEST(CollectionMaterialization, PendingDependenciesPreventPublicationAndCancelWithoutLateActivation)
 {
-    struct Assets final : EntityAssetServices
-    {
-        uint32_t m_acquisitions = 0;
-        bool m_ready = false;
-        EntityAssetRequest Acquire(IO::AssetID, Rtti::TypeID) override
-        {
-            ++m_acquisitions;
-            return { {}, 1 };
-        }
-
-
-        LifecycleResult Poll(const EntityAssetRequest&) override
-        {
-            return m_ready ? LifecycleResult::kSucceeded : LifecycleResult::kPending;
-        }
-
-
-        void Release(EntityAssetRequest& request) override
-        {
-            if (request.m_serviceToken)
-                --m_acquisitions;
-            request.m_serviceToken = 0;
-        }
-    } assets;
-    EntityWorld world(&assets);
+    IO::ArtifactStore::SetCatalogSource(IO::Path(FE_FRAMEWORK_CORE_FIXTURES));
+    IO::AssetManager::Init();
+    auto shutdown = festd::defer([] {
+        IO::AssetManager::Shutdown();
+    });
+    EntityWorld world;
     world.Components().Register<AssetComponent>();
 
     auto& registry = world.CreateRegistry();
@@ -329,15 +311,14 @@ TEST(CollectionMaterialization, PendingDependenciesPreventPublicationAndCancelWi
     const auto token = world.SpawnCollection(registry, collection);
     ASSERT_TRUE(world.CommitBootstrap());
     EXPECT_EQ(world.GetMaterializationStatus(token).m_state, MaterializationState::kPending);
-    ASSERT_EQ(assets.m_acquisitions, 1);
+    ASSERT_EQ(IO::AssetManager::GetAssetCountForTests(), 1);
 
     const auto uuid = world.GetMaterializationBindings(token).front().m_entityUuid;
     EntityReference reference{ uuid };
     EXPECT_EQ(reference.Resolve(world), nullptr);
     EXPECT_NE(reference.Resolve(world, false), nullptr);
     world.CancelMaterialization(token);
-    EXPECT_EQ(assets.m_acquisitions, 0);
-    assets.m_ready = true;
+    ExpectAssetCount(0);
     ASSERT_TRUE(world.CommitBootstrap());
     EXPECT_EQ(reference.Resolve(world, false), nullptr);
     EXPECT_EQ(world.GetEntityCount(), 0);

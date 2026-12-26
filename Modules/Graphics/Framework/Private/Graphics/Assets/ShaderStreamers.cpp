@@ -8,7 +8,7 @@ namespace FE::Graphics
 {
     namespace
     {
-        //! Serves the files of a published package. The asset owns the files and outlives the mount, see OnAssetDestroyed.
+        //! Serves the files of a loaded package. The asset owns the files and outlives the mount, see the Unload function.
         struct PackageSources final : public Core::ShaderSourcePackage
         {
             explicit PackageSources(const ShaderPackageAsset& asset)
@@ -62,82 +62,57 @@ namespace FE::Graphics
     } // namespace
 
 
-    IO::AssetFinalizeResult ShaderPackageStreamer::FinalizeAssetLoading(IO::AssetSlot& assetSlot, const IO::ArtifactRecord&,
-                                                                        void* candidate)
+    IO::AssetLoadStatus ShaderPackageStreamer::BeginLoad(const IO::ArtifactRecord& artifact, void* asset)
     {
-        auto* asset = static_cast<ShaderPackageAsset*>(candidate);
-        asset->m_runtime = Memory::DefaultNew<PackageSources>(*asset);
+        auto* package = static_cast<ShaderPackageAsset*>(asset);
+        package->m_runtime = Memory::DefaultNew<PackageSources>(*package);
 
-        // A reload replaces the previous generation's mount, which reports every cached source as possibly changed.
-        Core::MountShaderSourcePackage(assetSlot.m_assetId, asset->m_runtime.Get());
-        return IO::AssetFinalizeResult::kSucceeded;
+        // A reload replaces the mount of the previous version, which reports every cached source as possibly changed.
+        Core::MountShaderSourcePackage(artifact.m_assetId, package->m_runtime.Get());
+        return IO::AssetLoadStatus::kSucceeded;
     }
 
 
-    IO::AssetFinalizeResult ShaderPackageStreamer::PollFinalize(IO::AssetSlot&, void*)
-    {
-        return IO::AssetFinalizeResult::kSucceeded;
-    }
-
-
-    void ShaderPackageStreamer::CancelFinalize(IO::AssetSlot& assetSlot, void* candidate)
-    {
-        OnAssetDestroyed(assetSlot, candidate);
-    }
-
-
-    void ShaderPackageStreamer::OnAssetDestroyed(IO::AssetSlot& assetSlot, void* asset)
+    bool ShaderPackageStreamer::Unload(const IO::ArtifactRecord& artifact, void* asset, IO::AssetUnloadMode)
     {
         // Unmounting waits for reads in progress, so the files can be destroyed with the asset afterwards.
         auto* package = static_cast<ShaderPackageAsset*>(asset);
-        if (package->m_runtime)
-            Core::UnmountShaderSourcePackage(assetSlot.m_assetId, package->m_runtime.Get());
-
+        Core::UnmountShaderSourcePackage(artifact.m_assetId, package->m_runtime.Get());
         package->m_runtime.Reset();
+        return true;
     }
 
 
-    IO::AssetFinalizeResult ShaderCacheStreamer::FinalizeAssetLoading(IO::AssetSlot&, const IO::ArtifactRecord&, void* candidate)
-    {
-        auto* asset = static_cast<ShaderCacheAsset*>(candidate);
-        asset->m_runtime = Memory::DefaultNew<Core::PrecompiledShaderSet>(std::move(asset->m_shaders));
-        asset->m_shaders.clear();
-
-        Core::SetPrecompiledShaders(asset->m_runtime.Get());
-        Logger::LogInfo("Loaded {} precompiled shaders", asset->m_runtime->GetShaderCount());
-        return IO::AssetFinalizeResult::kSucceeded;
-    }
-
-
-    IO::AssetFinalizeResult ShaderCacheStreamer::PollFinalize(IO::AssetSlot&, void*)
-    {
-        return IO::AssetFinalizeResult::kSucceeded;
-    }
-
-
-    void ShaderCacheStreamer::CancelFinalize(IO::AssetSlot& assetSlot, void* candidate)
-    {
-        OnAssetDestroyed(assetSlot, candidate);
-    }
-
-
-    void ShaderCacheStreamer::OnAssetDestroyed(IO::AssetSlot&, void* asset)
+    IO::AssetLoadStatus ShaderCacheStreamer::BeginLoad(const IO::ArtifactRecord&, void* asset)
     {
         auto* shaderCache = static_cast<ShaderCacheAsset*>(asset);
-        if (shaderCache->m_runtime && Core::GetPrecompiledShaders() == shaderCache->m_runtime)
+        shaderCache->m_runtime = Memory::DefaultNew<Core::PrecompiledShaderSet>(std::move(shaderCache->m_shaders));
+        shaderCache->m_shaders.clear();
+
+        Core::SetPrecompiledShaders(shaderCache->m_runtime.Get());
+        Logger::LogInfo("Loaded {} precompiled shaders", shaderCache->m_runtime->GetShaderCount());
+        return IO::AssetLoadStatus::kSucceeded;
+    }
+
+
+    bool ShaderCacheStreamer::Unload(const IO::ArtifactRecord&, void* asset, IO::AssetUnloadMode)
+    {
+        auto* shaderCache = static_cast<ShaderCacheAsset*>(asset);
+        if (Core::GetPrecompiledShaders() == shaderCache->m_runtime)
             Core::SetPrecompiledShaders(nullptr);
 
         shaderCache->m_runtime.Reset();
+        return true;
     }
 
 
-    void LoadShaderAssets(festd::vector<IO::AssetRequest>& requests)
+    void LoadShaderAssets(festd::vector<IO::AnyAsset>& assets)
     {
         FE_PROFILER_ZONE();
 
         // Catalogs without a shader cache are valid; their shaders compile at runtime.
         if (IO::ArtifactStore::IsCataloged(kShaderCacheAssetId))
-            requests.push_back(IO::AssetManager::LoadAsset(kShaderCacheAssetId, Rtti::GetTypeID<ShaderCacheAsset>()));
+            assets.push_back(IO::AssetManager::Load<ShaderCacheAsset>(kShaderCacheAssetId));
 
         if (Core::AreShaderSourceDirectoriesEnabled())
             return;
@@ -147,22 +122,22 @@ namespace FE::Graphics
         for (const IO::AssetID packageId : packageIds)
         {
             if (IO::ArtifactStore::IsCataloged(packageId))
-                requests.push_back(IO::AssetManager::LoadAsset(packageId, Rtti::GetTypeID<ShaderPackageAsset>()));
+                assets.push_back(IO::AssetManager::Load<ShaderPackageAsset>(packageId));
             else
                 Logger::LogError("Shader package {} is not in the catalog; its shaders cannot compile", packageId);
         }
     }
 
 
-    bool ReportShaderAssetFailures(const festd::span<const IO::AssetRequest> requests)
+    bool ReportShaderAssetFailures(const festd::span<const IO::AnyAsset> assets)
     {
         bool isSuccessful = true;
-        for (const IO::AssetRequest& request : requests)
+        for (const IO::AnyAsset& asset : assets)
         {
-            if (request.GetResult() == IO::AssetLoadResult::kSucceeded)
+            if (asset.GetState() == IO::AssetState::kReady)
                 continue;
 
-            Logger::LogError("Failed to load shader asset: {}", request.GetError());
+            Logger::LogError("Failed to load shader asset: {}", asset.GetError());
             isSuccessful = false;
         }
 

@@ -4,6 +4,7 @@
 #include <Core/Memory/PoolAllocator.h>
 #include <Core/Threading/Event.h>
 #include <Core/Threading/Thread.h>
+#include <festd/ring_buffer.h>
 #include <festd/unordered_map.h>
 #include <festd/vector.h>
 
@@ -37,6 +38,7 @@ namespace FE::IO::Async
         size_t m_stagingMemorySize = 0;
         std::byte* m_destination = nullptr;
         size_t m_destinationSize = 0;
+        size_t m_readOffset = 0;
         size_t m_readSize = 0;
         Compression::Method m_compressionMethod = Compression::Method::kNone;
     };
@@ -178,6 +180,9 @@ namespace FE::IO::Async
         festd::vector<Operation*> m_queue;
         festd::vector<Operation*> m_runningOperations;
 
+        //! Reads of the running operations that were not given to the backend yet, because they wait for staging memory.
+        festd::ring_buffer<ReadGroup*> m_waitingGroups;
+
         Memory::SpinLockedPool<Operation> m_operationPool{ "IO/Async/OperationPool" };
         Memory::SpinLockedPool<ReadGroup> m_groupPool{ "IO/Async/ReadGroupPool" };
         Memory::SpinLockedPool<Controller> m_controllerPool{ "IO/Async/ControllerPool" };
@@ -185,14 +190,17 @@ namespace FE::IO::Async
         void* m_stagingMemory = nullptr;
         Threading::SpinLock m_stagingLock;
         Memory::TLSFAllocator m_stagingAllocator;
+        uint32_t m_stagingAllocationCount = 0;
 
-        void* AllocateStagingMemory(size_t byteSize);
+        bool TryAllocateStagingMemory(ReadGroup* group);
         void ReleaseStagingMemory(ReadGroup* group);
         void EnqueueImpl(Operation* operation);
         Operation* TryDequeue();
         void ProcessOperation(Operation* operation);
+        bool DispatchWaitingGroups();
         void ProcessBackendCompletions();
         bool TryFinalizeOperation(const Operation* operation);
+        bool FinalizeOperations();
         void SchedulerThread();
     };
 } // namespace FE::IO::Async

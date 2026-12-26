@@ -1,4 +1,3 @@
-#include <Core/Jobs/Jobs.h>
 #include <Graphics/Assets/TextureStreamingOperation_Reserved.h>
 
 namespace FE::Graphics
@@ -13,19 +12,18 @@ namespace FE::Graphics
                                                               Core::AsyncCopyQueue* copyQueue, Core::SparseTileMapper* mapper)
                 : TextureStreamingOperation_ReservedUpload(AssetStreamingOperationType::kCreateResource, tiles, copyQueue, mapper)
             {
-                Jobs::DispatchBackground(
-                    [this, &asset, &artifact, device, pool] {
-                        m_texture = Core::Texture::Create(device, "ReservedStreamedTexture", asset.m_desc);
-                        if (!m_mapper->InitializeReservedTexture(m_texture.Get(), pool))
-                        {
-                            m_texture.Reset();
-                            m_failure = TextureStreamingFailure::kUnsupported;
-                            return;
-                        }
+                const auto startReads = [this, &asset, &artifact, device, pool] {
+                    m_texture = Core::Texture::Create(device, "ReservedStreamedTexture", asset.m_desc);
+                    if (m_mapper->InitializeReservedTexture(m_texture.Get(), pool))
+                        return StartReadingTiles(asset, artifact);
 
-                        PrepareTiles(asset, artifact, true);
-                    },
-                    m_prepareDone.Get());
+                    m_texture.Reset();
+                    m_failure = TextureStreamingFailure::kUnsupported;
+                    return false;
+                };
+                StartPreparation(startReads, [this, &asset, &artifact] {
+                    RecordUploads(asset, artifact);
+                });
             }
 
             void Destroy() override

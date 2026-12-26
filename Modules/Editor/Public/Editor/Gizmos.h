@@ -78,7 +78,7 @@ namespace FE::Editor
                   const Graphics::DebugDraw::Style& style) const;
 
     private:
-        IO::AssetRequest m_request;
+        IO::Asset<Graphics::MeshAsset> m_mesh;
     };
 
 

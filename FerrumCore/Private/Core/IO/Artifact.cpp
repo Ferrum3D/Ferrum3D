@@ -1,4 +1,4 @@
-#include <Core/IO/Artifact.h>
+﻿#include <Core/IO/Artifact.h>
 #include <Core/IO/MemoryStream.h>
 #include <Core/IO/StreamBase.h>
 #include <Core/RTTI/Reflection.h>
@@ -6,6 +6,7 @@
 #include <Core/Serialization/Document.h>
 #include <Core/Serialization/JsonSerialization.h>
 #include <Core/Serialization/Serialization.h>
+#include <cctype>
 
 namespace FE::IO
 {

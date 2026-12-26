@@ -1,8 +1,15 @@
 #include <Core/RTTI/Reflection.h>
 #include <Framework/Entities/EntityComponentRegistry.h>
+#include <Framework/Entities/EntityWorld.h>
 
 namespace FE::Framework
 {
+    void ComponentLoadingContext::Require(const IO::AssetID id, const Rtti::TypeID expectedType) const
+    {
+        m_world.RequireAsset(m_entity, id, expectedType);
+    }
+
+
     EntityComponentRegistry::EntityComponentRegistry()
     {
         for (const Rtti::Type& type : Rtti::TypeRegistry::GetTypes())

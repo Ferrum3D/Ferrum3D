@@ -1,4 +1,3 @@
-#include <Core/Jobs/Jobs.h>
 #include <Graphics/Assets/TextureStreamingOperation.h>
 #include <Graphics/Core/ResourcePool.h>
 
@@ -16,11 +15,12 @@ namespace FE::Graphics
                                                 Core::Device* device, Core::ResourcePool* pool, Core::AsyncCopyQueue* copyQueue)
                 : TextureStreamingOperation(type, targetMip, copyQueue)
             {
-                Jobs::DispatchBackground(
-                    [this, &asset, &artifact, device, pool] {
-                        Prepare(asset, artifact, device, pool);
-                    },
-                    m_prepareDone.Get());
+                const auto startReads = [this, &asset, &artifact] {
+                    return StartReadingMips(asset, artifact);
+                };
+                StartPreparation(startReads, [this, &asset, &artifact, device, pool] {
+                    Prepare(asset, artifact, device, pool);
+                });
             }
 
             AssetStreamingOperationStatus Tick(uint64_t& copyBudget, uint32_t&) override
@@ -41,23 +41,48 @@ namespace FE::Graphics
             }
 
         private:
+            //! Where the mips of the new texture come from. Asset mips are counted from the coarsest, so the previous texture
+            //! holds the first ones and the payloads the last ones.
+            struct MipSources final
+            {
+                uint32_t m_copiedMipCount = 0;
+                uint32_t m_tailMipCount = 0;
+                uint32_t m_firstPayloadMip = 0;
+            };
+
+            [[nodiscard]] MipSources GetMipSources(const TextureAsset& asset) const
+            {
+                MipSources sources;
+                sources.m_copiedMipCount = asset.m_texture ? Math::Min(asset.m_residentMip, m_targetIndex) + 1 : 0;
+                sources.m_tailMipCount = asset.m_mipTailOffsets.size();
+                sources.m_firstPayloadMip = Math::Max(sources.m_copiedMipCount, sources.m_tailMipCount);
+                return sources;
+            }
+
+            bool StartReadingMips(const TextureAsset& asset, const IO::ArtifactRecord& artifact)
+            {
+                const MipSources sources = GetMipSources(asset);
+                if (sources.m_firstPayloadMip > m_targetIndex)
+                    return true;
+
+                const uint32_t firstPayload = 1 + sources.m_firstPayloadMip - sources.m_tailMipCount;
+                if (StartReadingPayloads(artifact, firstPayload, m_targetIndex + 1 - sources.m_firstPayloadMip))
+                    return true;
+
+                m_failure = TextureStreamingFailure::kData;
+                return false;
+            }
+
             void Prepare(const TextureAsset& asset, const IO::ArtifactRecord& artifact, Core::Device* device,
                          Core::ResourcePool* pool)
             {
-                // Asset mips are counted from the coarsest, so the previous texture holds the first ones.
-                const uint32_t copiedMipCount = asset.m_texture ? Math::Min(asset.m_residentMip, m_targetIndex) + 1 : 0;
-                const uint32_t tailMipCount = asset.m_mipTailOffsets.size();
-                const uint32_t firstPayloadMip = Math::Max(copiedMipCount, tailMipCount);
-                if (firstPayloadMip <= m_targetIndex
-                    && !ReadPayloads(artifact, 1 + firstPayloadMip - tailMipCount, m_targetIndex + 1 - firstPayloadMip))
+                if (!FinishReading(artifact))
                 {
-                    m_failure = TextureStreamingFailure::kData;
+                    m_failure = IsCancellationRequested() ? TextureStreamingFailure::kNone : TextureStreamingFailure::kData;
                     return;
                 }
 
-                if (IsCancellationRequested())
-                    return;
-
+                const auto [copiedMipCount, tailMipCount, firstPayloadMip] = GetMipSources(asset);
                 CreateTexture(asset, device, pool);
                 const Core::TextureDesc desc = m_texture->GetDesc();
                 const Core::FormatInfo format{ desc.m_imageFormat };

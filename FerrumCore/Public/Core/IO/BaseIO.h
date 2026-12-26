@@ -151,11 +151,6 @@ namespace FE::IO
     //! Identity of one compilation request, including logical inputs, settings, tools, platform, and dependencies.
     using BuildKey = Uuid;
 
-    //! Legacy forward declarations for asset runtime types defined by the asset subsystem headers.
-    struct AssetRecord;
-    struct AssetSlot;
-    struct ResidencyTicket;
-
 
     enum class StandardDescriptor : uint32_t
     {

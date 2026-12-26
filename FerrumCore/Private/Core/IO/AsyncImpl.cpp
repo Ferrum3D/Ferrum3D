@@ -16,6 +16,9 @@ namespace FE::IO::Async
     {
         constexpr size_t kStagingHeapSize = 256 * 1024 * 1024;
 
+        //! The rest stay in the queue, where priorities still apply to them.
+        constexpr uint32_t kMaxRunningOperations = 256;
+
 
         bool IsRangeWithinLimit(const size_t offset, const size_t byteSize, const size_t limit)
         {
@@ -378,10 +381,24 @@ namespace FE::IO::Async
     }
 
 
-    void* SchedulerImpl::AllocateStagingMemory(const size_t byteSize)
+    //! Returns false if the group has to wait until other groups release their memory.
+    bool SchedulerImpl::TryAllocateStagingMemory(ReadGroup* group)
     {
         std::lock_guard lock{ m_stagingLock };
-        return m_stagingAllocator.allocate(byteSize, Memory::kDefaultAlignment);
+        group->m_stagingMemory = m_stagingAllocator.allocate(group->m_readSize, Memory::kDefaultAlignment);
+        if (group->m_stagingMemory == nullptr)
+        {
+            // Waiting does not help a group that does not fit into an empty heap.
+            if (m_stagingAllocationCount > 0)
+                return false;
+
+            SetOperationResult(group->m_operation, ResultCode::kFileTooLarge);
+            return true;
+        }
+
+        group->m_stagingMemorySize = group->m_readSize;
+        ++m_stagingAllocationCount;
+        return true;
     }
 
 
@@ -393,6 +410,7 @@ namespace FE::IO::Async
         std::lock_guard lock{ m_stagingLock };
         m_stagingAllocator.deallocate(group->m_stagingMemory, group->m_stagingMemorySize, Memory::kDefaultAlignment);
         group->m_stagingMemory = nullptr;
+        --m_stagingAllocationCount;
     }
 
 
@@ -572,28 +590,57 @@ namespace FE::IO::Async
             group->m_operation = operation;
             group->m_destination = destination;
             group->m_destinationSize = command.m_uncompressedSize;
+            group->m_readOffset = dataSource.m_byteOffset + command.m_sourceOffset;
             group->m_readSize = command.m_compressedSize;
             group->m_compressionMethod = command.m_compressionMethod;
 
-            void* readDestination = destination;
-            if (command.m_compressionMethod != Compression::Method::kNone)
-            {
-                group->m_stagingMemorySize = command.m_compressedSize;
-                group->m_stagingMemory = AllocateStagingMemory(command.m_compressedSize);
-
-                readDestination = group->m_stagingMemory;
-            }
-
             operation->m_pendingWork.fetch_add(1, std::memory_order_acq_rel);
 
+            if (m_waitingGroups.full())
+                m_waitingGroups.reserve(Math::Max(m_waitingGroups.capacity() * 2, 32u));
+
+            m_waitingGroups.push_back(group);
+        }
+
+        DispatchWaitingGroups();
+    }
+
+
+    bool SchedulerImpl::DispatchWaitingGroups()
+    {
+        bool isAnyDispatched = false;
+        while (!m_waitingGroups.empty())
+        {
+            ReadGroup* group = m_waitingGroups.front();
+            Operation* operation = group->m_operation;
+            if (operation->m_controller->m_cancellationRequested.load(std::memory_order_acquire))
+                SetOperationResult(operation, ResultCode::kCanceled);
+
+            const bool isCompressed = group->m_compressionMethod != Compression::Method::kNone;
+            const bool hasFailed = operation->m_controller->m_lastResult.load(std::memory_order_acquire) != ResultCode::kSuccess;
+            if (!hasFailed && isCompressed && !TryAllocateStagingMemory(group))
+                break;
+
+            m_waitingGroups.pop_front();
+            isAnyDispatched = true;
+
+            if (hasFailed || (isCompressed && group->m_stagingMemory == nullptr))
+            {
+                CompleteOperationWork(operation);
+                m_groupPool.Delete(group);
+                continue;
+            }
+
             AsyncIOPhysicalRead read;
-            read.m_file = file;
-            read.m_offset = dataSource.m_byteOffset + command.m_sourceOffset;
-            read.m_destination = readDestination;
-            read.m_size = command.m_compressedSize;
+            read.m_file = group->m_file;
+            read.m_offset = group->m_readOffset;
+            read.m_destination = isCompressed ? group->m_stagingMemory : group->m_destination;
+            read.m_size = group->m_readSize;
             read.m_group = group;
             group->m_handle = m_backend->DispatchRead(read);
         }
+
+        return isAnyDispatched;
     }
 
 
@@ -708,6 +755,26 @@ namespace FE::IO::Async
     }
 
 
+    bool SchedulerImpl::FinalizeOperations()
+    {
+        bool isAnyFinalized = false;
+        for (uint32_t operationIndex = 0; operationIndex < m_runningOperations.size();)
+        {
+            if (TryFinalizeOperation(m_runningOperations[operationIndex]))
+            {
+                m_runningOperations.erase(m_runningOperations.begin() + operationIndex);
+                isAnyFinalized = true;
+            }
+            else
+            {
+                ++operationIndex;
+            }
+        }
+
+        return isAnyFinalized;
+    }
+
+
     void SchedulerImpl::SchedulerThread()
     {
         for (;;)
@@ -718,27 +785,22 @@ namespace FE::IO::Async
             {
                 ProcessBackendCompletions();
 
-                Operation* operation = TryDequeue();
-                if (operation)
+                bool hasProgress = DispatchWaitingGroups();
+                if (m_waitingGroups.empty() && m_runningOperations.size() < kMaxRunningOperations)
                 {
-                    m_runningOperations.push_back(operation);
-                    ProcessOperation(operation);
+                    if (Operation* operation = TryDequeue())
+                    {
+                        m_runningOperations.push_back(operation);
+                        ProcessOperation(operation);
+                        hasProgress = true;
+                    }
                 }
 
-                for (uint32_t operationIndex = 0; operationIndex < m_runningOperations.size();)
-                {
-                    if (TryFinalizeOperation(m_runningOperations[operationIndex]))
-                    {
-                        m_runningOperations.erase(m_runningOperations.begin() + operationIndex);
-                    }
-                    else
-                    {
-                        ++operationIndex;
-                    }
-                }
+                if (FinalizeOperations())
+                    hasProgress = true;
 
                 m_fileCache.CollectGarbage();
-                if (operation == nullptr)
+                if (!hasProgress)
                     break;
             }
 

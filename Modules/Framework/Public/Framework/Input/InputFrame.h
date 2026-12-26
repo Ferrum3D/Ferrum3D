@@ -1,4 +1,5 @@
 #pragma once
+#include <Core/IO/AssetManager.h>
 #include <Framework/Input/Action.h>
 #include <concepts>
 #include <festd/unordered_map.h>
@@ -35,7 +36,7 @@ namespace FE::Input
             if (!m_link.GetAssetID().IsValid())
                 return true;
 
-            const auto action = m_link.GetAssetHandle().Read();
+            const auto action = IO::AssetManager::Find(m_link);
             return !action || action->m_type == kActionType<T>;
         }
 

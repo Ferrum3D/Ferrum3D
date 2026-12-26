@@ -5,6 +5,7 @@
 #include <Framework/Application/Core/PlatformWindow.h>
 #include <Framework/Entities/EntityWorldInstance.h>
 #include <Framework/ImGui/ImGuiPlatform.h>
+#include <Framework/UI/FontAsset.h>
 #include <GameFramework/ApplicationExtension.h>
 #include <Graphics/Core/DeviceFactory.h>
 
@@ -171,7 +172,7 @@ namespace FE::GameFramework
         festd::unique_ptr<Graphics::ImGuiRenderer> m_imguiRenderer;
         festd::unique_ptr<Framework::EntityWorldInstance> m_world;
 
-        IO::AssetRequest m_worldRequest;
+        IO::Asset<Framework::EntityWorldAsset> m_loadingWorld;
         IO::AssetID m_requestedWorld = IO::AssetID::kNull;
         IO::AssetID m_worldAsset = IO::AssetID::kNull;
         festd::inline_string m_worldLoadError;
@@ -190,8 +191,8 @@ namespace FE::GameFramework
         Graphics::ShaderPackageStreamer* m_shaderPackageStreamer = nullptr;
         Graphics::ShaderCacheStreamer* m_shaderCacheStreamer = nullptr;
 
-        festd::vector<IO::AssetRequest> m_shaderAssetRequests;
-        festd::inline_vector<IO::AssetRequest, 4> m_fontRequests;
+        festd::vector<IO::AnyAsset> m_shaderAssets;
+        festd::inline_vector<IO::Asset<UI::FontAsset>, 4> m_fonts;
         festd::inline_vector<ApplicationExtension*, 4> m_extensions;
     };
 } // namespace FE::GameFramework

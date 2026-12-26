@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <Core/Memory/RefCount.h>
 #include <Core/Threading/SpinLock.h>
 #include <festd/span.h>
@@ -549,28 +549,4 @@ namespace FE
             return unique_ptr<T>(Memory::DefaultNew<T>(std::forward<TArgs>(args)...));
         }
     } // namespace festd
-
-
-    //! @brief Perform `static_cast` of Rc<T>.
-    template<class TDest, class TSrc>
-    [[nodiscard]] Rc<TDest> static_pointer_cast(const Rc<TSrc>& src)
-    {
-        return Rc<TDest>(static_cast<TDest*>(src.Get()));
-    }
-
-
-    //! @brief Perform Rtti::Cast of Rc<T>.
-    template<class TDest, class TSrc>
-    [[nodiscard]] Rc<TDest> dynamic_pointer_cast(const Rc<TSrc>& src)
-    {
-        return Rc<TDest>(Rtti::Cast<TDest*>(src.Get()));
-    }
-
-
-    //! @brief Perform Rtti::AssertCast of Rc<T>.
-    template<class TDest, class TSrc>
-    [[nodiscard]] Rc<TDest> assert_pointer_cast(const Rc<TSrc>& src)
-    {
-        return Rc<TDest>(Rtti::AssertCast<TDest*>(src.Get()));
-    }
 } // namespace FE

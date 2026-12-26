@@ -80,6 +80,38 @@ namespace FE::Platform
                 return 0;
             }
         }
+
+
+        //! Failed replacements are retried after 1, 2, 4... milliseconds up to this delay, about 0.1 seconds in total.
+        constexpr DWORD kMaxReplaceDelayMilliseconds = 64;
+
+
+        bool IsTransientReplaceError(const DWORD error)
+        {
+            switch (error)
+            {
+            case ERROR_ACCESS_DENIED:
+            case ERROR_SHARING_VIOLATION:
+            case ERROR_LOCK_VIOLATION:
+            case ERROR_FILE_EXISTS:
+            case ERROR_ALREADY_EXISTS:
+            case ERROR_UNABLE_TO_REMOVE_REPLACED:
+            case ERROR_UNABLE_TO_MOVE_REPLACEMENT:
+                return true;
+            default:
+                return false;
+            }
+        }
+
+
+        DWORD TryReplaceFile(const wchar_t* source, const wchar_t* destination, const bool destinationExists)
+        {
+            constexpr DWORD kReplaceFlags = REPLACEFILE_WRITE_THROUGH | REPLACEFILE_IGNORE_MERGE_ERRORS;
+            const BOOL isReplaced = destinationExists
+                ? ::ReplaceFileW(destination, source, nullptr, kReplaceFlags, nullptr, nullptr)
+                : ::MoveFileExW(source, destination, MOVEFILE_WRITE_THROUGH);
+            return isReplaced ? ERROR_SUCCESS : GetLastError();
+        }
     } // namespace
 
 
@@ -196,24 +228,28 @@ namespace FE::Platform
 
         const Str::Utf8ToUtf16 wideSource{ sourcePath.data(), sourcePath.size() };
         const Str::Utf8ToUtf16 wideDestination{ destinationPath.data(), destinationPath.size() };
-        if (replaceExisting && FileExists(destinationPath))
+        if (!replaceExisting)
         {
-            if (::ReplaceFileW(wideDestination.ToWideString(),
-                               wideSource.ToWideString(),
-                               nullptr,
-                               REPLACEFILE_WRITE_THROUGH | REPLACEFILE_IGNORE_MERGE_ERRORS,
-                               nullptr,
-                               nullptr))
-            {
+            if (::MoveFileExW(wideSource.ToWideString(), wideDestination.ToWideString(), MOVEFILE_WRITE_THROUGH))
                 return IO::ResultCode::kSuccess;
-            }
+
             return ConvertWin32IOError(GetLastError());
         }
 
-        if (::MoveFileExW(wideSource.ToWideString(), wideDestination.ToWideString(), MOVEFILE_WRITE_THROUGH))
-            return IO::ResultCode::kSuccess;
+        // Other programs, such as virus scanners, often open files for a moment right after they were written.
+        for (DWORD delayMilliseconds = 1;; delayMilliseconds *= 2)
+        {
+            // A failed replacement can leave the destination missing, so check it before every attempt.
+            const bool destinationExists = FileExists(destinationPath);
+            const DWORD error = TryReplaceFile(wideSource.ToWideString(), wideDestination.ToWideString(), destinationExists);
+            if (error == ERROR_SUCCESS)
+                return IO::ResultCode::kSuccess;
 
-        return ConvertWin32IOError(GetLastError());
+            if (!IsTransientReplaceError(error) || delayMilliseconds > kMaxReplaceDelayMilliseconds)
+                return ConvertWin32IOError(error);
+
+            ::Sleep(delayMilliseconds);
+        }
     }
 
 

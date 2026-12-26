@@ -15,13 +15,9 @@ namespace FE::Graphics
     {
         MaterialStreamer(MaterialParameterAllocator* allocator, Core::PipelineFactory* pipelineFactory);
 
-        IO::AssetFinalizeResult FinalizeAssetLoading(IO::AssetSlot& assetSlot, const IO::ArtifactRecord& artifact,
-                                                     void* candidate) override;
-        IO::AssetFinalizeResult PollFinalize(IO::AssetSlot& assetSlot, void* candidate) override;
-        void CancelFinalize(IO::AssetSlot& assetSlot, void* candidate) override;
-        void OnAssetDestroyed(IO::AssetSlot& assetSlot, void* asset) override;
-        bool RequiresFinalizedDependencies() const override;
-        IO::DependencyReloadPolicy GetDependencyReloadPolicy(Rtti::TypeID dependencyTypeId) const override;
+        IO::AssetLoadStatus BeginLoad(const IO::ArtifactRecord& artifact, void* asset) override;
+        bool Unload(const IO::ArtifactRecord& artifact, void* asset, IO::AssetUnloadMode mode) override;
+        [[nodiscard]] bool ReloadsWithDependency(Rtti::TypeID dependencyTypeId) const override;
 
     private:
         MaterialParameterAllocator* m_allocator = nullptr;

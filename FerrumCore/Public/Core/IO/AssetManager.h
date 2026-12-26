@@ -6,7 +6,7 @@ namespace FE::IO
 {
     struct ArtifactRecord;
 
-    enum class AssetFinalizeResult : uint8_t
+    enum class AssetLoadStatus : uint8_t
     {
         kSucceeded,
         kPending,
@@ -14,167 +14,142 @@ namespace FE::IO
     };
 
 
-    //! @brief How a published asset reacts when a hard dependency publishes a new generation during hot reload.
-    enum class DependencyReloadPolicy : uint8_t
+    enum class AssetUnloadMode : uint8_t
     {
-        //! The asset reads the dependency through its handle each time and sees the new generation by itself.
-        kNone,
+        //! Background work that uses the asset may finish first; the streamer is asked again every tick until it is done.
+        kDeferred,
 
-        //! Streamer::OnDependencyReplaced updates the published asset in place.
-        kNotify,
-
-        //! The asset is reloaded after the dependency, so that it finalizes against the new generation.
-        kReload,
+        //! The asset manager is shutting down. Background work must be stopped before returning.
+        kImmediate,
     };
 
 
-    //! @brief Type-specific publication/finalization hook for decoded asset candidates.
+    //! @brief Adds runtime state, such as GPU resources, to loaded assets of a type.
     //!
-    //! Hooks execute from AssetManager::Tick on the main thread. Pending work is polled on later ticks, and failure prevents
-    //! publication of the candidate.
+    //! The asset manager calls streamers on the main thread, from Tick and Shutdown. An asset stays with the streamer that
+    //! began loading it.
     struct Streamer
     {
         virtual ~Streamer() = default;
 
-        //! @brief Start or perform type-specific finalization for a deserialized candidate.
+        //! @brief Start creating the runtime state of a deserialized asset whose hard dependencies are ready.
         //!
-        //! The artifact is immutable and belongs to this generation of the asset. It stays valid until CancelFinalize or
-        //! OnAssetDestroyed returns for the candidate, so streamers may keep a reference to it. A reload finalizes the next
-        //! generation with its own artifact while this one may still be in use.
-        virtual AssetFinalizeResult FinalizeAssetLoading(AssetSlot& assetSlot, const ArtifactRecord& artifact,
-                                                         void* candidate) = 0;
+        //! Hot reload loads the new object of an asset while the current one is still in use. The artifact and the object stay
+        //! valid until Unload succeeds for them, so streamers may keep pointers to both.
+        virtual AssetLoadStatus BeginLoad(const ArtifactRecord& artifact, void* asset) = 0;
 
-        //! @brief Poll whether previously started asynchronous finalization has completed.
-        virtual AssetFinalizeResult PollFinalize(AssetSlot& assetSlot, void* candidate) = 0;
+        //! @brief Continue loading after BeginLoad or an earlier PollLoad returned kPending. Called once per tick.
+        virtual AssetLoadStatus PollLoad([[maybe_unused]] void* asset)
+        {
+            return AssetLoadStatus::kSucceeded;
+        }
 
-        //! @brief Synchronously cancel pending finalization and release every asynchronous use of candidate before returning.
-        virtual void CancelFinalize(AssetSlot& assetSlot, void* candidate) = 0;
+        //! @brief Release everything the streamer added to or remembers about an asset that began loading, even if that failed.
+        //!
+        //! The hard dependencies of the asset are still loaded.
+        //!
+        //! @return False to be called again on the next tick, only allowed with AssetUnloadMode::kDeferred.
+        virtual bool Unload([[maybe_unused]] const ArtifactRecord& artifact, [[maybe_unused]] void* asset,
+                            [[maybe_unused]] AssetUnloadMode mode)
+        {
+            return true;
+        }
 
-        //! @brief Advance residency requests and type-specific asynchronous work once per AssetManager tick.
+        //! @brief Advance asynchronous work, once per AssetManager tick.
         virtual void Tick() {}
 
-        //! @brief True while background I/O or subsystem work still references a published or retiring asset.
-        virtual bool HasRunningOperations(const AssetSlot&, const void*) const
+        //! @brief True if hot reload of a hard dependency must also reload the assets of this streamer that use it.
+        //!
+        //! Not needed for assets that look at the current object of the dependency every time they use it.
+        [[nodiscard]] virtual bool ReloadsWithDependency([[maybe_unused]] const Rtti::TypeID dependencyTypeId) const
         {
             return false;
         }
-
-        //! @brief Release streamer bookkeeping immediately before the asset object is destroyed.
-        virtual void OnAssetDestroyed(AssetSlot&, void*) {}
-
-        //! @brief Synchronously stop every operation referencing asset. Used while AssetManager shuts down.
-        virtual void CancelAssetOperations(AssetSlot&, void*) {}
-
-        //! @brief True when finalization needs dependencies to be published before it can start.
-        virtual bool RequiresFinalizedDependencies() const
-        {
-            return false;
-        }
-
-        //! @brief Choose how assets of this type react to a replaced hard dependency of the given type.
-        virtual DependencyReloadPolicy GetDependencyReloadPolicy(Rtti::TypeID) const
-        {
-            return DependencyReloadPolicy::kNone;
-        }
-
-        //! @brief Update a published asset after a hard dependency published a new generation. Called for kNotify only.
-        virtual void OnDependencyReplaced(AssetSlot&, void*, AssetSlot&) {}
     };
 
 
-    //! @brief No-op finalizer used by asset types that need no specialized publication work.
-    struct DefaultStreamer final : public Streamer
-    {
-        AssetFinalizeResult FinalizeAssetLoading(AssetSlot& assetSlot, const ArtifactRecord& artifact, void* candidate) override;
-        AssetFinalizeResult PollFinalize(AssetSlot& assetSlot, void* candidate) override;
-        void CancelFinalize(AssetSlot& assetSlot, void* candidate) override;
-    };
-
-
-    //! @brief Process-wide coordinator for stable slots, shared load operations, and residency acquisitions.
+    //! @brief Loads assets from the catalog of ArtifactStore and shares them between everyone who needs them.
     //!
-    //! LoadAsset is thread-safe and starts asynchronous wavefront metadata discovery. Per-asset operations are coalesced globally,
-    //! while every returned AssetRequest owns an independent deduplicated residency contribution for its hard closure. Tick is
-    //! advances type finalization and opens publication gates for usable groups.
+    //! Files are read and deserialized by background jobs. Tick then publishes each asset after its hard dependencies, and
+    //! unloads assets once nobody points to them. Load, Find, AssetPin and releasing asset pointers are thread-safe; everything
+    //! else is for the main thread.
     struct AssetManager final
     {
-        //! @brief Initialize process-wide manager state before issuing requests.
         static void Init();
 
-        //! @brief Drain dispatched work and completions, invalidate requests, and release manager-owned generation storage.
+        //! @brief Cancel loading and unload every asset, including the ones that are still referenced.
         //!
-        //! Stable slots remain allocated until non-owning handles that survived shutdown are released. Concrete AssetRead pins
-        //! must be released before shutdown.
+        //! Other threads may still load assets, which fails from now on, and release pointers. They must not use the objects of
+        //! assets anymore, and every AssetPin has to be released.
         static void Shutdown();
 
-        //! @brief Acquire a root asset and asynchronously load its transitive hard-dependency closure.
-        [[nodiscard]] static AssetRequest LoadAsset(AssetID assetId);
-
-        //! @brief Acquire a root with a runtime type constraint, validated during metadata discovery.
-        [[nodiscard]] static AssetRequest LoadAsset(AssetID assetId, Rtti::TypeID expectedTypeId);
-
-#if FE_DEVELOPMENT
-        //! @brief Explicitly build and publish a fresh acyclic generation while preserving the usable current generation on failure.
+        //! @brief Start loading an asset, or share it if it is already loaded or loading.
         //!
-        //! The asset must already have a published generation, and must not be part of a reference cycle. An invalid request is
-        //! returned when those preconditions are not met. Dependents are not affected; see Tick for automatic reloads.
-        [[nodiscard]] static AssetRequest ReloadAsset(AssetID assetId);
-#endif
-
-        //! @brief Find the stable slot reserved for an asset, or null if the asset has never participated in a request.
-        [[nodiscard]] static AssetSlot* FindAssetSlot(AssetID assetId);
-
-        //! @brief Register a non-owning type-specific finalizer. Registration must remain valid until unregistered or Shutdown.
-        static void RegisterStreamer(Rtti::TypeID typeId, Streamer* streamer);
-
-        //! @brief Borrow a registered type-specific streamer at a main-thread boundary; return null when none is registered.
-        [[nodiscard]] static Streamer* FindStreamer(Rtti::TypeID typeId);
-
-        //! @brief Remove a matching type-specific streamer before its lifetime ends.
-        static void UnregisterStreamer(Rtti::TypeID typeId, Streamer* streamer);
-
-        //! @brief Typed-link convenience overload; the link's runtime handle does not contribute residency.
-        template<class T, DependencyKind TKind = DependencyKind::kHard>
-        [[nodiscard]] static AssetRequest LoadAsset(const Link<T, TKind>& link)
+        //! Releasing the last pointer cancels loading. A null ID returns an empty pointer.
+        template<class T>
+        [[nodiscard]] static Asset<T> Load(const AssetID assetId)
         {
-            return LoadAsset(link.GetAssetID(), Rtti::GetTypeID<T>());
+            return Asset<T>(AcquireRecord(assetId));
         }
 
-        //! @brief Execute main-thread finalization and publication work.
+        template<class T, DependencyKind TKind>
+        [[nodiscard]] static Asset<T> Load(const Link<T, TKind>& link)
+        {
+            return Load<T>(link.GetAssetID());
+        }
+
+        //! @brief Load an asset of a type known only at runtime. The type must be valid.
+        [[nodiscard]] static AnyAsset Load(const AssetID assetId, const Rtti::TypeID expectedTypeId)
+        {
+            FE_Assert(expectedTypeId.IsValid(), "The expected asset type is required");
+            return AnyAsset(AcquireRecord(assetId), expectedTypeId);
+        }
+
+        //! @brief Get an asset that is ready, or an empty pointer. Never starts loading.
+        template<class T>
+        [[nodiscard]] static Asset<T> Find(const AssetID assetId)
+        {
+            return Asset<T>(FindRecord(assetId));
+        }
+
+        template<class T, DependencyKind TKind>
+        [[nodiscard]] static Asset<T> Find(const Link<T, TKind>& link)
+        {
+            return Find<T>(link.GetAssetID());
+        }
+
+        //! @brief Register the streamer of an asset type, which cannot be changed later. It must stay alive until Shutdown.
+        static void RegisterStreamer(Rtti::TypeID typeId, Streamer* streamer);
+
+        //! @brief Get the streamer of an asset type, or null.
+        [[nodiscard]] static Streamer* FindStreamer(Rtti::TypeID typeId);
+
+        //! @brief Publish loaded assets and unload unused ones.
         //!
-        //! In development builds this also watches the catalog's artifacts directory. A replaced metadata file, or a replaced
-        //! data file used by a published generation, reloads that asset; dependents then follow their streamer's
-        //! DependencyReloadPolicy.
+        //! Development builds also reload the assets whose files changed in the catalog, and their dependents if
+        //! Streamer::ReloadsWithDependency asks for it. A failed reload keeps the current object.
         static void Tick();
 
 #if FE_DEVELOPMENT
-        //! @brief Install deterministic discovery barriers for tests; both groups are retained until replaced or cleared.
-        //!
-        //! A metadata job signals entered immediately before waiting on resume. Null groups disable the corresponding action.
-        static void SetDiscoveryBarrierForTests(WaitGroup* entered, WaitGroup* resume);
+        //! @brief Load a new object for an asset that is loaded or loading. Does nothing for other assets.
+        static void ReloadAsset(AssetID assetId);
 
-        //! @brief Return how many physical metadata reads were started for an asset in the current manager lifetime.
-        [[nodiscard]] static uint32_t GetMetadataReadCountForTests(AssetID assetId);
+        //! @brief Make loading jobs signal entered, then wait for resume before they read files. Null disables either.
+        static void SetLoadBarrierForTests(WaitGroup* entered, WaitGroup* resume);
 
-        //! @brief True after a zero-demand published generation has been detached and awaits outstanding read holds.
-        [[nodiscard]] static bool IsRetiringForTests(AssetID assetId);
+        //! @brief Get how many times the files of an asset were loaded since Init.
+        [[nodiscard]] static uint32_t GetLoadCountForTests(AssetID assetId);
 
-        //! @brief Number of concrete generations destroyed through the main-thread retirement path.
-        [[nodiscard]] static uint32_t GetRetiredGenerationCountForTests();
+        //! @brief Get the number of assets that are loading, loaded, failed or being unloaded.
+        [[nodiscard]] static uint32_t GetAssetCountForTests();
 #endif
 
     private:
-        friend struct AssetRequest;
-        friend const void* Internal::AcquireAssetGeneration(AssetSlot* slot, void*& generationToken);
+        friend void Internal::ReleaseAssetRecord(Internal::AssetRecord& record);
 
-        //! Increment the public-copy count of an opaque acquisition record.
-        static void AddRequestRef(Internal::AssetAcquisition* acquisition);
-
-        //! Release a public copy and, on the final copy, its recorded residency membership.
-        static void ReleaseRequest(Internal::AssetAcquisition* acquisition);
-
-        //! Transition a pending acquisition to canceled without canceling work shared by other acquisitions.
-        static void CancelRequest(Internal::AssetAcquisition* acquisition);
+        //! Both return a counted reference.
+        [[nodiscard]] static Internal::AssetRecord* AcquireRecord(AssetID assetId);
+        [[nodiscard]] static Internal::AssetRecord* FindRecord(AssetID assetId);
 
         struct Impl;
         static Impl* GImpl;

@@ -215,6 +215,7 @@ namespace FE::Graphics
             ResidencyPolicy m_policy : 2 = ResidencyPolicy::kFeedback;
             bool m_initializing : 1 = true;
             bool m_failed : 1 = false;
+            bool m_unloading : 1 = false;
             bool m_canUseReserved : 1 = false;
             bool m_isReserved : 1 = false;
             bool m_isReservedMode : 1 = false;
@@ -628,7 +629,7 @@ namespace FE::Graphics
 
         [[nodiscard]] bool IsBudgeted(const Entry& entry) const
         {
-            return !entry.m_initializing && !entry.m_failed;
+            return !entry.m_initializing && !entry.m_failed && !entry.m_unloading;
         }
 
         void UpdateVideoMemory()
@@ -1499,42 +1500,51 @@ namespace FE::Graphics
     }
 
 
-    IO::AssetFinalizeResult TextureStreamer::FinalizeAssetLoading(IO::AssetSlot&, const IO::ArtifactRecord& artifact,
-                                                                  void* candidate)
+    IO::AssetLoadStatus TextureStreamer::BeginLoad(const IO::ArtifactRecord& artifact, void* asset)
     {
-        auto* asset = static_cast<TextureAsset*>(candidate);
-        FE_Assert(!m_impl->Find(candidate));
-        asset->m_streamingIndex = m_impl->m_entries.size();
+        auto* texture = static_cast<TextureAsset*>(asset);
+        FE_Assert(!m_impl->Find(asset));
+        texture->m_streamingIndex = m_impl->m_entries.size();
         Impl::Entry& entry = m_impl->m_entries.emplace_back();
-        entry.m_asset = asset;
+        entry.m_asset = texture;
         entry.m_artifact = &artifact;
         m_impl->InitializeEntry(entry);
         m_impl->AllocateFeedback(entry);
 
         // The mips stored in the asset need no reads, so loading completes right away and streaming takes over.
         m_impl->StartCommitted(entry, entry.m_baseMip);
-        return IO::AssetFinalizeResult::kPending;
+        return IO::AssetLoadStatus::kPending;
     }
 
 
-    IO::AssetFinalizeResult TextureStreamer::PollFinalize(IO::AssetSlot&, void* candidate)
+    IO::AssetLoadStatus TextureStreamer::PollLoad(void* asset)
     {
-        Impl::Entry* entry = m_impl->Find(candidate);
+        Impl::Entry* entry = m_impl->Find(asset);
         if (!entry || entry->m_failed)
-            return IO::AssetFinalizeResult::kFailed;
+            return IO::AssetLoadStatus::kFailed;
 
         if (entry->m_asset->m_currentOperation || !entry->m_asset->m_texture)
-            return IO::AssetFinalizeResult::kPending;
+            return IO::AssetLoadStatus::kPending;
 
         entry->m_initializing = false;
         entry->m_readyTick = static_cast<uint32_t>(m_impl->m_tick);
-        return IO::AssetFinalizeResult::kSucceeded;
+        return IO::AssetLoadStatus::kSucceeded;
     }
 
 
-    void TextureStreamer::CancelFinalize(IO::AssetSlot&, void* candidate)
+    bool TextureStreamer::Unload(const IO::ArtifactRecord&, void* asset, const IO::AssetUnloadMode mode)
     {
-        m_impl->Remove(*static_cast<TextureAsset*>(candidate));
+        auto* texture = static_cast<TextureAsset*>(asset);
+        if (texture->m_currentOperation && mode == IO::AssetUnloadMode::kDeferred)
+        {
+            // Tick finishes the operation but must not start more of them.
+            m_impl->Find(asset)->m_unloading = true;
+            return false;
+        }
+
+        m_impl->Remove(*texture);
+        texture->m_texture.Reset();
+        return true;
     }
 
 
@@ -1563,25 +1573,5 @@ namespace FE::Graphics
 
         impl.UpdateBudget();
         impl.StartOperations();
-    }
-
-
-    bool TextureStreamer::HasRunningOperations(const IO::AssetSlot&, const void* asset) const
-    {
-        const Impl::Entry* entry = m_impl->Find(asset);
-        return entry && entry->m_asset->m_currentOperation;
-    }
-
-
-    void TextureStreamer::OnAssetDestroyed(IO::AssetSlot&, void* asset)
-    {
-        m_impl->Remove(*static_cast<TextureAsset*>(asset));
-    }
-
-
-    void TextureStreamer::CancelAssetOperations(IO::AssetSlot&, void* asset)
-    {
-        if (Impl::Entry* entry = m_impl->Find(asset))
-            m_impl->Cancel(*entry);
     }
 } // namespace FE::Graphics

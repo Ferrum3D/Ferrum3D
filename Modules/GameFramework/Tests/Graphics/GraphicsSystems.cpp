@@ -361,14 +361,14 @@ TEST_F(GraphicsFixture, AuthoredInputMovesEveryCameraBeforeTransformAndGraphicsE
         IO::AssetManager::Shutdown();
     });
 
-    auto request = IO::AssetManager::LoadAsset(tableLink);
-    for (uint32_t iteration = 0; iteration < 5000 && !request.IsCompleted(); ++iteration)
+    const IO::Asset<Input::MappingTable> tableAsset = IO::AssetManager::Load(tableLink);
+    for (uint32_t iteration = 0; iteration < 5000 && tableAsset.GetState() == IO::AssetState::kLoading; ++iteration)
     {
         IO::AssetManager::Tick();
         Threading::Sleep(1);
     }
 
-    ASSERT_EQ(request.GetResult(), IO::AssetLoadResult::kSucceeded);
+    ASSERT_TRUE(tableAsset);
     CameraMovementComponent movement;
     (void)input.Activate(tableLink);
     movement.m_moveAction = moveLink;
@@ -479,14 +479,14 @@ TEST_F(GraphicsFixture, EditorCameraUsesMappedInputWhilePausedAndPublishesAfterI
         IO::AssetManager::Shutdown();
     });
     (void)input.Activate(tableLink);
-    auto request = IO::AssetManager::LoadAsset(tableLink);
-    for (uint32_t iteration = 0; iteration < 5000 && !request.IsCompleted(); ++iteration)
+    const IO::Asset<Input::MappingTable> tableAsset = IO::AssetManager::Load(tableLink);
+    for (uint32_t iteration = 0; iteration < 5000 && tableAsset.GetState() == IO::AssetState::kLoading; ++iteration)
     {
         IO::AssetManager::Tick();
         Threading::Sleep(1);
     }
 
-    ASSERT_EQ(request.GetResult(), IO::AssetLoadResult::kSucceeded);
+    ASSERT_TRUE(tableAsset);
     Editor::CameraMovementComponent movement;
     movement.m_movement.m_moveAction = moveLink;
     movement.m_speedUpAction = boostLink;

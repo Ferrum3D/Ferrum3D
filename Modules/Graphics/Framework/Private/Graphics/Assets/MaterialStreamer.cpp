@@ -10,53 +10,35 @@ namespace FE::Graphics
     }
 
 
-    IO::AssetFinalizeResult MaterialStreamer::FinalizeAssetLoading(IO::AssetSlot&, const IO::ArtifactRecord&, void* candidate)
+    IO::AssetLoadStatus MaterialStreamer::BeginLoad(const IO::ArtifactRecord&, void* asset)
     {
-        auto* asset = static_cast<MaterialInstanceAsset*>(candidate);
-        FE_Assert(asset->m_runtime == nullptr);
+        auto* instance = static_cast<MaterialInstanceAsset*>(asset);
+        FE_Assert(instance->m_runtime == nullptr);
 
-        const IO::AssetRead<MaterialAsset> material = asset->m_material.GetAssetHandle().Read();
+        IO::AssetPin material{ IO::AssetManager::Find(instance->m_material) };
         if (!material)
-            return IO::AssetFinalizeResult::kFailed;
+            return IO::AssetLoadStatus::kFailed;
 
-        asset->m_runtime = Memory::DefaultNew<MaterialInstanceRuntime>(material.Get(), asset, m_allocator, m_pipelineFactory);
-        return IO::AssetFinalizeResult::kSucceeded;
+        instance->m_runtime =
+            Memory::DefaultNew<MaterialInstanceRuntime>(std::move(material), instance, m_allocator, m_pipelineFactory);
+        return IO::AssetLoadStatus::kSucceeded;
     }
 
 
-    IO::AssetFinalizeResult MaterialStreamer::PollFinalize(IO::AssetSlot&, void* candidate)
+    bool MaterialStreamer::Unload(const IO::ArtifactRecord&, void* asset, IO::AssetUnloadMode)
     {
-        return static_cast<MaterialInstanceAsset*>(candidate)->m_runtime ? IO::AssetFinalizeResult::kSucceeded
-                                                                         : IO::AssetFinalizeResult::kFailed;
-    }
+        auto* instance = static_cast<MaterialInstanceAsset*>(asset);
+        if (instance->m_runtime)
+            Memory::DefaultDelete(instance->m_runtime);
 
-
-    void MaterialStreamer::CancelFinalize(IO::AssetSlot&, void* candidate)
-    {
-        auto* asset = static_cast<MaterialInstanceAsset*>(candidate);
-        Memory::DefaultDelete(asset->m_runtime);
-        asset->m_runtime = nullptr;
-    }
-
-
-    void MaterialStreamer::OnAssetDestroyed(IO::AssetSlot& slot, void* asset)
-    {
-        CancelFinalize(slot, asset);
-    }
-
-
-    bool MaterialStreamer::RequiresFinalizedDependencies() const
-    {
+        instance->m_runtime = nullptr;
         return true;
     }
 
 
-    IO::DependencyReloadPolicy MaterialStreamer::GetDependencyReloadPolicy(const Rtti::TypeID dependencyTypeId) const
+    bool MaterialStreamer::ReloadsWithDependency(const Rtti::TypeID dependencyTypeId) const
     {
-        // The runtime is built from the material at finalization, while textures are read through their handles every frame.
-        if (dependencyTypeId == Rtti::GetTypeID<MaterialAsset>())
-            return IO::DependencyReloadPolicy::kReload;
-
-        return IO::DependencyReloadPolicy::kNone;
+        // The runtime is built from the material once, while the state of textures is read every frame.
+        return dependencyTypeId == Rtti::GetTypeID<MaterialAsset>();
     }
 } // namespace FE::Graphics

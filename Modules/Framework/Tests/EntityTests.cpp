@@ -2,6 +2,7 @@
 #include <Core/IO/Artifact.h>
 #include <Core/Jobs/Jobs.h>
 #include <Core/Threading/Thread.h>
+#include <EntityAssetCatalog.h>
 #include <EntityTestTypes.h>
 #include <Framework/Entities/Query.h>
 #include <chrono>
@@ -54,29 +55,6 @@ namespace
     };
 
 
-    struct FakeAssets final : EntityAssetServices
-    {
-        uint32_t m_acquires = 0;
-        uint32_t m_releases = 0;
-        LifecycleResult m_status = LifecycleResult::kPending;
-        EntityAssetRequest Acquire(IO::AssetID, Rtti::TypeID) override
-        {
-            return { {}, ++m_acquires };
-        }
-
-        LifecycleResult Poll(const EntityAssetRequest&) override
-        {
-            return m_status;
-        }
-
-        void Release(EntityAssetRequest& request) override
-        {
-            ++m_releases;
-            request.m_serviceToken = 0;
-        }
-    };
-
-
     const Uuid kRoot("8a1717a1-1a69-42b0-a79f-3226cf550001");
     const Uuid kChild("8a1717a1-1a69-42b0-a79f-3226cf550002");
     const Uuid kOther("8a1717a1-1a69-42b0-a79f-3226cf550003");
@@ -84,8 +62,7 @@ namespace
 
     struct WorldFixture : testing::Test
     {
-        FakeAssets m_assets;
-        EntityWorld m_world{ &m_assets };
+        EntityWorld m_world;
         EntityRegistry& m_registry = m_world.CreateRegistry();
 
         void SetUp() override
@@ -137,6 +114,30 @@ namespace
             EXPECT_TRUE(m_world.SchedulePhase(Phases::Update));
             EXPECT_TRUE(m_world.ExecuteSchedule());
             EXPECT_TRUE(m_world.EndUpdate());
+        }
+    };
+
+
+    //! World with two assets to depend on.
+    struct WorldAssetFixture : public WorldFixture
+    {
+        EntityAssetCatalog m_catalog;
+        IO::AssetID m_asset;
+        IO::AssetID m_other;
+
+        void SetUp() override
+        {
+            WorldFixture::SetUp();
+            m_asset = m_catalog.Build("asset.asset", Number{ 1 });
+            m_other = m_catalog.Build("other.asset", Number{ 2 });
+            IO::ArtifactStore::SetCatalogSource(m_catalog.m_directory);
+            IO::AssetManager::Init();
+        }
+
+        void TearDown() override
+        {
+            m_world.Clear();
+            IO::AssetManager::Shutdown();
         }
     };
 } // namespace
@@ -239,7 +240,7 @@ TEST_F(WorldFixture, AddedComponentFiltersPreservePerRowHistoryAcrossMigrationAn
 }
 
 
-TEST_F(WorldFixture, AdditionFiltersWaitForAssetReadinessAndSuccessfulActivation)
+TEST_F(WorldAssetFixture, AdditionFiltersWaitForAssetReadinessAndSuccessfulActivation)
 {
     Entity& root = Spawn();
     ChangeCursor entities;
@@ -266,13 +267,13 @@ TEST_F(WorldFixture, AdditionFiltersWaitForAssetReadinessAndSuccessfulActivation
     EntityCommandList commands(m_world);
     auto child = commands.CreateEntity(m_registry, {}, kChild);
     commands.AddComponent(child, Number{ 3 });
-    commands.AddComponent(child, AssetComponent{ IO::Link<Number>(kAsset), {} });
-    commands.AddComponent(root.GetID(), AssetComponent{ IO::Link<Number>(kAsset), {} });
+    commands.AddComponent(child, AssetComponent{ IO::Link<Number>(m_asset), {} });
+    commands.AddComponent(root.GetID(), AssetComponent{ IO::Link<Number>(m_asset), {} });
     m_world.Submit(std::move(commands));
     EXPECT_EQ(countEntities(), 0);
     EXPECT_EQ(countComponents(), 0);
 
-    m_assets.m_status = LifecycleResult::kSucceeded;
+    FinishLoading<Number>(m_asset);
     EXPECT_EQ(countEntities(), 1);
     EXPECT_EQ(countComponents(), 2);
     EXPECT_EQ(countComponents(), 0);
@@ -693,51 +694,50 @@ TEST_F(WorldFixture, FailureAtEveryStageUnwindsExactlyOnce)
 }
 
 
-TEST_F(WorldFixture, SerializedHardDependenciesAreSharedAndSoftDependenciesAreIgnored)
+TEST_F(WorldAssetFixture, SerializedHardDependenciesAreSharedAndSoftDependenciesAreIgnored)
 {
     EntityCommandList commands(m_world);
     for (const Uuid uuid : { kRoot, kChild })
     {
-        auto token = commands.CreateEntity(m_registry, {}, uuid, ResidencyScope::kRegistry);
+        auto token = commands.CreateEntity(m_registry, {}, uuid);
         commands.AddComponent(token,
-                              AssetComponent{ IO::Link<Number>(kAsset), IO::Link<Number, IO::DependencyKind::kSoft>(kOther) });
+                              AssetComponent{ IO::Link<Number>(m_asset), IO::Link<Number, IO::DependencyKind::kSoft>(kOther) });
     }
     m_world.Submit(std::move(commands));
     ASSERT_TRUE(m_world.CommitBootstrap());
-    EXPECT_EQ(m_assets.m_acquires, 1);
+    EXPECT_EQ(IO::AssetManager::GetAssetCountForTests(), 1);
     EXPECT_EQ(m_world.Find(kRoot), nullptr);
-    m_assets.m_status = LifecycleResult::kSucceeded;
+    FinishLoading<Number>(m_asset);
     ASSERT_TRUE(m_world.CommitBootstrap());
     ASSERT_NE(m_world.Find(kRoot), nullptr);
     EntityCommandList remove(m_world);
     remove.RemoveComponent<AssetComponent>(m_world.Find(kRoot)->GetID());
     m_world.Submit(std::move(remove));
     ASSERT_TRUE(m_world.CommitBootstrap());
-    EXPECT_EQ(m_assets.m_releases, 0);
+    ExpectAssetCount(1);
     EntityCommandList destroy(m_world);
     destroy.Destroy(m_world.Find(kChild)->GetID());
     m_world.Submit(std::move(destroy));
     ASSERT_TRUE(m_world.CommitBootstrap());
-    EXPECT_EQ(m_assets.m_releases, 1);
+    ExpectAssetCount(0);
 }
 
 
-TEST_F(WorldFixture, CancelPendingLoadPreventsLatePublicationAndReleasesRequests)
+TEST_F(WorldAssetFixture, CancelPendingLoadPreventsLatePublicationAndReleasesRequests)
 {
     EntityCommandList commands(m_world);
     auto token = commands.CreateEntity(m_registry, {}, kRoot);
-    commands.AddComponent(token, CustomLoad{ kAsset });
+    commands.AddComponent(token, CustomLoad{ m_asset });
     m_world.Submit(std::move(commands));
     ASSERT_TRUE(m_world.CommitBootstrap());
-    EXPECT_EQ(m_assets.m_acquires, 1);
+    EXPECT_EQ(IO::AssetManager::GetAssetCountForTests(), 1);
     EXPECT_EQ(m_world.Find(kRoot), nullptr);
     EntityCommandList destroy(m_world);
     destroy.Destroy(m_world.Find(kRoot, false)->GetID());
     m_world.Submit(std::move(destroy));
     ASSERT_TRUE(m_world.CommitBootstrap());
     EXPECT_EQ(CustomLoad::s_unloads, 1);
-    EXPECT_EQ(m_assets.m_releases, 1);
-    m_assets.m_status = LifecycleResult::kSucceeded;
+    ExpectAssetCount(0);
     ASSERT_TRUE(m_world.CommitBootstrap());
     EXPECT_EQ(m_world.Find(kRoot, false), nullptr);
 }
@@ -1095,28 +1095,27 @@ TEST_F(WorldFixture, FailedAdditionDoesNotHideOrPoisonExistingComponents)
 }
 
 
-TEST_F(WorldFixture, ReplacementsRetainTheOldValueAndDependenciesUntilReady)
+TEST_F(WorldAssetFixture, ReplacementsRetainTheOldValueAndDependenciesUntilReady)
 {
-    m_assets.m_status = LifecycleResult::kSucceeded;
     EntityCommandList commands(m_world);
     auto token = commands.CreateEntity(m_registry, {}, kRoot);
-    commands.AddComponent(token, AssetComponent{ IO::Link<Number>(kAsset), {} });
+    commands.AddComponent(token, AssetComponent{ IO::Link<Number>(m_asset), {} });
     m_world.Submit(std::move(commands));
     ASSERT_TRUE(m_world.CommitBootstrap());
+    FinishLoading<Number>(m_asset);
+    ASSERT_TRUE(m_world.CommitBootstrap());
     Entity& entity = *m_world.Find(kRoot);
-    m_assets.m_status = LifecycleResult::kPending;
     EntityCommandList replacement(m_world);
-    replacement.ReplaceComponent(entity.GetID(), AssetComponent{ IO::Link<Number>(kOther), {} });
+    replacement.ReplaceComponent(entity.GetID(), AssetComponent{ IO::Link<Number>(m_other), {} });
     m_world.Submit(std::move(replacement));
     ASSERT_TRUE(m_world.CommitBootstrap());
-    EXPECT_EQ(entity.FindComponent<AssetComponent>()->m_hard.GetAssetID(), kAsset);
+    EXPECT_EQ(entity.FindComponent<AssetComponent>()->m_hard.GetAssetID(), m_asset);
     EXPECT_TRUE(entity.IsActive());
-    EXPECT_EQ(m_assets.m_acquires, 2);
-    EXPECT_EQ(m_assets.m_releases, 0);
-    m_assets.m_status = LifecycleResult::kSucceeded;
+    ExpectAssetCount(2);
+    FinishLoading<Number>(m_other);
     ASSERT_TRUE(m_world.CommitBootstrap());
-    EXPECT_EQ(entity.FindComponent<AssetComponent>()->m_hard.GetAssetID(), kOther);
-    EXPECT_EQ(m_assets.m_releases, 1);
+    EXPECT_EQ(entity.FindComponent<AssetComponent>()->m_hard.GetAssetID(), m_other);
+    ExpectAssetCount(1);
 }
 
 
@@ -1222,20 +1221,20 @@ TEST_F(WorldFixture, FailedNewChildDoesNotDeactivateItsActiveParent)
 }
 
 
-TEST_F(WorldFixture, RegistryUnloadCancelsQueuedCreationsAndPendingReplacements)
+TEST_F(WorldAssetFixture, RegistryUnloadCancelsQueuedCreationsAndPendingReplacements)
 {
-    m_assets.m_status = LifecycleResult::kSucceeded;
     EntityCommandList commands(m_world);
     auto token = commands.CreateEntity(m_registry, {}, kRoot);
-    commands.AddComponent(token, CustomLoad{ kAsset });
+    commands.AddComponent(token, CustomLoad{ m_asset });
     m_world.Submit(std::move(commands));
     ASSERT_TRUE(m_world.CommitBootstrap());
-    m_assets.m_status = LifecycleResult::kPending;
+    FinishLoading<Number>(m_asset);
+    ASSERT_TRUE(m_world.CommitBootstrap());
     EntityCommandList replace(m_world);
-    replace.ReplaceComponent(m_world.Find(kRoot)->GetID(), CustomLoad{ kOther });
+    replace.ReplaceComponent(m_world.Find(kRoot)->GetID(), CustomLoad{ m_other });
     m_world.Submit(std::move(replace));
     ASSERT_TRUE(m_world.CommitBootstrap());
-    EXPECT_EQ(m_assets.m_acquires, 2);
+    EXPECT_EQ(IO::AssetManager::GetAssetCountForTests(), 2);
     m_world.BeginUpdate();
     EntityCommandList pending(m_world);
     pending.CreateEntity(m_registry, {}, kChild);
@@ -1245,7 +1244,7 @@ TEST_F(WorldFixture, RegistryUnloadCancelsQueuedCreationsAndPendingReplacements)
     m_world.Submit(std::move(unload));
     ASSERT_TRUE(m_world.Commit());
     EXPECT_EQ(m_world.GetEntityCount(), 0);
-    EXPECT_EQ(m_assets.m_releases, 2);
+    ExpectAssetCount(0);
     ASSERT_TRUE(m_world.EndUpdate());
     m_world.BeginUpdate();
     EXPECT_EQ(m_world.Find(kChild, false), nullptr);
@@ -1337,17 +1336,23 @@ TEST(EntityAssetsIntegration, MissingManagerDependencyFailsWithoutPublishingOrRe
     commands.AddComponent(token, CustomLoad{ kAsset });
     world.Submit(std::move(commands));
     ASSERT_TRUE(world.CommitBootstrap());
-    auto probe = IO::AssetManager::LoadAsset(kAsset);
-    probe.WaitForDiscovery();
-    IO::AssetManager::Tick();
+    IO::Asset<Number> probe = IO::AssetManager::Load<Number>(kAsset);
+    for (uint32_t iteration = 0; iteration < 5000 && probe.GetState() == IO::AssetState::kLoading; ++iteration)
+    {
+        IO::AssetManager::Tick();
+        Threading::Sleep(1);
+    }
+
+    ASSERT_EQ(probe.GetState(), IO::AssetState::kFailed);
     ASSERT_TRUE(world.CommitBootstrap());
     auto* entity = world.Find(kRoot, false);
     ASSERT_NE(entity, nullptr);
     EXPECT_TRUE(entity->HasFailed());
     EXPECT_FALSE(entity->IsActive());
-    auto* slot = IO::AssetManager::FindAssetSlot(kAsset);
-    ASSERT_NE(slot, nullptr);
-    EXPECT_EQ(slot->m_strongRefCount.load(), 0);
+    EXPECT_EQ(IO::AssetManager::GetAssetCountForTests(), 1);
+    probe.Reset();
+    IO::AssetManager::Tick();
+    EXPECT_EQ(IO::AssetManager::GetAssetCountForTests(), 0);
 }
 
 
@@ -1871,23 +1876,22 @@ TEST_F(WorldFixture, CommittedReplacementSurvivesDeactivation)
 }
 
 
-TEST_F(WorldFixture, DeactivationCancelsCandidateLoadingButRetainsItsAuthoredValue)
+TEST_F(WorldAssetFixture, DeactivationCancelsCandidateLoadingButRetainsItsAuthoredValue)
 {
-    m_assets.m_status = LifecycleResult::kSucceeded;
     EntityCommandList setup(m_world);
     auto entity = setup.CreateEntity(m_registry, {}, kRoot);
-    setup.AddComponent(entity, AssetComponent{ IO::Link<Number>(kAsset), {} });
+    setup.AddComponent(entity, AssetComponent{ IO::Link<Number>(m_asset), {} });
     m_world.Submit(std::move(setup));
+    ASSERT_TRUE(m_world.CommitBootstrap());
+    FinishLoading<Number>(m_asset);
     ASSERT_TRUE(m_world.CommitBootstrap());
     const EntityID id = m_world.Find(kRoot)->GetID();
 
-    m_assets.m_status = LifecycleResult::kPending;
     EntityCommandList replacement(m_world);
-    replacement.ReplaceComponent(id, AssetComponent{ IO::Link<Number>(kOther), {} });
+    replacement.ReplaceComponent(id, AssetComponent{ IO::Link<Number>(m_other), {} });
     m_world.Submit(std::move(replacement));
     ASSERT_TRUE(m_world.CommitBootstrap());
-    EXPECT_EQ(m_assets.m_acquires, 2);
-    EXPECT_EQ(m_assets.m_releases, 0);
+    EXPECT_EQ(IO::AssetManager::GetAssetCountForTests(), 2);
 
     EntityCommandList deactivate(m_world);
     deactivate.SetActive(id, false);
@@ -1896,17 +1900,18 @@ TEST_F(WorldFixture, DeactivationCancelsCandidateLoadingButRetainsItsAuthoredVal
     Entity* inactive = m_world.Find(id);
     ASSERT_NE(inactive, nullptr);
     EXPECT_FALSE(inactive->IsActive());
-    EXPECT_EQ(inactive->FindComponent<AssetComponent>()->m_hard.GetAssetID(), kOther);
-    EXPECT_EQ(m_assets.m_releases, 2);
+    EXPECT_EQ(inactive->FindComponent<AssetComponent>()->m_hard.GetAssetID(), m_other);
+    ExpectAssetCount(0);
 
-    m_assets.m_status = LifecycleResult::kSucceeded;
     EntityCommandList reactivate(m_world);
     reactivate.SetActive(id, true);
     m_world.Submit(std::move(reactivate));
     ASSERT_TRUE(m_world.CommitBootstrap());
+    FinishLoading<Number>(m_other);
+    ASSERT_TRUE(m_world.CommitBootstrap());
     EXPECT_TRUE(inactive->IsActive());
-    EXPECT_EQ(inactive->FindComponent<AssetComponent>()->m_hard.GetAssetID(), kOther);
-    EXPECT_EQ(m_assets.m_acquires, 3);
+    EXPECT_EQ(inactive->FindComponent<AssetComponent>()->m_hard.GetAssetID(), m_other);
+    ExpectAssetCount(1);
 }
 
 
@@ -2158,33 +2163,33 @@ TEST_F(WorldFixture, ApplyRejectsListsThatConflictWithPendingSubmissions)
 }
 
 
-TEST_F(WorldFixture, PendingReplacementsAreVisibleUntilTheyBecomeActive)
+TEST_F(WorldAssetFixture, PendingReplacementsAreVisibleUntilTheyBecomeActive)
 {
-    m_assets.m_status = LifecycleResult::kSucceeded;
     EntityCommandList commands(m_world);
     auto token = commands.CreateEntity(m_registry, {}, kRoot);
-    commands.AddComponent(token, AssetComponent{ IO::Link<Number>(kAsset), {} });
+    commands.AddComponent(token, AssetComponent{ IO::Link<Number>(m_asset), {} });
     m_world.Submit(std::move(commands));
+    ASSERT_TRUE(m_world.CommitBootstrap());
+    FinishLoading<Number>(m_asset);
     ASSERT_TRUE(m_world.CommitBootstrap());
 
     Entity& entity = *m_world.Find(kRoot);
     EXPECT_EQ(m_world.FindPendingComponent(entity, Rtti::GetTypeID<AssetComponent>()), nullptr);
 
-    m_assets.m_status = LifecycleResult::kPending;
     EntityCommandList replacement(m_world);
-    replacement.ReplaceComponent(entity.GetID(), AssetComponent{ IO::Link<Number>(kOther), {} });
+    replacement.ReplaceComponent(entity.GetID(), AssetComponent{ IO::Link<Number>(m_other), {} });
     ASSERT_TRUE(m_world.Apply(std::move(replacement)));
 
     const auto* pending =
         static_cast<const AssetComponent*>(m_world.FindPendingComponent(entity, Rtti::GetTypeID<AssetComponent>()));
     ASSERT_NE(pending, nullptr);
-    EXPECT_EQ(pending->m_hard.GetAssetID(), kOther);
-    EXPECT_EQ(entity.FindComponent<const AssetComponent>()->m_hard.GetAssetID(), kAsset);
+    EXPECT_EQ(pending->m_hard.GetAssetID(), m_other);
+    EXPECT_EQ(entity.FindComponent<const AssetComponent>()->m_hard.GetAssetID(), m_asset);
 
-    m_assets.m_status = LifecycleResult::kSucceeded;
+    FinishLoading<Number>(m_other);
     ASSERT_TRUE(m_world.CommitBootstrap());
     EXPECT_EQ(m_world.FindPendingComponent(entity, Rtti::GetTypeID<AssetComponent>()), nullptr);
-    EXPECT_EQ(entity.FindComponent<const AssetComponent>()->m_hard.GetAssetID(), kOther);
+    EXPECT_EQ(entity.FindComponent<const AssetComponent>()->m_hard.GetAssetID(), m_other);
 }
 
 

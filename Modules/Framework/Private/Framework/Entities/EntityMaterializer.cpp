@@ -25,8 +25,8 @@ namespace FE::Framework
 
     const EntityCollection& EntityMaterializer::Operation::GetCollection() const
     {
-        if (m_collectionRead)
-            return *m_collectionRead.Get();
+        if (m_loadedCollection)
+            return *m_loadedCollection.Get();
 
         return m_borrowedCollection ? *m_borrowedCollection : m_collection;
     }
@@ -34,7 +34,7 @@ namespace FE::Framework
 
     const EntityCollectionInstanceAsset& EntityMaterializer::Operation::GetDefinition() const
     {
-        return m_definitionRead ? *m_definitionRead.Get() : m_definition;
+        return m_loadedDefinition ? *m_loadedDefinition.Get() : m_definition;
     }
 
 
@@ -61,10 +61,11 @@ namespace FE::Framework
 
     void EntityMaterializer::Operation::ReleaseDefinition()
     {
-        m_definitionRead.Reset();
-        m_collectionRead.Reset();
+        m_loadedDefinition.Reset();
+        m_loadedCollection.Reset();
         m_borrowedCollection = nullptr;
-        m_request.Reset();
+        m_placementAsset.Reset();
+        m_collectionAsset.Reset();
         m_collection = {};
         m_definition = {};
     }
@@ -144,7 +145,7 @@ namespace FE::Framework
         Operation operation = CreateOperation(registry);
         operation.m_asset = collection;
         if (operation.m_state == MaterializationState::kPending)
-            operation.m_request = IO::AssetManager::LoadAsset(IO::Link<EntityCollection>(collection));
+            operation.m_collectionAsset = IO::AssetManager::Load<EntityCollection>(collection);
 
         return Add(std::move(operation));
     }
@@ -172,7 +173,7 @@ namespace FE::Framework
         operation.m_placement = true;
         operation.m_asset = placement;
         if (operation.m_state == MaterializationState::kPending)
-            operation.m_request = IO::AssetManager::LoadAsset(IO::Link<EntityCollectionInstanceAsset>(placement));
+            operation.m_placementAsset = IO::AssetManager::Load<EntityCollectionInstanceAsset>(placement);
 
         const auto token = Add(std::move(operation));
         if (m_operations[token.m_index]->m_state == MaterializationState::kPending)
@@ -414,7 +415,6 @@ namespace FE::Framework
                 return reject("Concrete entity UUID is already owned");
 
             entity->m_wantsActive = false;
-            entity->m_residencyScope = record.m_residency;
 
             Archetype& archetype = *operation.m_schemas[row];
             festd::inline_vector<void*, 16> values(archetype.m_columns.size(), nullptr);
@@ -429,14 +429,8 @@ namespace FE::Framework
                 if (!CopyComponent(type, component.GetValue(), value, operation.m_bindings))
                     return reject(kInvalidAsset);
 
-                festd::inline_vector<EntityLifecycle::AssetDependency> dependencies;
-                IO::VisitAssetReferences(type, value, [&](const IO::AssetReferenceInfo& reference) {
-                    if (reference.m_kind == IO::DependencyKind::kHard)
-                        dependencies.emplace_back(reference.m_assetId, reference.m_assetType);
-                });
-
-                // Install ownership only after the authored copy succeeds; loading can skip a second discovery pass.
-                m_world.m_lifecycle.InstallDependencies(*entity, archetype.Find(type.m_id), dependencies);
+                // The definition keeps these assets loaded only until the materialization ends.
+                m_world.m_lifecycle.RequireReferencedAssets(*entity, archetype.Find(type.m_id));
             }
         }
 
@@ -492,39 +486,23 @@ namespace FE::Framework
 
     LifecycleResult EntityMaterializer::ReadDefinition(Operation& operation)
     {
-        if (!operation.m_request.IsValid())
-            return LifecycleResult::kFailed;
-
-        if (!operation.m_request.IsCompleted())
-            return LifecycleResult::kPending;
-
-        if (operation.m_request.GetResult() != IO::AssetLoadResult::kSucceeded)
-            return LifecycleResult::kFailed;
-
-        // The asset manager enforced the requested type and ran each asset's Validate() when it was loaded.
+        // The asset manager checked the types and ran each asset's Validate() when it was loaded.
         if (operation.m_placement)
         {
-            auto placement = IO::AssetHandle<EntityCollectionInstanceAsset>(operation.m_request.GetAssetSlot()).Read();
-            if (!placement)
-                return LifecycleResult::kFailed;
+            const IO::AssetState state = operation.m_placementAsset.GetState();
+            if (state != IO::AssetState::kReady)
+                return state == IO::AssetState::kLoading ? LifecycleResult::kPending : LifecycleResult::kFailed;
 
-            // The placement request owns the hard collection link and its complete dependency closure.
-            auto collection = placement->m_collection.GetAssetHandle().Read();
-            if (!collection)
-                return LifecycleResult::kFailed;
-
-            operation.m_definitionRead = std::move(placement);
-            operation.m_collectionRead = std::move(collection);
-        }
-        else
-        {
-            auto collection = IO::AssetHandle<EntityCollection>(operation.m_request.GetAssetSlot()).Read();
-            if (!collection)
-                return LifecycleResult::kFailed;
-
-            operation.m_collectionRead = std::move(collection);
+            // The collection is a hard dependency of the placement, so it is ready as well.
+            operation.m_loadedDefinition = IO::AssetPin(operation.m_placementAsset);
+            operation.m_collectionAsset = IO::AssetManager::Find(operation.m_loadedDefinition->m_collection);
         }
 
+        const IO::AssetState state = operation.m_collectionAsset.GetState();
+        if (state != IO::AssetState::kReady)
+            return state == IO::AssetState::kLoading ? LifecycleResult::kPending : LifecycleResult::kFailed;
+
+        operation.m_loadedCollection = IO::AssetPin(operation.m_collectionAsset);
         operation.m_trusted = true;
         operation.m_hasDefinition = true;
         return LifecycleResult::kSucceeded;
@@ -568,8 +546,8 @@ namespace FE::Framework
 
                 if (result == LifecycleResult::kFailed)
                 {
-                    // Copy Core's owned diagnostic before cancellation releases the request.
-                    const auto error = operation.m_request.GetError();
+                    const festd::string_view error =
+                        operation.m_placement ? operation.m_placementAsset.GetError() : operation.m_collectionAsset.GetError();
                     Fail(index, error.empty() ? festd::string_view("Entity asset unavailable") : error);
                     continue;
                 }

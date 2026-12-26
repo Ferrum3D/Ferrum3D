@@ -7,16 +7,14 @@ namespace FE::Framework
     namespace
     {
         std::atomic<uint32_t> GNextWorld{ 1 };
-        EntityAssetServices GDefaultAssets;
     } // namespace
 
 
-    EntityWorld::Impl::Impl(EntityWorld& owner, EntityAssetServices* assets)
+    EntityWorld::Impl::Impl(EntityWorld& owner)
         : m_owner(owner)
         , m_schedule(*this)
         , m_lifecycle(*this)
         , m_materializer(*this)
-        , m_assets(assets ? assets : &GDefaultAssets)
     {
         FE_AssertDebug(Threading::IsMainThread(), "Entity world safe points must execute on the main thread");
 
@@ -43,8 +41,8 @@ namespace FE::Framework
     }
 
 
-    EntityWorld::EntityWorld(EntityAssetServices* assets)
-        : m_impl(Memory::DefaultNew<Impl>(*this, assets))
+    EntityWorld::EntityWorld()
+        : m_impl(Memory::DefaultNew<Impl>(*this))
     {
     }
 
@@ -120,7 +118,7 @@ namespace FE::Framework
 
         FE_Assert(!m_owner.FindRegistry(key), "Registry key is already owned");
         void* storage = Memory::DefaultAllocate(sizeof(EntityRegistry), alignof(EntityRegistry));
-        auto* registry = ::new (storage) EntityRegistry(m_owner, *m_assets, m_storage.m_registryIds.Allocate(), key);
+        auto* registry = ::new (storage) EntityRegistry(m_owner, m_storage.m_registryIds.Allocate(), key);
         m_storage.m_registries.push_back(registry);
         return *registry;
     }

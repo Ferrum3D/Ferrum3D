@@ -10,943 +10,772 @@ namespace FE::IO::Tests
 {
     namespace
     {
-        const AssetID kSimple("11111111-1111-4111-8111-111111111111");
+        const AssetID kBadPayload("11111111-1111-4111-8111-111111111111");
         const AssetID kChain("22222222-2222-4222-8222-222222222222");
         const AssetID kDiamond("33333333-3333-4333-8333-333333333333");
-        const AssetID kDiamondBranch("44444444-4444-4444-8444-444444444444");
-        const AssetID kCycleA("66666666-6666-4666-8666-666666666666");
-        const AssetID kCycleB("77777777-7777-4777-8777-777777777777");
         const AssetID kSoft("88888888-8888-4888-8888-888888888888");
-        const AssetID kStage4Leaf("12121212-1212-4212-8212-121212121212");
-        const AssetID kStage4Root("13131313-1313-4313-8313-131313131313");
-        const AssetID kStage4CycleA("14141414-1414-4414-8414-141414141414");
-        const AssetID kStage4CycleB("15151515-1515-4515-8515-151515151515");
-        const AssetID kStage4SelfCycle("16161616-1616-4616-8616-161616161616");
+        const AssetID kFixtureLeaf("12121212-1212-4212-8212-121212121212");
+        const AssetID kFixtureRoot("13131313-1313-4313-8313-131313131313");
+        const AssetID kCycleA("14141414-1414-4414-8414-141414141414");
+        const AssetID kCycleB("15151515-1515-4515-8515-151515151515");
+        const AssetID kSelfCycle("16161616-1616-4616-8616-161616161616");
         const AssetID kMissingPathRoot("17171717-1717-4717-8717-171717171717");
+        const AssetID kMissing("99999999-9999-4999-8999-999999999999");
 
-        void PumpUntilCompleted(AssetRequest& request)
+
+        //! Records the calls of the asset manager; the results can be changed by tests.
+        struct TestStreamer final : public Streamer
         {
-            for (uint32_t iteration = 0; iteration < 10000 && !request.IsCompleted(); ++iteration)
+            TestStreamer()
             {
-                AssetManager::Tick();
-                Threading::Sleep(1);
-            }
-        }
-
-        struct PendingStreamer final : Streamer
-        {
-            AssetFinalizeResult FinalizeAssetLoading(AssetSlot&, const ArtifactRecord&, void*) override
-            {
-                m_startedOnMainThread &= Threading::IsMainThread();
-                ++m_startCount;
-                return AssetFinalizeResult::kPending;
+                AssetManager::RegisterStreamer(Rtti::GetTypeID<SyntheticAsset>(), this);
             }
 
-            AssetFinalizeResult PollFinalize(AssetSlot&, void*) override
+            AssetLoadStatus BeginLoad(const ArtifactRecord& artifact, void* asset) override
             {
-                m_polledOnMainThread &= Threading::IsMainThread();
-                return AssetFinalizeResult::kSucceeded;
+                EXPECT_TRUE(Threading::IsMainThread());
+                ++m_beginCount;
+
+                const auto* object = static_cast<const SyntheticAsset*>(asset);
+                if (object->m_dependency.GetAssetID().IsValid())
+                    m_hadMissingDependency |= !AssetManager::Find(object->m_dependency);
+
+                EXPECT_TRUE(artifact.m_assetId.IsValid());
+                return m_beginStatus;
             }
 
-            void CancelFinalize(AssetSlot&, void*) override {}
-
-            bool m_startedOnMainThread = true;
-            bool m_polledOnMainThread = true;
-            uint32_t m_startCount = 0;
-        };
-
-        struct OrderedStreamer final : Streamer
-        {
-            AssetFinalizeResult FinalizeAssetLoading(AssetSlot&, const ArtifactRecord&, void*) override
+            AssetLoadStatus PollLoad(void* asset) override
             {
-                return AssetFinalizeResult::kSucceeded;
+                EXPECT_TRUE(Threading::IsMainThread() && asset);
+                ++m_pollCount;
+                return m_pollStatus;
             }
-            AssetFinalizeResult PollFinalize(AssetSlot&, void*) override
+
+            bool Unload(const ArtifactRecord& artifact, void* asset, const AssetUnloadMode mode) override
             {
-                return AssetFinalizeResult::kSucceeded;
-            }
-            void CancelFinalize(AssetSlot&, void*) override {}
-            bool RequiresFinalizedDependencies() const override
-            {
+                EXPECT_TRUE(Threading::IsMainThread() && asset);
+                if (m_isBusy && mode == AssetUnloadMode::kDeferred)
+                {
+                    ++m_busyUnloadCount;
+                    return false;
+                }
+
+                ++m_unloadCount;
+                m_unloadedAssets.push_back(artifact.m_assetId);
+                if (m_onUnload)
+                    m_onUnload();
+
                 return true;
             }
-        };
-
-        struct FailingStreamer final : Streamer
-        {
-            AssetFinalizeResult FinalizeAssetLoading(AssetSlot&, const ArtifactRecord&, void*) override
-            {
-                return AssetFinalizeResult::kFailed;
-            }
-            AssetFinalizeResult PollFinalize(AssetSlot&, void*) override
-            {
-                return AssetFinalizeResult::kFailed;
-            }
-            void CancelFinalize(AssetSlot&, void*) override {}
-        };
-
-        struct NeverCompletingStreamer final : Streamer
-        {
-            AssetFinalizeResult FinalizeAssetLoading(AssetSlot&, const ArtifactRecord&, void*) override
-            {
-                ++m_startCount;
-                return AssetFinalizeResult::kPending;
-            }
-
-            AssetFinalizeResult PollFinalize(AssetSlot&, void*) override
-            {
-                return AssetFinalizeResult::kPending;
-            }
-
-            void CancelFinalize(AssetSlot&, void*) override
-            {
-                ++m_cancelCount;
-            }
-
-            uint32_t m_startCount = 0;
-            uint32_t m_cancelCount = 0;
-        };
-
-
-        struct ResidencyTrackingStreamer final : Streamer
-        {
-            AssetFinalizeResult FinalizeAssetLoading(AssetSlot&, const ArtifactRecord&, void*) override
-            {
-                return AssetFinalizeResult::kSucceeded;
-            }
-
-            AssetFinalizeResult PollFinalize(AssetSlot&, void*) override
-            {
-                return AssetFinalizeResult::kSucceeded;
-            }
-
-            void CancelFinalize(AssetSlot&, void*) override {}
 
             void Tick() override
             {
                 ++m_tickCount;
             }
 
-            bool HasRunningOperations(const AssetSlot&, const void*) const override
-            {
-                return m_hasRunningOperation;
-            }
-
-            void OnAssetDestroyed(AssetSlot&, void*) override
-            {
-                ++m_destroyCount;
-            }
-
-            bool m_hasRunningOperation = false;
+            AssetLoadStatus m_beginStatus = AssetLoadStatus::kSucceeded;
+            AssetLoadStatus m_pollStatus = AssetLoadStatus::kSucceeded;
+            bool m_isBusy = false;
+            bool m_hadMissingDependency = false;
+            uint32_t m_beginCount = 0;
+            uint32_t m_pollCount = 0;
+            uint32_t m_unloadCount = 0;
+            uint32_t m_busyUnloadCount = 0;
             uint32_t m_tickCount = 0;
-            uint32_t m_destroyCount = 0;
+            festd::vector<AssetID> m_unloadedAssets;
+            festd::fixed_function<48, void()> m_onUnload;
         };
 
-        struct AssetManagerTest : testing::Test
+
+        //! Stops loading jobs before they read files until it is opened.
+        struct LoadBarrier final
+        {
+            explicit LoadBarrier(const uint32_t jobCount = 1)
+                : m_entered(WaitGroup::Create(jobCount))
+                , m_resume(WaitGroup::Create())
+            {
+                AssetManager::SetLoadBarrierForTests(m_entered.Get(), m_resume.Get());
+            }
+
+            void WaitForJobs() const
+            {
+                m_entered->Wait();
+                AssetManager::SetLoadBarrierForTests(nullptr, nullptr);
+            }
+
+            void Open() const
+            {
+                m_resume->Signal();
+            }
+
+            Rc<WaitGroup> m_entered;
+            Rc<WaitGroup> m_resume;
+        };
+
+
+        void InitAssetManager()
+        {
+            ArtifactStore::SetCatalogSource(Path(FE_CORE_TEST_SOURCE_DIR) / "Fixtures/Artifacts");
+            AssetManager::Init();
+        }
+
+
+        struct AssetManagerTest : public testing::Test
         {
             void SetUp() override
             {
-                ArtifactStore::SetCatalogSource(Path(FE_CORE_TEST_SOURCE_DIR) / "Fixtures/Artifacts");
-                AssetManager::Init();
+                InitAssetManager();
             }
 
             void TearDown() override
             {
-                AssetManager::SetDiscoveryBarrierForTests(nullptr, nullptr);
+                AssetManager::SetLoadBarrierForTests(nullptr, nullptr);
                 AssetManager::Shutdown();
+            }
+
+            // Streamers have to be registered until shutdown, so the fixture owns them.
+            festd::unique_ptr<TestStreamer> m_streamer;
+
+            TestStreamer& AddStreamer()
+            {
+                m_streamer = festd::make_unique<TestStreamer>();
+                return *m_streamer;
             }
         };
     } // namespace
 
 
-    TEST_F(AssetManagerTest, DeserializesBindsFinalizesAndPublishesHardClosure)
+    TEST_F(AssetManagerTest, LoadsAnAssetWithItsHardDependencies)
     {
-        PendingStreamer streamer;
-        AssetManager::RegisterStreamer(Rtti::GetTypeID<SyntheticAsset>(), &streamer);
-        auto unregisterStreamer = festd::defer([&streamer] {
-            AssetManager::UnregisterStreamer(Rtti::GetTypeID<SyntheticAsset>(), &streamer);
-        });
-        AssetRequest request = AssetManager::LoadAsset(kStage4Root);
-        request.WaitForDiscovery();
-        ASSERT_EQ(request.GetDiscoveryResult(), AssetLoadResult::kSucceeded);
+        TestStreamer& streamer = AddStreamer();
+        streamer.m_beginStatus = AssetLoadStatus::kPending;
 
-        AssetHandle<SyntheticAsset> root(request.GetAssetSlot());
-        AssetHandle<SyntheticAsset> leaf(AssetManager::FindAssetSlot(kStage4Leaf));
-        EXPECT_FALSE(root.IsReady());
-        EXPECT_FALSE(leaf.IsReady());
+        const Asset<SyntheticAsset> root = AssetManager::Load<SyntheticAsset>(kFixtureRoot);
+        EXPECT_TRUE(root.IsValid());
+        EXPECT_EQ(root.GetAssetID(), kFixtureRoot);
+        EXPECT_EQ(root.GetState(), AssetState::kLoading);
+        EXPECT_EQ(root.GetVersion(), 0);
+        EXPECT_FALSE(root);
 
-        for (uint32_t iteration = 0; iteration < 10000 && !request.IsCompleted(); ++iteration)
+        ASSERT_EQ(WaitUntilLoaded(root), AssetState::kReady) << root.GetError().data();
+        ASSERT_TRUE(root);
+        EXPECT_EQ(root.GetVersion(), 1);
+        EXPECT_EQ(root->m_value, 9);
+
+        const Asset<SyntheticAsset> leaf = AssetManager::Find(root->m_dependency);
+        ASSERT_TRUE(leaf);
+        EXPECT_EQ(leaf.GetAssetID(), kFixtureLeaf);
+        EXPECT_EQ(leaf->m_value, 7);
+        EXPECT_EQ(streamer.m_beginCount, 2);
+        EXPECT_GE(streamer.m_pollCount, 2);
+        EXPECT_FALSE(streamer.m_hadMissingDependency);
+    }
+
+
+    TEST_F(AssetManagerTest, FailsHardDependencyCycles)
+    {
+        for (const AssetID assetId : { kCycleA, kCycleB, kSelfCycle })
         {
-            AssetManager::Tick();
-            Threading::Sleep(1);
+            Asset<SyntheticAsset> asset = AssetManager::Load<SyntheticAsset>(assetId);
+            EXPECT_EQ(WaitUntilLoaded(asset), AssetState::kFailed);
+            EXPECT_NE(asset.GetError().find("cycle"), asset.GetError().end()) << asset.GetError().data();
+
+            // Assets of a cycle must not keep each other alive.
+            asset.Reset();
+            EXPECT_TRUE(TickUntil([] {
+                return AssetManager::GetAssetCountForTests() == 0;
+            }));
         }
-
-        ASSERT_TRUE(request.IsCompleted());
-        ASSERT_EQ(request.GetResult(), AssetLoadResult::kSucceeded) << request.GetError().data();
-        ASSERT_TRUE(root.IsReady());
-        ASSERT_TRUE(leaf.IsReady());
-        AssetRead<SyntheticAsset> rootRead = root.Read();
-        AssetRead<SyntheticAsset> leafRead = leaf.Read();
-        ASSERT_TRUE(rootRead);
-        ASSERT_TRUE(leafRead);
-        EXPECT_EQ(rootRead->m_value, 9);
-        EXPECT_EQ(leafRead->m_value, 7);
-        AssetHandle<SyntheticAsset> dependencyHandle = rootRead->m_dependency.GetAssetHandle();
-        EXPECT_EQ(dependencyHandle.GetAssetSlot(), leaf.GetAssetSlot());
-        AssetRead<SyntheticAsset> dependencyRead = dependencyHandle.Read();
-        EXPECT_EQ(dependencyRead.Get(), leafRead.Get());
-        EXPECT_TRUE(streamer.m_startedOnMainThread);
-        EXPECT_TRUE(streamer.m_polledOnMainThread);
     }
 
 
-    TEST_F(AssetManagerTest, PublishesReferenceCycleThroughOneVisibilityGate)
+    TEST_F(AssetManagerTest, FailsBadPayloads)
     {
-        PendingStreamer streamer;
-        AssetManager::RegisterStreamer(Rtti::GetTypeID<SyntheticAsset>(), &streamer);
-        auto unregisterStreamer = festd::defer([&streamer] {
-            AssetManager::UnregisterStreamer(Rtti::GetTypeID<SyntheticAsset>(), &streamer);
-        });
-        AssetRequest request = AssetManager::LoadAsset(kStage4CycleA);
-        request.WaitForDiscovery();
-        AssetHandle<SyntheticAsset> cycleA(request.GetAssetSlot());
-        AssetHandle<SyntheticAsset> cycleB(AssetManager::FindAssetSlot(kStage4CycleB));
-
-        for (uint32_t iteration = 0; iteration < 10000 && streamer.m_startCount != 2; ++iteration)
-        {
-            AssetManager::Tick();
-            Threading::Sleep(1);
-        }
-        ASSERT_EQ(streamer.m_startCount, 2);
-        EXPECT_FALSE(cycleA.IsReady());
-        EXPECT_FALSE(cycleB.IsReady());
-
-        AssetManager::Tick();
-        ASSERT_TRUE(cycleA.IsReady());
-        ASSERT_TRUE(cycleB.IsReady());
-        AssetRead<SyntheticAsset> cycleARead = cycleA.Read();
-        AssetRead<SyntheticAsset> cycleBRead = cycleB.Read();
-        ASSERT_TRUE(cycleARead);
-        ASSERT_TRUE(cycleBRead);
-        AssetRead<SyntheticAsset> dependencyARead = cycleARead->m_dependency.GetAssetHandle().Read();
-        AssetRead<SyntheticAsset> dependencyBRead = cycleBRead->m_dependency.GetAssetHandle().Read();
-        EXPECT_EQ(dependencyARead.Get(), cycleBRead.Get());
-        EXPECT_EQ(dependencyBRead.Get(), cycleARead.Get());
+        const Asset<SyntheticAsset> asset = AssetManager::Load<SyntheticAsset>(kBadPayload);
+        EXPECT_EQ(WaitUntilLoaded(asset), AssetState::kFailed);
+        EXPECT_FALSE(asset.GetError().empty());
+        EXPECT_EQ(asset.GetVersion(), 0);
     }
 
 
-    TEST_F(AssetManagerTest, RejectsFinalizationOrderCycleAndBadPayload)
+    TEST_F(AssetManagerTest, DoesNotLoadSoftDependencies)
     {
-        OrderedStreamer orderedStreamer;
-        AssetManager::RegisterStreamer(Rtti::GetTypeID<SyntheticAsset>(), &orderedStreamer);
-        auto unregisterStreamer = festd::defer([&orderedStreamer] {
-            AssetManager::UnregisterStreamer(Rtti::GetTypeID<SyntheticAsset>(), &orderedStreamer);
-        });
-        AssetRequest cycle = AssetManager::LoadAsset(kStage4CycleA);
-        cycle.WaitForDiscovery();
-        for (uint32_t iteration = 0; iteration < 10000 && !cycle.IsCompleted(); ++iteration)
-        {
-            AssetManager::Tick();
-            Threading::Sleep(1);
-        }
-        EXPECT_EQ(cycle.GetResult(), AssetLoadResult::kFailed);
-        EXPECT_FALSE(cycle.GetError().empty());
-
-        AssetRequest malformed = AssetManager::LoadAsset(kSimple);
-        malformed.WaitForDiscovery();
-        for (uint32_t iteration = 0; iteration < 10000 && !malformed.IsCompleted(); ++iteration)
-        {
-            AssetManager::Tick();
-            Threading::Sleep(1);
-        }
-        EXPECT_EQ(malformed.GetResult(), AssetLoadResult::kFailed);
-        EXPECT_FALSE(malformed.GetError().empty());
-        EXPECT_FALSE(malformed.GetAssetSlot()->m_completed.load());
+        const Asset<SyntheticAsset> asset = AssetManager::Load<SyntheticAsset>(kSoft);
+        (void)WaitUntilLoaded(asset);
+        EXPECT_EQ(AssetManager::GetLoadCountForTests(kSoft), 1);
+        EXPECT_EQ(AssetManager::GetAssetCountForTests(), 1);
     }
 
 
-    TEST_F(AssetManagerTest, RejectsAnOrderedSelfReferenceCycle)
+    TEST_F(AssetManagerTest, TypeMismatchOnlyFailsTheMismatchedPointer)
     {
-        OrderedStreamer orderedStreamer;
-        AssetManager::RegisterStreamer(Rtti::GetTypeID<SyntheticAsset>(), &orderedStreamer);
-        auto unregisterStreamer = festd::defer([&orderedStreamer] {
-            AssetManager::UnregisterStreamer(Rtti::GetTypeID<SyntheticAsset>(), &orderedStreamer);
-        });
-        AssetRequest request = AssetManager::LoadAsset(kStage4SelfCycle);
-        request.WaitForDiscovery();
-        PumpUntilCompleted(request);
+        const Asset<ArtifactRecord> mismatched = AssetManager::Load<ArtifactRecord>(kFixtureLeaf);
+        const AnyAsset mismatchedAny = mismatched;
+        const Asset<SyntheticAsset> matching = AssetManager::Load<SyntheticAsset>(kFixtureLeaf);
+        const AnyAsset matchingAny = AssetManager::Load(kFixtureLeaf, Rtti::GetTypeID<SyntheticAsset>());
+        ASSERT_EQ(WaitUntilLoaded(matching), AssetState::kReady);
 
-        EXPECT_EQ(request.GetDiscoveryResult(), AssetLoadResult::kSucceeded);
-        EXPECT_EQ(request.GetResult(), AssetLoadResult::kFailed);
-        EXPECT_FALSE(request.GetError().empty());
+        EXPECT_EQ(mismatched.GetState(), AssetState::kFailed);
+        EXPECT_FALSE(mismatched.GetError().empty());
+        EXPECT_FALSE(mismatched);
+        EXPECT_EQ(mismatched.Get(), nullptr);
+        EXPECT_EQ(mismatchedAny.GetState(), AssetState::kFailed);
+
+        EXPECT_EQ(matching->m_value, 7);
+        EXPECT_TRUE(matching.GetError().empty());
+        EXPECT_EQ(matchingAny.GetState(), AssetState::kReady);
+        EXPECT_FALSE(AssetManager::Find<ArtifactRecord>(kFixtureLeaf));
     }
 
 
-    TEST_F(AssetManagerTest, DiscoversHardClosureWithoutTickAndIgnoresSoftLinks)
-    {
-        AssetRequest diamond = AssetManager::LoadAsset(kDiamond);
-        diamond.WaitForDiscovery();
-        ASSERT_EQ(diamond.GetDiscoveryResult(), AssetLoadResult::kSucceeded);
-        EXPECT_FALSE(diamond.GetAssetSlot()->m_completed.load());
-        EXPECT_EQ(AssetManager::FindAssetSlot(kSimple)->m_strongRefCount.load(), 1);
-        EXPECT_EQ(AssetManager::FindAssetSlot(kChain)->m_strongRefCount.load(), 1);
-        EXPECT_EQ(AssetManager::FindAssetSlot(kDiamondBranch)->m_strongRefCount.load(), 1);
-
-        AssetRequest soft = AssetManager::LoadAsset(kSoft);
-        soft.WaitForDiscovery();
-        ASSERT_EQ(soft.GetDiscoveryResult(), AssetLoadResult::kSucceeded);
-        EXPECT_EQ(AssetManager::FindAssetSlot(AssetID("99999999-9999-4999-8999-999999999999")), nullptr);
-    }
-
-
-    TEST_F(AssetManagerTest, TypedRootRejectsAnIncompatibleAssetType)
+    TEST_F(AssetManagerTest, FindNeverLoads)
     {
         Link<SyntheticAsset> link;
-        link.SetAssetID(kSimple);
+        EXPECT_FALSE(AssetManager::Find(link).IsValid());
 
-        AssetRequest request = AssetManager::LoadAsset(link);
-        request.WaitForDiscovery();
+        link.SetAssetID(kFixtureLeaf);
+        EXPECT_FALSE(AssetManager::Find(link).IsValid());
+        EXPECT_EQ(AssetManager::GetLoadCountForTests(kFixtureLeaf), 0);
 
-        EXPECT_EQ(request.GetDiscoveryResult(), AssetLoadResult::kFailed);
-        EXPECT_FALSE(request.GetError().empty());
-        EXPECT_EQ(request.GetAssetSlot()->m_strongRefCount.load(), 0);
+        const Asset<SyntheticAsset> asset = AssetManager::Load(link);
+        EXPECT_FALSE(AssetManager::Find(link).IsValid());
+        ASSERT_EQ(WaitUntilLoaded(asset), AssetState::kReady);
+        EXPECT_EQ(AssetManager::Find(link), asset);
+        EXPECT_EQ(AssetManager::Find(link).Get(), asset.Get());
     }
 
 
-    TEST_F(AssetManagerTest, LinkResolvesItsSlotLazily)
+    TEST_F(AssetManagerTest, EmptyPointersAreSafeToUse)
     {
-        Link<SyntheticAsset> link;
-        link.SetAssetID(kStage4Leaf);
-        EXPECT_EQ(link.GetAssetHandle().GetAssetSlot(), nullptr);
-
-        AssetRequest request = AssetManager::LoadAsset(link);
-        request.WaitForDiscovery();
-        for (uint32_t iteration = 0; iteration < 10000 && !request.IsCompleted(); ++iteration)
-        {
-            AssetManager::Tick();
-            Threading::Sleep(1);
-        }
-
-        ASSERT_EQ(request.GetResult(), AssetLoadResult::kSucceeded) << request.GetError().data();
-        AssetHandle<SyntheticAsset> handle = link.GetAssetHandle();
-        EXPECT_EQ(handle.GetAssetSlot(), request.GetAssetSlot());
-        AssetRead<SyntheticAsset> read = handle.Read();
-        ASSERT_TRUE(read);
-        EXPECT_EQ(read->m_value, 7);
+        Asset<SyntheticAsset> asset;
+        const Asset<SyntheticAsset> copy = asset;
+        asset.Reset();
+        EXPECT_FALSE(asset.IsValid());
+        EXPECT_FALSE(asset);
+        EXPECT_EQ(asset, copy);
+        EXPECT_EQ(asset.Get(), nullptr);
+        EXPECT_EQ(asset.GetState(), AssetState::kFailed);
+        EXPECT_EQ(asset.GetVersion(), 0);
+        EXPECT_EQ(asset.GetAssetID(), AssetID::kNull);
+        EXPECT_TRUE(asset.GetError().empty());
+        EXPECT_FALSE(AssetManager::Load<SyntheticAsset>(AssetID::kNull).IsValid());
     }
 
 
-    TEST_F(AssetManagerTest, TickIsSafeWhileDiscoveryAppendsOperations)
+    TEST_F(AssetManagerTest, TickIsSafeWhileJobsAddDependencies)
     {
-        Rc<WaitGroup> entered = WaitGroup::Create();
-        Rc<WaitGroup> resume = WaitGroup::Create();
-        AssetManager::SetDiscoveryBarrierForTests(entered.Get(), resume.Get());
+        const LoadBarrier barrier;
+        const Asset<SyntheticAsset> root = AssetManager::Load<SyntheticAsset>(kFixtureRoot);
+        barrier.WaitForJobs();
+        AssetManager::Tick();
+        EXPECT_EQ(root.GetState(), AssetState::kLoading);
 
-        AssetRequest request = AssetManager::LoadAsset(kDiamond);
-        entered->Wait();
+        barrier.Open();
+        EXPECT_EQ(WaitUntilLoaded(root), AssetState::kReady);
+    }
+
+
+    TEST_F(AssetManagerTest, SharesLoadsOfTheSameAsset)
+    {
+        const LoadBarrier rootBarrier;
+        const Asset<SyntheticAsset> first = AssetManager::Load<SyntheticAsset>(kFixtureRoot);
+        rootBarrier.WaitForJobs();
+
+        const LoadBarrier leafBarrier;
+        rootBarrier.Open();
+        leafBarrier.WaitForJobs();
+
+        // The leaf is already loading as a dependency when it is requested directly.
+        const Asset<SyntheticAsset> second = AssetManager::Load<SyntheticAsset>(kFixtureRoot);
+        const Asset<SyntheticAsset> leaf = AssetManager::Load<SyntheticAsset>(kFixtureLeaf);
+        EXPECT_EQ(first, second);
+        leafBarrier.Open();
+
+        ASSERT_EQ(WaitUntilLoaded(first), AssetState::kReady);
+        EXPECT_EQ(first.Get(), second.Get());
+        EXPECT_TRUE(leaf);
+
+        const Asset<SyntheticAsset> late = AssetManager::Load<SyntheticAsset>(kFixtureRoot);
+        EXPECT_EQ(late.Get(), first.Get());
+        EXPECT_EQ(AssetManager::GetLoadCountForTests(kFixtureRoot), 1);
+        EXPECT_EQ(AssetManager::GetLoadCountForTests(kFixtureLeaf), 1);
+    }
+
+
+    TEST_F(AssetManagerTest, LoadsSharedDependenciesOnce)
+    {
+        const Asset<SyntheticAsset> diamond = AssetManager::Load<SyntheticAsset>(kDiamond);
+        EXPECT_EQ(WaitUntilLoaded(diamond), AssetState::kFailed);
+        EXPECT_EQ(AssetManager::GetLoadCountForTests(kDiamond), 1);
+        EXPECT_EQ(AssetManager::GetLoadCountForTests(kChain), 1);
+        EXPECT_EQ(AssetManager::GetLoadCountForTests(kBadPayload), 1);
+    }
+
+
+    TEST_F(AssetManagerTest, EveryPointerKeepsTheAssetLoaded)
+    {
+        Asset<SyntheticAsset> asset = AssetManager::Load<SyntheticAsset>(kFixtureLeaf);
+        ASSERT_EQ(WaitUntilLoaded(asset), AssetState::kReady);
+
+        Asset<SyntheticAsset> copy = asset;
+        Asset<SyntheticAsset> moved = std::move(asset);
+        EXPECT_FALSE(asset.IsValid());
+        EXPECT_EQ(moved, copy);
+
+        moved.Reset();
+        AssetManager::Tick();
+        ASSERT_TRUE(copy);
+
+        const Asset<SyntheticAsset>& self = copy;
+        copy = self;
+        AssetManager::Tick();
+        ASSERT_TRUE(copy);
+
+        AnyAsset any = copy;
+        copy = {};
+        AssetManager::Tick();
+        EXPECT_EQ(any.GetState(), AssetState::kReady);
+        EXPECT_TRUE(AssetManager::Find<SyntheticAsset>(kFixtureLeaf));
+
+        any.Reset();
+        AssetManager::Tick();
+        EXPECT_FALSE(AssetManager::Find<SyntheticAsset>(kFixtureLeaf));
+        EXPECT_EQ(AssetManager::GetAssetCountForTests(), 0);
+    }
+
+
+    TEST_F(AssetManagerTest, ReleasingOnePointerKeepsASharedLoadRunning)
+    {
+        const LoadBarrier barrier;
+        Asset<SyntheticAsset> released = AssetManager::Load<SyntheticAsset>(kFixtureRoot);
+        const Asset<SyntheticAsset> survivor = AssetManager::Load<SyntheticAsset>(kFixtureRoot);
+        barrier.WaitForJobs();
+        released.Reset();
+        AssetManager::Tick();
+        barrier.Open();
+
+        EXPECT_EQ(WaitUntilLoaded(survivor), AssetState::kReady);
+        EXPECT_EQ(AssetManager::GetLoadCountForTests(kFixtureRoot), 1);
+    }
+
+
+    TEST_F(AssetManagerTest, ReleasingTheLastPointerCancelsLoading)
+    {
+        const TestStreamer& streamer = AddStreamer();
+        const LoadBarrier barrier;
+        Asset<SyntheticAsset> root = AssetManager::Load<SyntheticAsset>(kFixtureRoot);
+        barrier.WaitForJobs();
+        root.Reset();
+        AssetManager::Tick();
+        EXPECT_EQ(AssetManager::GetAssetCountForTests(), 1);
+
+        barrier.Open();
+        EXPECT_TRUE(TickUntil([] {
+            return AssetManager::GetAssetCountForTests() == 0;
+        }));
+        EXPECT_EQ(AssetManager::GetLoadCountForTests(kFixtureLeaf), 0);
+        EXPECT_EQ(streamer.m_beginCount, 0);
+    }
+
+
+    TEST_F(AssetManagerTest, CanceledAssetCanBeLoadedAgainBeforeItsJobEnds)
+    {
+        const LoadBarrier barrier;
+        Asset<SyntheticAsset> canceled = AssetManager::Load<SyntheticAsset>(kFixtureLeaf);
+        barrier.WaitForJobs();
+        canceled.Reset();
         AssetManager::Tick();
 
-        AssetManager::SetDiscoveryBarrierForTests(nullptr, nullptr);
-        resume->Signal();
-        for (uint32_t iteration = 0; iteration < 10000 && !request.IsCompleted(); ++iteration)
-        {
-            AssetManager::Tick();
-            Threading::Sleep(1);
-        }
+        const Asset<SyntheticAsset> renewed = AssetManager::Load<SyntheticAsset>(kFixtureLeaf);
+        ASSERT_EQ(WaitUntilLoaded(renewed), AssetState::kReady);
+        EXPECT_EQ(AssetManager::GetLoadCountForTests(kFixtureLeaf), 2);
 
-        ASSERT_TRUE(request.IsCompleted());
-        EXPECT_EQ(request.GetDiscoveryResult(), AssetLoadResult::kSucceeded);
-        EXPECT_EQ(request.GetResult(), AssetLoadResult::kFailed);
-        EXPECT_FALSE(request.GetError().empty());
+        barrier.Open();
+        EXPECT_TRUE(TickUntil([] {
+            return AssetManager::GetAssetCountForTests() == 1;
+        }));
+        EXPECT_EQ(renewed->m_value, 7);
+        EXPECT_EQ(renewed.GetVersion(), 1);
     }
 
 
-    TEST_F(AssetManagerTest, CoalescesConcurrentAndLateJoiningOperations)
+    TEST_F(AssetManagerTest, StreamerFailureFailsTheAsset)
     {
-        Rc<WaitGroup> entered = WaitGroup::Create();
-        Rc<WaitGroup> resume = WaitGroup::Create();
-        AssetManager::SetDiscoveryBarrierForTests(entered.Get(), resume.Get());
+        TestStreamer& streamer = AddStreamer();
+        streamer.m_beginStatus = AssetLoadStatus::kPending;
+        streamer.m_pollStatus = AssetLoadStatus::kFailed;
 
-        AssetRequest first = AssetManager::LoadAsset(kDiamond);
-        entered->Wait();
+        Asset<SyntheticAsset> asset = AssetManager::Load<SyntheticAsset>(kFixtureLeaf);
+        EXPECT_EQ(WaitUntilLoaded(asset), AssetState::kFailed);
+        EXPECT_FALSE(asset.GetError().empty());
+        EXPECT_EQ(streamer.m_unloadCount, 1);
 
-        Rc<WaitGroup> dependenciesEntered = WaitGroup::Create(2);
-        Rc<WaitGroup> dependenciesResume = WaitGroup::Create();
-        AssetManager::SetDiscoveryBarrierForTests(dependenciesEntered.Get(), dependenciesResume.Get());
-        resume->Signal();
-        dependenciesEntered->Wait();
-
-        // The root metadata is already pinned and its two direct dependency operations are in flight.
-        AssetRequest second = AssetManager::LoadAsset(kDiamond);
-        EXPECT_EQ(first.GetAssetSlot(), second.GetAssetSlot());
-        EXPECT_EQ(first.GetAssetSlot()->m_strongRefCount.load(), 2);
-        AssetManager::SetDiscoveryBarrierForTests(nullptr, nullptr);
-        dependenciesResume->Signal();
-
-        first.WaitForDiscovery();
-        second.WaitForDiscovery();
-        ASSERT_EQ(first.GetDiscoveryResult(), AssetLoadResult::kSucceeded);
-        ASSERT_EQ(second.GetDiscoveryResult(), AssetLoadResult::kSucceeded);
-        EXPECT_EQ(AssetManager::FindAssetSlot(kSimple)->m_strongRefCount.load(), 2);
-        EXPECT_EQ(AssetManager::GetMetadataReadCountForTests(kDiamond), 1);
-        EXPECT_EQ(AssetManager::GetMetadataReadCountForTests(kSimple), 1);
-
-        AssetRequest late = AssetManager::LoadAsset(kDiamond);
-        late.WaitForDiscovery();
-        EXPECT_EQ(late.GetDiscoveryResult(), AssetLoadResult::kSucceeded);
-        EXPECT_EQ(AssetManager::GetMetadataReadCountForTests(kDiamond), 1);
-        EXPECT_EQ(AssetManager::GetMetadataReadCountForTests(kSimple), 1);
-        EXPECT_EQ(AssetManager::FindAssetSlot(kSimple)->m_strongRefCount.load(), 3);
-    }
-
-
-    TEST_F(AssetManagerTest, DirectRootJoinsSubgraphAlreadyLoadingAsDependency)
-    {
-        Rc<WaitGroup> rootEntered = WaitGroup::Create();
-        Rc<WaitGroup> rootResume = WaitGroup::Create();
-        AssetManager::SetDiscoveryBarrierForTests(rootEntered.Get(), rootResume.Get());
-
-        AssetRequest diamondRequest = AssetManager::LoadAsset(kDiamond);
-        rootEntered->Wait();
-
-        Rc<WaitGroup> dependenciesEntered = WaitGroup::Create(2);
-        Rc<WaitGroup> dependenciesResume = WaitGroup::Create();
-        AssetManager::SetDiscoveryBarrierForTests(dependenciesEntered.Get(), dependenciesResume.Get());
-        rootResume->Signal();
-        dependenciesEntered->Wait();
-
-        // kChain is already retained and loading as part of kDiamond's closure when it becomes a direct root.
-        AssetRequest chainRequest = AssetManager::LoadAsset(kChain);
-        EXPECT_EQ(chainRequest.GetAssetSlot(), AssetManager::FindAssetSlot(kChain));
-        EXPECT_EQ(chainRequest.GetAssetSlot()->m_strongRefCount.load(), 2);
-        EXPECT_EQ(AssetManager::GetMetadataReadCountForTests(kChain), 1);
-
-        AssetManager::SetDiscoveryBarrierForTests(nullptr, nullptr);
-        dependenciesResume->Signal();
-        diamondRequest.WaitForDiscovery();
-        chainRequest.WaitForDiscovery();
-
-        ASSERT_EQ(diamondRequest.GetDiscoveryResult(), AssetLoadResult::kSucceeded);
-        ASSERT_EQ(chainRequest.GetDiscoveryResult(), AssetLoadResult::kSucceeded);
-        EXPECT_EQ(AssetManager::GetMetadataReadCountForTests(kChain), 1);
-        EXPECT_EQ(AssetManager::GetMetadataReadCountForTests(kSimple), 1);
-        EXPECT_EQ(AssetManager::FindAssetSlot(kSimple)->m_strongRefCount.load(), 2);
-
-        diamondRequest.Reset();
-        EXPECT_EQ(AssetManager::FindAssetSlot(kDiamond)->m_strongRefCount.load(), 0);
-        EXPECT_EQ(AssetManager::FindAssetSlot(kDiamondBranch)->m_strongRefCount.load(), 0);
-        EXPECT_EQ(AssetManager::FindAssetSlot(kChain)->m_strongRefCount.load(), 1);
-        EXPECT_EQ(AssetManager::FindAssetSlot(kSimple)->m_strongRefCount.load(), 1);
-
-        chainRequest.Reset();
-        EXPECT_EQ(AssetManager::FindAssetSlot(kChain)->m_strongRefCount.load(), 0);
-        EXPECT_EQ(AssetManager::FindAssetSlot(kSimple)->m_strongRefCount.load(), 0);
-    }
-
-
-    TEST_F(AssetManagerTest, CyclesRemainNonOwningAcrossLateAcquisitions)
-    {
-        AssetRequest request = AssetManager::LoadAsset(kCycleA);
-        request.WaitForDiscovery();
-        ASSERT_EQ(request.GetDiscoveryResult(), AssetLoadResult::kSucceeded);
-
-        AssetSlot* cycleA = AssetManager::FindAssetSlot(kCycleA);
-        AssetSlot* cycleB = AssetManager::FindAssetSlot(kCycleB);
-        ASSERT_NE(cycleA, nullptr);
-        ASSERT_NE(cycleB, nullptr);
-        EXPECT_EQ(cycleA->m_strongRefCount.load(), 1);
-        EXPECT_EQ(cycleB->m_strongRefCount.load(), 1);
-        AssetRequest lateRequest = AssetManager::LoadAsset(kCycleB);
-        lateRequest.WaitForDiscovery();
-        ASSERT_EQ(lateRequest.GetDiscoveryResult(), AssetLoadResult::kSucceeded);
-        request.Reset();
-        lateRequest.Reset();
-        EXPECT_EQ(cycleA->m_strongRefCount.load(), 0);
-        EXPECT_EQ(cycleB->m_strongRefCount.load(), 0);
-    }
-
-
-    TEST_F(AssetManagerTest, RequestCopiesShareOneResidencyRecord)
-    {
-        AssetRequest request = AssetManager::LoadAsset(kChain);
-        AssetRequest copy = request;
-        request.WaitForDiscovery();
-        ASSERT_EQ(request.GetDiscoveryResult(), AssetLoadResult::kSucceeded);
-        EXPECT_EQ(AssetManager::FindAssetSlot(kSimple)->m_strongRefCount.load(), 1);
-
-        request.Reset();
-        EXPECT_EQ(AssetManager::FindAssetSlot(kSimple)->m_strongRefCount.load(), 1);
-        copy.Reset();
-        EXPECT_EQ(AssetManager::FindAssetSlot(kSimple)->m_strongRefCount.load(), 0);
-    }
-
-
-    TEST_F(AssetManagerTest, CancelingOneConsumerPreservesSharedWork)
-    {
-        Rc<WaitGroup> entered = WaitGroup::Create();
-        Rc<WaitGroup> resume = WaitGroup::Create();
-        AssetManager::SetDiscoveryBarrierForTests(entered.Get(), resume.Get());
-        AssetRequest canceled = AssetManager::LoadAsset(kChain);
-        entered->Wait();
-        AssetRequest survivor = AssetManager::LoadAsset(kChain);
-
-        canceled.Cancel();
-        EXPECT_TRUE(canceled.IsCanceled());
-        EXPECT_EQ(AssetManager::FindAssetSlot(kChain)->m_strongRefCount.load(), 1);
-        AssetManager::SetDiscoveryBarrierForTests(nullptr, nullptr);
-        resume->Signal();
-        survivor.WaitForDiscovery();
-
-        EXPECT_EQ(survivor.GetDiscoveryResult(), AssetLoadResult::kSucceeded);
-        EXPECT_EQ(AssetManager::FindAssetSlot(kSimple)->m_strongRefCount.load(), 1);
-        EXPECT_EQ(AssetManager::GetMetadataReadCountForTests(kChain), 1);
-    }
-
-
-    TEST_F(AssetManagerTest, ReleaseDuringDiscoveryUnwindsExactlyOnce)
-    {
-        Rc<WaitGroup> entered = WaitGroup::Create();
-        Rc<WaitGroup> resume = WaitGroup::Create();
-        AssetManager::SetDiscoveryBarrierForTests(entered.Get(), resume.Get());
-        AssetRequest request = AssetManager::LoadAsset(kChain);
-        entered->Wait();
-        AssetSlot* root = request.GetAssetSlot();
-        request.Reset();
-        EXPECT_EQ(root->m_strongRefCount.load(), 0);
-
-        AssetManager::SetDiscoveryBarrierForTests(nullptr, nullptr);
-        resume->Signal();
-    }
-
-
-    TEST_F(AssetManagerTest, MissingHardMetadataFailsAndRollsBackMembership)
-    {
-        const AssetID missing("99999999-9999-4999-8999-999999999999");
-        AssetRequest request = AssetManager::LoadAsset(missing);
-        request.WaitForDiscovery();
-        ASSERT_EQ(request.GetDiscoveryResult(), AssetLoadResult::kFailed);
-        EXPECT_EQ(request.GetAssetSlot()->m_strongRefCount.load(), 0);
-    }
-
-
-    TEST_F(AssetManagerTest, MissingDependencyDiagnosticContainsTheCompletePath)
-    {
-        AssetRequest request = AssetManager::LoadAsset(kMissingPathRoot);
-        request.WaitForDiscovery();
-        ASSERT_EQ(request.GetDiscoveryResult(), AssetLoadResult::kFailed);
-
-        const festd::string_view error = request.GetError();
-        const auto rootPosition = error.find("17171717-1717-4717-8717-171717171717");
-        ASSERT_NE(rootPosition, error.end());
-        const auto intermediatePosition = error.find(rootPosition, "18181818-1818-4818-8818-181818181818");
-        ASSERT_NE(intermediatePosition, error.end());
-        EXPECT_NE(error.find(intermediatePosition, "99999999-9999-4999-8999-999999999999"), error.end());
-    }
-
-
-    TEST_F(AssetManagerTest, DefaultHandlesAreSafeToQuery)
-    {
-        AssetHandle<SyntheticAsset> handle;
-        AssetLease<SyntheticAsset> lease;
-
-        EXPECT_FALSE(handle.IsValid());
-        EXPECT_FALSE(handle.IsReady());
-        EXPECT_EQ(handle.GetGeneration(), 0);
-        EXPECT_FALSE(handle.Read());
-        EXPECT_FALSE(lease.IsValid());
-        EXPECT_FALSE(lease.IsReady());
-        EXPECT_EQ(lease.GetGeneration(), 0);
-        EXPECT_FALSE(lease.Read());
-    }
-
-
-    TEST_F(AssetManagerTest, GenerationReadDelaysRetirementAndClosesNewAdmission)
-    {
-        AssetRequest request = AssetManager::LoadAsset(kStage4Leaf);
-        for (uint32_t iteration = 0; iteration < 10000 && !request.IsCompleted(); ++iteration)
-        {
-            AssetManager::Tick();
-            Threading::Sleep(1);
-        }
-        ASSERT_EQ(request.GetResult(), AssetLoadResult::kSucceeded) << request.GetError().data();
-
-        AssetHandle<SyntheticAsset> handle(request.GetAssetSlot());
-        std::atomic<bool> readerEntered = false;
-        std::atomic<bool> readerResume = false;
-        std::atomic<uint32_t> observedValue = 0;
-        std::thread reader([handle, &readerEntered, &readerResume, &observedValue] {
-            AssetRead<SyntheticAsset> read = handle.Read();
-            if (read)
-                observedValue.store(read->m_value);
-            readerEntered.store(true, std::memory_order_release);
-            while (!readerResume.load(std::memory_order_acquire))
-                Threading::Sleep(1);
-            if (read)
-                observedValue.store(read->m_value);
-        });
-        while (!readerEntered.load(std::memory_order_acquire))
-            Threading::Sleep(1);
-        EXPECT_EQ(observedValue.load(), 7);
-        const uint32_t retiredBefore = AssetManager::GetRetiredGenerationCountForTests();
-
-        request.Reset();
+        asset.Reset();
         AssetManager::Tick();
-        EXPECT_TRUE(AssetManager::IsRetiringForTests(kStage4Leaf));
-        EXPECT_FALSE(handle.IsReady());
-        EXPECT_FALSE(handle.Read());
-        EXPECT_EQ(observedValue.load(), 7);
-        EXPECT_EQ(AssetManager::GetRetiredGenerationCountForTests(), retiredBefore);
-
-        AssetManager::Tick();
-        EXPECT_EQ(AssetManager::GetRetiredGenerationCountForTests(), retiredBefore);
-        readerResume.store(true, std::memory_order_release);
-        reader.join();
-        AssetManager::Tick();
-        EXPECT_EQ(AssetManager::GetRetiredGenerationCountForTests(), retiredBefore + 1);
+        EXPECT_EQ(streamer.m_unloadCount, 1);
+        EXPECT_EQ(AssetManager::GetAssetCountForTests(), 0);
     }
 
 
-    TEST_F(AssetManagerTest, RenewedDemandAbortsRetirementBeforeDestruction)
+    TEST_F(AssetManagerTest, HandingAnAssetOverDoesNotReloadIt)
     {
-        AssetRequest first = AssetManager::LoadAsset(kStage4Leaf);
-        for (uint32_t iteration = 0; iteration < 10000 && !first.IsCompleted(); ++iteration)
-        {
-            AssetManager::Tick();
-            Threading::Sleep(1);
-        }
-        ASSERT_EQ(first.GetResult(), AssetLoadResult::kSucceeded);
+        Asset<SyntheticAsset> first = AssetManager::Load<SyntheticAsset>(kFixtureRoot);
+        ASSERT_EQ(WaitUntilLoaded(first), AssetState::kReady);
 
-        AssetHandle<SyntheticAsset> handle(first.GetAssetSlot());
-        AssetRead<SyntheticAsset> oldRead = handle.Read();
-        const uint32_t generation = handle.GetGeneration();
+        const SyntheticAsset* object = first.Get();
         first.Reset();
+        const Asset<SyntheticAsset> second = AssetManager::Load<SyntheticAsset>(kFixtureRoot);
+        EXPECT_EQ(second.Get(), object);
         AssetManager::Tick();
-        ASSERT_TRUE(AssetManager::IsRetiringForTests(kStage4Leaf));
-
-        AssetRequest renewed = AssetManager::LoadAsset(kStage4Leaf);
-        for (uint32_t iteration = 0; iteration < 10000 && !renewed.IsCompleted(); ++iteration)
-            AssetManager::Tick();
-
-        EXPECT_EQ(renewed.GetResult(), AssetLoadResult::kSucceeded);
-        EXPECT_TRUE(handle.IsReady());
-        EXPECT_EQ(handle.GetGeneration(), generation);
-        EXPECT_EQ(handle.Read().Get(), oldRead.Get());
+        EXPECT_EQ(second.Get(), object);
+        EXPECT_EQ(AssetManager::GetLoadCountForTests(kFixtureRoot), 1);
     }
 
 
-    TEST_F(AssetManagerTest, FinalReleaseRetiresTheCompleteUnsharedHardClosure)
+    TEST_F(AssetManagerTest, ReleaseUnloadsTheWholeClosureInOneTick)
     {
-        AssetRequest request = AssetManager::LoadAsset(kStage4Root);
-        for (uint32_t iteration = 0; iteration < 10000 && !request.IsCompleted(); ++iteration)
-        {
-            AssetManager::Tick();
-            Threading::Sleep(1);
-        }
-        ASSERT_EQ(request.GetResult(), AssetLoadResult::kSucceeded);
-        const uint32_t retiredBefore = AssetManager::GetRetiredGenerationCountForTests();
-
-        request.Reset();
-        AssetManager::Tick();
-        EXPECT_EQ(AssetManager::GetRetiredGenerationCountForTests(), retiredBefore + 2);
-        EXPECT_FALSE(AssetManager::FindAssetSlot(kStage4Root)->m_completed.load());
-        EXPECT_FALSE(AssetManager::FindAssetSlot(kStage4Leaf)->m_completed.load());
-    }
-
-
-    TEST_F(AssetManagerTest, RetiredReferenceCycleCanBeLoadedAgain)
-    {
-        AssetRequest first = AssetManager::LoadAsset(kStage4CycleA);
-        PumpUntilCompleted(first);
-        ASSERT_EQ(first.GetResult(), AssetLoadResult::kSucceeded) << first.GetError().data();
-
-        AssetHandle<SyntheticAsset> cycleA(first.GetAssetSlot());
-        AssetHandle<SyntheticAsset> cycleB(AssetManager::FindAssetSlot(kStage4CycleB));
-        const uint32_t firstGeneration = cycleA.GetGeneration();
-        const uint32_t retiredBefore = AssetManager::GetRetiredGenerationCountForTests();
-        first.Reset();
-        AssetManager::Tick();
-        EXPECT_EQ(AssetManager::GetRetiredGenerationCountForTests(), retiredBefore + 2);
-        EXPECT_FALSE(cycleA.IsReady());
-        EXPECT_FALSE(cycleB.IsReady());
-
-        AssetRequest second = AssetManager::LoadAsset(kStage4CycleA);
-        PumpUntilCompleted(second);
-        ASSERT_EQ(second.GetResult(), AssetLoadResult::kSucceeded) << second.GetError().data();
-        EXPECT_EQ(cycleA.GetGeneration(), firstGeneration + 1);
-        EXPECT_TRUE(cycleA.Read());
-        EXPECT_TRUE(cycleB.Read());
-        EXPECT_EQ(AssetManager::GetMetadataReadCountForTests(kStage4CycleA), 2);
-        EXPECT_EQ(AssetManager::GetMetadataReadCountForTests(kStage4CycleB), 2);
-    }
-
-
-    TEST_F(AssetManagerTest, ReloadRequiresAnExistingAcyclicPublishedGeneration)
-    {
-        Rc<WaitGroup> entered = WaitGroup::Create();
-        Rc<WaitGroup> resume = WaitGroup::Create();
-        AssetManager::SetDiscoveryBarrierForTests(entered.Get(), resume.Get());
-        AssetRequest initial = AssetManager::LoadAsset(kStage4Leaf);
-        entered->Wait();
-
-        EXPECT_FALSE(AssetManager::ReloadAsset(kStage4Leaf).IsValid());
-        AssetManager::SetDiscoveryBarrierForTests(nullptr, nullptr);
-        resume->Signal();
-        PumpUntilCompleted(initial);
-        ASSERT_EQ(initial.GetResult(), AssetLoadResult::kSucceeded);
-
-        AssetRequest cycle = AssetManager::LoadAsset(kStage4CycleA);
-        PumpUntilCompleted(cycle);
-        ASSERT_EQ(cycle.GetResult(), AssetLoadResult::kSucceeded);
-        EXPECT_FALSE(AssetManager::ReloadAsset(kStage4CycleA).IsValid());
-    }
-
-
-    TEST_F(AssetManagerTest, ReplacementPublishesBesideAReaderThenRetiresTheOldGeneration)
-    {
-        AssetRequest initial = AssetManager::LoadAsset(kStage4Leaf);
-        for (uint32_t iteration = 0; iteration < 10000 && !initial.IsCompleted(); ++iteration)
-        {
-            AssetManager::Tick();
-            Threading::Sleep(1);
-        }
-        ASSERT_EQ(initial.GetResult(), AssetLoadResult::kSucceeded);
-
-        AssetHandle<SyntheticAsset> handle(initial.GetAssetSlot());
-        AssetRead<SyntheticAsset> oldRead = handle.Read();
-        ASSERT_TRUE(oldRead);
-        const SyntheticAsset* oldInstance = oldRead.Get();
-        const uint32_t oldGeneration = handle.GetGeneration();
-        const uint32_t retiredBefore = AssetManager::GetRetiredGenerationCountForTests();
-
-        AssetRequest replacement = AssetManager::ReloadAsset(kStage4Leaf);
-        for (uint32_t iteration = 0; iteration < 10000 && !replacement.IsCompleted(); ++iteration)
-        {
-            AssetManager::Tick();
-            Threading::Sleep(1);
-        }
-
-        ASSERT_EQ(replacement.GetResult(), AssetLoadResult::kSucceeded) << replacement.GetError().data();
-        AssetRead<SyntheticAsset> newRead = handle.Read();
-        ASSERT_TRUE(newRead);
-        EXPECT_NE(newRead.Get(), oldInstance);
-        EXPECT_EQ(newRead->m_value, oldRead->m_value);
-        EXPECT_EQ(handle.GetGeneration(), oldGeneration + 1);
-        EXPECT_EQ(AssetManager::GetRetiredGenerationCountForTests(), retiredBefore);
-
-        oldRead.Reset();
-        AssetManager::Tick();
-        EXPECT_EQ(AssetManager::GetRetiredGenerationCountForTests(), retiredBefore + 1);
-    }
-
-
-    TEST_F(AssetManagerTest, FailedReplacementPreservesTheUsableGeneration)
-    {
-        AssetRequest initial = AssetManager::LoadAsset(kStage4Leaf);
-        for (uint32_t iteration = 0; iteration < 10000 && !initial.IsCompleted(); ++iteration)
-        {
-            AssetManager::Tick();
-            Threading::Sleep(1);
-        }
-        ASSERT_EQ(initial.GetResult(), AssetLoadResult::kSucceeded);
-
-        AssetHandle<SyntheticAsset> handle(initial.GetAssetSlot());
-        AssetRead<SyntheticAsset> initialRead = handle.Read();
-        const SyntheticAsset* instance = initialRead.Get();
-        const uint32_t generation = handle.GetGeneration();
-        FailingStreamer failingStreamer;
-        AssetManager::RegisterStreamer(Rtti::GetTypeID<SyntheticAsset>(), &failingStreamer);
-        auto unregisterStreamer = festd::defer([&failingStreamer] {
-            AssetManager::UnregisterStreamer(Rtti::GetTypeID<SyntheticAsset>(), &failingStreamer);
-        });
-
-        AssetRequest replacement = AssetManager::ReloadAsset(kStage4Leaf);
-        for (uint32_t iteration = 0; iteration < 10000 && !replacement.IsCompleted(); ++iteration)
-        {
-            AssetManager::Tick();
-            Threading::Sleep(1);
-        }
-
-        EXPECT_EQ(replacement.GetResult(), AssetLoadResult::kFailed);
-        EXPECT_TRUE(handle.IsReady());
-        EXPECT_EQ(handle.Read().Get(), instance);
-        EXPECT_EQ(handle.GetGeneration(), generation);
-    }
-
-
-    TEST_F(AssetManagerTest, SupersededReplacementCannotPublishAStaleCompletion)
-    {
-        AssetRequest initial = AssetManager::LoadAsset(kStage4Leaf);
-        for (uint32_t iteration = 0; iteration < 10000 && !initial.IsCompleted(); ++iteration)
-        {
-            AssetManager::Tick();
-            Threading::Sleep(1);
-        }
-        ASSERT_EQ(initial.GetResult(), AssetLoadResult::kSucceeded);
-
-        Rc<WaitGroup> oldEntered = WaitGroup::Create();
-        Rc<WaitGroup> oldResume = WaitGroup::Create();
-        AssetManager::SetDiscoveryBarrierForTests(oldEntered.Get(), oldResume.Get());
-        AssetRequest oldReplacement = AssetManager::ReloadAsset(kStage4Leaf);
-        oldEntered->Wait();
-
-        Rc<WaitGroup> newEntered = WaitGroup::Create();
-        Rc<WaitGroup> newResume = WaitGroup::Create();
-        AssetManager::SetDiscoveryBarrierForTests(newEntered.Get(), newResume.Get());
-        AssetRequest newReplacement = AssetManager::ReloadAsset(kStage4Leaf);
-        newEntered->Wait();
-        AssetManager::SetDiscoveryBarrierForTests(nullptr, nullptr);
-        newResume->Signal();
-        for (uint32_t iteration = 0; iteration < 10000 && !newReplacement.IsCompleted(); ++iteration)
-        {
-            AssetManager::Tick();
-            Threading::Sleep(1);
-        }
-        ASSERT_EQ(newReplacement.GetResult(), AssetLoadResult::kSucceeded);
-        const uint32_t newGeneration = newReplacement.GetAssetSlot()->m_generation.load();
-
-        oldResume->Signal();
-        for (uint32_t iteration = 0; iteration < 10000 && !oldReplacement.IsCompleted(); ++iteration)
-        {
-            AssetManager::Tick();
-            Threading::Sleep(1);
-        }
-        EXPECT_EQ(oldReplacement.GetResult(), AssetLoadResult::kFailed);
-        EXPECT_EQ(newReplacement.GetAssetSlot()->m_generation.load(), newGeneration);
-    }
-
-
-    TEST_F(AssetManagerTest, CanceledReplacementReclaimsItsCandidateWithoutDisturbingCurrentGeneration)
-    {
-        AssetRequest initial = AssetManager::LoadAsset(kStage4Leaf);
-        for (uint32_t iteration = 0; iteration < 10000 && !initial.IsCompleted(); ++iteration)
-        {
-            AssetManager::Tick();
-            Threading::Sleep(1);
-        }
-        ASSERT_EQ(initial.GetResult(), AssetLoadResult::kSucceeded);
-        AssetHandle<SyntheticAsset> handle(initial.GetAssetSlot());
-        AssetRead<SyntheticAsset> initialRead = handle.Read();
-        const SyntheticAsset* instance = initialRead.Get();
-        const uint32_t generation = handle.GetGeneration();
-
-        Rc<WaitGroup> entered = WaitGroup::Create();
-        Rc<WaitGroup> resume = WaitGroup::Create();
-        AssetManager::SetDiscoveryBarrierForTests(entered.Get(), resume.Get());
-        AssetRequest replacement = AssetManager::ReloadAsset(kStage4Leaf);
-        entered->Wait();
-        replacement.Cancel();
-        AssetManager::SetDiscoveryBarrierForTests(nullptr, nullptr);
-        resume->Signal();
-
-        EXPECT_EQ(replacement.GetResult(), AssetLoadResult::kCanceled);
-        for (uint32_t iteration = 0; iteration < 100; ++iteration)
-        {
-            AssetManager::Tick();
-            Threading::Sleep(1);
-        }
-        EXPECT_EQ(handle.Read().Get(), instance);
-        EXPECT_EQ(handle.GetGeneration(), generation);
-    }
-
-
-    TEST_F(AssetManagerTest, SharedDependencyRemainsPublishedUntilItsFinalDemandEnds)
-    {
-        AssetRequest root = AssetManager::LoadAsset(kStage4Root);
-        AssetRequest leaf = AssetManager::LoadAsset(kStage4Leaf);
-        for (uint32_t iteration = 0; iteration < 10000 && (!root.IsCompleted() || !leaf.IsCompleted()); ++iteration)
-        {
-            AssetManager::Tick();
-            Threading::Sleep(1);
-        }
-        ASSERT_EQ(root.GetResult(), AssetLoadResult::kSucceeded);
-        ASSERT_EQ(leaf.GetResult(), AssetLoadResult::kSucceeded);
-        AssetHandle<SyntheticAsset> leafHandle(leaf.GetAssetSlot());
+        const TestStreamer& streamer = AddStreamer();
+        Asset<SyntheticAsset> root = AssetManager::Load<SyntheticAsset>(kFixtureRoot);
+        ASSERT_EQ(WaitUntilLoaded(root), AssetState::kReady);
 
         root.Reset();
         AssetManager::Tick();
-        EXPECT_TRUE(leafHandle.IsReady());
-        EXPECT_EQ(leaf.GetAssetSlot()->m_strongRefCount.load(), 1);
-
-        leaf.Reset();
-        AssetManager::Tick();
-        EXPECT_FALSE(leafHandle.IsReady());
+        EXPECT_EQ(AssetManager::GetAssetCountForTests(), 0);
+        ASSERT_EQ(streamer.m_unloadedAssets.size(), 2);
+        EXPECT_EQ(streamer.m_unloadedAssets[0], kFixtureRoot);
+        EXPECT_EQ(streamer.m_unloadedAssets[1], kFixtureLeaf);
     }
 
 
-    TEST_F(AssetManagerTest, TicksEachRegisteredStreamerOnce)
+    TEST_F(AssetManagerTest, SharedDependencyStaysLoadedWithoutItsDependent)
     {
-        ResidencyTrackingStreamer streamer;
-        AssetManager::RegisterStreamer(Rtti::GetTypeID<SyntheticAsset>(), &streamer);
-        auto unregisterStreamer = festd::defer([&streamer] {
-            AssetManager::UnregisterStreamer(Rtti::GetTypeID<SyntheticAsset>(), &streamer);
-        });
+        Asset<SyntheticAsset> root = AssetManager::Load<SyntheticAsset>(kFixtureRoot);
+        const Asset<SyntheticAsset> leaf = AssetManager::Load<SyntheticAsset>(kFixtureLeaf);
+        ASSERT_EQ(WaitUntilLoaded(root), AssetState::kReady);
 
+        root.Reset();
+        AssetManager::Tick();
+        EXPECT_FALSE(AssetManager::Find<SyntheticAsset>(kFixtureRoot));
+        EXPECT_TRUE(leaf);
+        EXPECT_EQ(AssetManager::GetAssetCountForTests(), 1);
+    }
+
+
+    TEST_F(AssetManagerTest, BusyStreamerDelaysUnloading)
+    {
+        TestStreamer& streamer = AddStreamer();
+        Asset<SyntheticAsset> root = AssetManager::Load<SyntheticAsset>(kFixtureRoot);
+        ASSERT_EQ(WaitUntilLoaded(root), AssetState::kReady);
+
+        streamer.m_isBusy = true;
+        root.Reset();
+        AssetManager::Tick();
+        AssetManager::Tick();
+        EXPECT_EQ(streamer.m_unloadCount, 0);
+        EXPECT_FALSE(AssetManager::Find<SyntheticAsset>(kFixtureRoot));
+
+        // The runtime state of the root can still use its dependency.
+        EXPECT_TRUE(AssetManager::Find<SyntheticAsset>(kFixtureLeaf));
+
+        streamer.m_isBusy = false;
+        AssetManager::Tick();
+        EXPECT_EQ(streamer.m_unloadCount, 2);
+        EXPECT_EQ(AssetManager::GetAssetCountForTests(), 0);
+    }
+
+
+    TEST_F(AssetManagerTest, StreamerIsAskedOncePerTick)
+    {
+        TestStreamer& streamer = AddStreamer();
+        streamer.m_beginStatus = AssetLoadStatus::kPending;
+        streamer.m_pollStatus = AssetLoadStatus::kPending;
+        Asset<SyntheticAsset> pending = AssetManager::Load<SyntheticAsset>(kFixtureLeaf);
+        ASSERT_TRUE(TickUntil([&streamer] {
+            return streamer.m_beginCount == 1;
+        }));
+
+        // Other assets that finish in the same tick must not cause more calls.
+        const Asset<SyntheticAsset> failed = AssetManager::Load<SyntheticAsset>(kBadPayload);
+        streamer.m_pollCount = 0;
+        ASSERT_TRUE(TickUntil([&streamer, &failed] {
+            EXPECT_LE(std::exchange(streamer.m_pollCount, 0), 1u);
+            return failed.GetState() == AssetState::kFailed;
+        }));
+
+        streamer.m_pollStatus = AssetLoadStatus::kSucceeded;
+        ASSERT_EQ(WaitUntilLoaded(pending), AssetState::kReady);
+
+        const LoadBarrier barrier;
+        Asset<SyntheticAsset> canceled = AssetManager::Load<SyntheticAsset>(kMissing);
+        barrier.WaitForJobs();
+        canceled.Reset();
+        AssetManager::Tick();
+        ASSERT_EQ(AssetManager::GetAssetCountForTests(), 3);
+
+        streamer.m_isBusy = true;
+        pending.Reset();
+        barrier.Open();
+        EXPECT_TRUE(TickUntil([&streamer] {
+            EXPECT_EQ(std::exchange(streamer.m_busyUnloadCount, 0), 1u);
+            return AssetManager::GetAssetCountForTests() == 2;
+        }));
+
+        streamer.m_isBusy = false;
+        AssetManager::Tick();
+        EXPECT_EQ(streamer.m_unloadCount, 1);
+    }
+
+
+    TEST_F(AssetManagerTest, AssetCanBeLoadedFromAnotherThreadWhileItUnloads)
+    {
+        TestStreamer& streamer = AddStreamer();
+        Asset<SyntheticAsset> first = AssetManager::Load<SyntheticAsset>(kFixtureLeaf);
+        ASSERT_EQ(WaitUntilLoaded(first), AssetState::kReady);
+
+        Asset<SyntheticAsset> renewed;
+        streamer.m_onUnload = [&renewed] {
+            std::thread([&renewed] {
+                if (!renewed.IsValid())
+                    renewed = AssetManager::Load<SyntheticAsset>(kFixtureLeaf);
+            }).join();
+        };
+
+        first.Reset();
+        AssetManager::Tick();
+        ASSERT_TRUE(renewed.IsValid());
+        ASSERT_EQ(WaitUntilLoaded(renewed), AssetState::kReady);
+        EXPECT_EQ(renewed->m_value, 7);
+        EXPECT_EQ(streamer.m_unloadCount, 1);
+    }
+
+
+    TEST_F(AssetManagerTest, TicksEachStreamerOnce)
+    {
+        TestStreamer& streamer = AddStreamer();
+        AssetManager::RegisterStreamer(Rtti::GetTypeID<ArtifactRecord>(), &streamer);
         AssetManager::Tick();
         EXPECT_EQ(streamer.m_tickCount, 1);
+        EXPECT_EQ(AssetManager::FindStreamer(Rtti::GetTypeID<ArtifactRecord>()), &streamer);
     }
 
 
-    TEST_F(AssetManagerTest, RunningStreamerOperationDelaysAssetDestruction)
+    TEST_F(AssetManagerTest, ReloadUnloadsTheReplacedObject)
     {
-        ResidencyTrackingStreamer streamer;
-        AssetManager::RegisterStreamer(Rtti::GetTypeID<SyntheticAsset>(), &streamer);
-        auto unregisterStreamer = festd::defer([&streamer] {
-            AssetManager::UnregisterStreamer(Rtti::GetTypeID<SyntheticAsset>(), &streamer);
-        });
-        AssetRequest request = AssetManager::LoadAsset(kStage4Leaf);
-        PumpUntilCompleted(request);
-        ASSERT_EQ(request.GetResult(), AssetLoadResult::kSucceeded);
+        const TestStreamer& streamer = AddStreamer();
+        const Asset<SyntheticAsset> asset = AssetManager::Load<SyntheticAsset>(kFixtureLeaf);
+        ASSERT_EQ(WaitUntilLoaded(asset), AssetState::kReady);
 
-        const uint32_t retiredBefore = AssetManager::GetRetiredGenerationCountForTests();
-        streamer.m_hasRunningOperation = true;
-        request.Reset();
-        AssetManager::Tick();
-        AssetManager::Tick();
-        EXPECT_EQ(AssetManager::GetRetiredGenerationCountForTests(), retiredBefore);
-        EXPECT_EQ(streamer.m_destroyCount, 0);
-
-        streamer.m_hasRunningOperation = false;
-        AssetManager::Tick();
-        EXPECT_EQ(AssetManager::GetRetiredGenerationCountForTests(), retiredBefore + 1);
-        EXPECT_EQ(streamer.m_destroyCount, 1);
-    }
-
-
-    TEST(AssetManagerLifetime, ShutdownDrainsPendingWorkAndInvalidatesOutstandingHandlesAndRequests)
-    {
-        ArtifactStore::SetCatalogSource(Path(FE_CORE_TEST_SOURCE_DIR) / "Fixtures/Artifacts");
-        AssetManager::Init();
-        AssetRequest request = AssetManager::LoadAsset(kStage4Root);
-        AssetHandle<SyntheticAsset> handle(request.GetAssetSlot());
-
-        AssetManager::Shutdown();
-
-        EXPECT_FALSE(request.IsValid());
-        EXPECT_TRUE(request.IsCompleted());
-        EXPECT_FALSE(handle.IsReady());
-        request.Reset();
-    }
-
-
-    TEST(AssetManagerLifetime, ShutdownCancelsPendingFinalizationBeforeDestroyingTheCandidate)
-    {
-        ArtifactStore::SetCatalogSource(Path(FE_CORE_TEST_SOURCE_DIR) / "Fixtures/Artifacts");
-        AssetManager::Init();
-        NeverCompletingStreamer streamer;
-        AssetManager::RegisterStreamer(Rtti::GetTypeID<SyntheticAsset>(), &streamer);
-        AssetRequest request = AssetManager::LoadAsset(kStage4Leaf);
-        for (uint32_t iteration = 0; iteration < 10000 && streamer.m_startCount == 0; ++iteration)
+        for (uint32_t reloadCount = 1; reloadCount <= 3; ++reloadCount)
         {
-            AssetManager::Tick();
-            Threading::Sleep(1);
+            AssetManager::ReloadAsset(kFixtureLeaf);
+            ASSERT_TRUE(TickUntil([&asset, reloadCount] {
+                return asset.GetVersion() == reloadCount + 1;
+            }));
+            EXPECT_EQ(asset->m_value, 7);
+            EXPECT_EQ(streamer.m_unloadCount, reloadCount);
         }
-        ASSERT_EQ(streamer.m_startCount, 1);
+    }
+
+
+    TEST_F(AssetManagerTest, PinKeepsTheReplacedObject)
+    {
+        const TestStreamer& streamer = AddStreamer();
+        Asset<SyntheticAsset> asset = AssetManager::Load<SyntheticAsset>(kFixtureLeaf);
+        EXPECT_FALSE(AssetPin(asset));
+        ASSERT_EQ(WaitUntilLoaded(asset), AssetState::kReady);
+        const SyntheticAsset* object = asset.Get();
+
+        // Another thread can use the object without synchronizing with the reload.
+        std::atomic<bool> isStopped = false;
+        std::atomic<bool> hasReadWrongValue = false;
+        std::thread reader([pin = AssetPin(asset), &isStopped, &hasReadWrongValue] {
+            while (!isStopped.load(std::memory_order_acquire))
+            {
+                if (pin->m_value != 7)
+                    hasReadWrongValue.store(true);
+            }
+        });
+
+        AssetPin<SyntheticAsset> pin{ asset };
+        AssetManager::ReloadAsset(kFixtureLeaf);
+        EXPECT_TRUE(TickUntil([&asset] {
+            return asset.GetVersion() == 2;
+        }));
+        AssetManager::Tick();
+        EXPECT_NE(asset.Get(), object);
+        EXPECT_EQ(pin.Get(), object);
+        EXPECT_EQ(streamer.m_unloadCount, 0);
+
+        // The pin keeps the asset loaded as well.
+        asset.Reset();
+        AssetManager::Tick();
+        EXPECT_TRUE(AssetManager::Find<SyntheticAsset>(kFixtureLeaf));
+
+        AssetPin<SyntheticAsset> movedPin = std::move(pin);
+        EXPECT_FALSE(pin);
+        EXPECT_EQ(movedPin->m_value, 7);
+        isStopped.store(true, std::memory_order_release);
+        reader.join();
+        EXPECT_FALSE(hasReadWrongValue.load());
+
+        AssetManager::Tick();
+        EXPECT_EQ(streamer.m_unloadCount, 0);
+        movedPin.Reset();
+        AssetManager::Tick();
+        EXPECT_EQ(streamer.m_unloadCount, 2);
+        EXPECT_EQ(AssetManager::GetAssetCountForTests(), 0);
+    }
+
+
+    TEST_F(AssetManagerTest, FailedReloadKeepsTheCurrentObject)
+    {
+        TestStreamer& streamer = AddStreamer();
+        const Asset<SyntheticAsset> asset = AssetManager::Load<SyntheticAsset>(kFixtureLeaf);
+        ASSERT_EQ(WaitUntilLoaded(asset), AssetState::kReady);
+        const SyntheticAsset* object = asset.Get();
+
+        streamer.m_beginStatus = AssetLoadStatus::kFailed;
+        AssetManager::ReloadAsset(kFixtureLeaf);
+        ASSERT_TRUE(TickUntil([&streamer] {
+            return streamer.m_beginCount == 2;
+        }));
+        EXPECT_EQ(asset.GetState(), AssetState::kReady);
+        EXPECT_EQ(asset.GetVersion(), 1);
+        EXPECT_EQ(asset.Get(), object);
+        EXPECT_EQ(streamer.m_unloadCount, 1);
+    }
+
+
+    TEST_F(AssetManagerTest, ReloadDuringALoadRunsAfterIt)
+    {
+        const LoadBarrier barrier;
+        const Asset<SyntheticAsset> asset = AssetManager::Load<SyntheticAsset>(kFixtureLeaf);
+        barrier.WaitForJobs();
+        AssetManager::ReloadAsset(kFixtureLeaf);
+        AssetManager::ReloadAsset(kFixtureLeaf);
+        AssetManager::Tick();
+        EXPECT_EQ(AssetManager::GetLoadCountForTests(kFixtureLeaf), 1);
+
+        barrier.Open();
+        EXPECT_TRUE(TickUntil([&asset] {
+            return asset.GetVersion() == 2;
+        }));
+        EXPECT_EQ(AssetManager::GetLoadCountForTests(kFixtureLeaf), 2);
+
+        // Assets that nobody uses are not loaded.
+        AssetManager::ReloadAsset(kFixtureRoot);
+        AssetManager::Tick();
+        EXPECT_EQ(AssetManager::GetLoadCountForTests(kFixtureRoot), 0);
+    }
+
+
+    TEST_F(AssetManagerTest, ReleaseDuringAReloadUnloadsBothObjects)
+    {
+        TestStreamer& streamer = AddStreamer();
+        Asset<SyntheticAsset> asset = AssetManager::Load<SyntheticAsset>(kFixtureLeaf);
+        ASSERT_EQ(WaitUntilLoaded(asset), AssetState::kReady);
+
+        streamer.m_beginStatus = AssetLoadStatus::kPending;
+        streamer.m_pollStatus = AssetLoadStatus::kPending;
+        AssetManager::ReloadAsset(kFixtureLeaf);
+        ASSERT_TRUE(TickUntil([&streamer] {
+            return streamer.m_beginCount == 2;
+        }));
+
+        asset.Reset();
+        AssetManager::Tick();
+        EXPECT_EQ(streamer.m_unloadCount, 2);
+        EXPECT_EQ(AssetManager::GetAssetCountForTests(), 0);
+    }
+
+
+    TEST(AssetManagerLifetime, PointersOutliveTheManager)
+    {
+        InitAssetManager();
+        Asset<SyntheticAsset> ready = AssetManager::Load<SyntheticAsset>(kFixtureRoot);
+        ASSERT_EQ(WaitUntilLoaded(ready), AssetState::kReady);
+
+        Asset<SyntheticAsset> loading = AssetManager::Load<SyntheticAsset>(kMissingPathRoot);
+        AssetManager::Shutdown();
+        for (const Asset<SyntheticAsset>* asset : { &ready, &loading })
+        {
+            EXPECT_EQ(asset->GetState(), AssetState::kFailed);
+            EXPECT_EQ(asset->Get(), nullptr);
+            EXPECT_FALSE(asset->GetError().empty());
+        }
+
+        EXPECT_FALSE(AssetManager::Find<SyntheticAsset>(kFixtureRoot));
+
+        // The pointers do not refer to the assets of the next manager.
+        InitAssetManager();
+        Asset<SyntheticAsset> copy = ready;
+        ready.Reset();
+        copy.Reset();
+        AssetManager::Tick();
+        EXPECT_EQ(AssetManager::GetAssetCountForTests(), 0);
+        AssetManager::Shutdown();
+        loading.Reset();
+    }
+
+
+    TEST(AssetManagerLifetime, OtherThreadsCanUsePointersDuringShutdown)
+    {
+        constexpr uint32_t kThreadCount = 4;
+        for (uint32_t iteration = 0; iteration < 50; ++iteration)
+        {
+            InitAssetManager();
+            const Asset<SyntheticAsset> shared = AssetManager::Load<SyntheticAsset>(kFixtureRoot);
+
+            std::atomic<uint32_t> startedCount = 0;
+            std::atomic<bool> isStopped = false;
+            festd::fixed_vector<std::thread, kThreadCount> threads;
+            for (uint32_t threadIndex = 0; threadIndex < kThreadCount; ++threadIndex)
+            {
+                threads.push_back(std::thread([&shared, &startedCount, &isStopped] {
+                    startedCount.fetch_add(1);
+                    while (!isStopped.load(std::memory_order_acquire))
+                    {
+                        Asset<SyntheticAsset> copy = shared;
+                        const Asset<SyntheticAsset> loaded = AssetManager::Load<SyntheticAsset>(kFixtureLeaf);
+                        const Asset<SyntheticAsset> found = AssetManager::Find<SyntheticAsset>(kFixtureLeaf);
+                        copy.Reset();
+                    }
+                }));
+            }
+
+            while (startedCount.load() != kThreadCount)
+                AssetManager::Tick();
+
+            AssetManager::Shutdown();
+            EXPECT_EQ(shared.GetState(), AssetState::kFailed);
+            const Asset<SyntheticAsset> late = AssetManager::Load<SyntheticAsset>(kFixtureLeaf);
+            EXPECT_EQ(late.GetState(), AssetState::kFailed);
+            EXPECT_FALSE(late.GetError().empty());
+
+            isStopped.store(true, std::memory_order_release);
+            for (std::thread& thread : threads)
+                thread.join();
+        }
+    }
+
+
+    TEST(AssetManagerLifetime, ShutdownUnloadsImmediately)
+    {
+        InitAssetManager();
+        TestStreamer streamer;
+        const Asset<SyntheticAsset> ready = AssetManager::Load<SyntheticAsset>(kFixtureLeaf);
+        ASSERT_EQ(WaitUntilLoaded(ready), AssetState::kReady);
+
+        streamer.m_beginStatus = AssetLoadStatus::kPending;
+        streamer.m_pollStatus = AssetLoadStatus::kPending;
+        streamer.m_isBusy = true;
+        const Asset<SyntheticAsset> pending = AssetManager::Load<SyntheticAsset>(kFixtureRoot);
+        ASSERT_TRUE(TickUntil([&streamer] {
+            return streamer.m_beginCount == 2;
+        }));
 
         AssetManager::Shutdown();
-
-        EXPECT_EQ(streamer.m_cancelCount, 1);
-        EXPECT_FALSE(request.IsValid());
-        EXPECT_EQ(request.GetResult(), AssetLoadResult::kCanceled);
-        request.Reset();
+        EXPECT_EQ(streamer.m_unloadCount, 2);
+        EXPECT_EQ(pending.GetState(), AssetState::kFailed);
     }
 } // namespace FE::IO::Tests

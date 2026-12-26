@@ -177,8 +177,7 @@ namespace FE::Framework
     }
 
 
-    EntityToken EntityCommandList::CreateEntity(EntityRegistry& registry, const Env::Name name, const Uuid uuid,
-                                                const ResidencyScope residency)
+    EntityToken EntityCommandList::CreateEntity(EntityRegistry& registry, const Env::Name name, const Uuid uuid)
     {
         FE_AssertDebug(m_impl && &registry.GetWorld() == m_impl->m_world);
         FE_Assert(m_impl->m_created < UINT16_MAX, "Too many entity creations in one command list");
@@ -188,7 +187,6 @@ namespace FE::Framework
         auto& creation = command.m_payload.m_create;
         creation.m_registry = &registry;
         creation.m_registryId = registry.GetID();
-        creation.m_residency = residency;
         creation.m_name = name;
         creation.m_uuid = uuid.IsValid() ? uuid : Uuid::Random();
         m_impl->Record(command);

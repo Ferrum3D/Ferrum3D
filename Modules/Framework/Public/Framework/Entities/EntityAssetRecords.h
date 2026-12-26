@@ -20,8 +20,6 @@ namespace FE::Framework
         festd::inline_vector<Rtti::Any> m_components;
         //! @brief Saved activation intent; inactive records remain allocated and excluded from queries.
         bool m_active = true;
-        //! @brief Saved dependency deduplication scope.
-        ResidencyScope m_residency = ResidencyScope::kEntity;
 
         //! @brief Add an authored component value; reject duplicate or unsupported component types.
         template<class T>

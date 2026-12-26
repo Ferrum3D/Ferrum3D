@@ -2,37 +2,11 @@
 #include <Graphics/Assets/MeshStreamer.h>
 #include <Graphics/Assets/MeshStreamingOperation.h>
 #include <Graphics/Core/GraphicsQueue.h>
+#include <festd/unordered_map.h>
 #include <festd/vector.h>
 
 namespace FE::Graphics
 {
-    namespace
-    {
-        template<class TEntry>
-        TEntry* FindMeshEntry(festd::vector<TEntry>& entries, const void* asset)
-        {
-            for (TEntry& entry : entries)
-            {
-                if (entry.m_asset == asset)
-                    return &entry;
-            }
-            return nullptr;
-        }
-
-
-        template<class TEntry>
-        const TEntry* FindMeshEntry(const festd::vector<TEntry>& entries, const void* asset)
-        {
-            for (const TEntry& entry : entries)
-            {
-                if (entry.m_asset == asset)
-                    return &entry;
-            }
-            return nullptr;
-        }
-    } // namespace
-
-
     struct MeshStreamer::Impl final
     {
         struct Entry final
@@ -40,8 +14,12 @@ namespace FE::Graphics
             MeshAsset* m_asset = nullptr;
             const IO::ArtifactRecord* m_artifact = nullptr;
             uint32_t m_requestedLod = 0;
+
+            //! The most detailed LOD asked for in finest-first order; invalid until the first request.
+            uint32_t m_finestLod = kInvalidIndex;
             bool m_initializing = true;
             bool m_failed = false;
+            bool m_unloading = false;
         };
 
         Impl(Core::Device* device, Core::ResourcePool* resourcePool, Core::AsyncCopyQueue* asyncCopyQueue,
@@ -56,8 +34,19 @@ namespace FE::Graphics
 
         ~Impl()
         {
-            while (!m_entries.empty())
-                Remove(m_entries.back().m_asset);
+            for (auto& [asset, entry] : m_entries)
+                Cancel(entry);
+        }
+
+        void RequestLod(Entry& entry, const uint32_t finestLod)
+        {
+            const uint32_t lodCount = entry.m_asset->m_lodErrors.size();
+            if (lodCount == 0)
+                return;
+
+            entry.m_finestLod = finestLod;
+            entry.m_requestedLod = lodCount - Math::Min(finestLod, lodCount - 1) - 1;
+            entry.m_failed = false;
         }
 
         void Start(Entry& entry)
@@ -126,25 +115,42 @@ namespace FE::Graphics
             entry.m_asset->m_currentOperation = nullptr;
         }
 
-        void Remove(MeshAsset* asset)
+        Entry* Find(const void* asset)
         {
-            for (uint32_t index = 0; index < m_entries.size(); ++index)
-            {
-                if (m_entries[index].m_asset != asset)
-                    continue;
+            const auto iter = m_entries.find(asset);
+            return iter == m_entries.end() ? nullptr : &iter->second;
+        }
 
-                Cancel(m_entries[index]);
-                m_entries[index] = std::move(m_entries.back());
-                m_entries.pop_back();
-                return;
-            }
+        Entry& Add(const IO::ArtifactRecord& artifact, MeshAsset* asset)
+        {
+            Entry& entry = m_entries[asset];
+            entry.m_asset = asset;
+            entry.m_artifact = &artifact;
+            m_versions[artifact.m_assetId].push_back(asset);
+            return entry;
+        }
+
+        void Remove(Entry& entry)
+        {
+            Cancel(entry);
+
+            const MeshAsset* asset = entry.m_asset;
+            const auto versions = m_versions.find(entry.m_artifact->m_assetId);
+            versions->second.erase(festd::find(versions->second, asset));
+            if (versions->second.empty())
+                m_versions.erase(versions);
+
+            m_entries.erase(asset);
         }
 
         Core::Device* m_device = nullptr;
         Core::ResourcePool* m_resourcePool = nullptr;
         Core::AsyncCopyQueue* m_asyncCopyQueue = nullptr;
         Core::GraphicsQueue* m_graphicsQueue = nullptr;
-        festd::vector<Entry> m_entries;
+
+        //! Every version of every loaded mesh by its object. Hot reload loads a new version next to the current one.
+        festd::unordered_dense_map<const void*, Entry> m_entries;
+        festd::unordered_dense_map<IO::AssetID, festd::inline_vector<const MeshAsset*, 2>> m_versions;
     };
 
 
@@ -164,48 +170,79 @@ namespace FE::Graphics
     void MeshStreamer::SetResidentLod(const MeshAsset& asset, const uint32_t lodIndex)
     {
         FE_Assert(Threading::IsMainThread());
-        Impl::Entry* entry = FindMeshEntry(m_impl->m_entries, &asset);
+        const Impl::Entry* entry = m_impl->Find(&asset);
         FE_Assert(entry && lodIndex < asset.m_lodErrors.size());
-        entry->m_requestedLod = asset.m_lodErrors.size() - lodIndex - 1;
-        entry->m_failed = false;
+
+        // A version that is being loaded by hot reload replaces this one, so it needs the same detail.
+        for (const MeshAsset* version : m_impl->m_versions.find(entry->m_artifact->m_assetId)->second)
+        {
+            Impl::Entry& versionEntry = *m_impl->Find(version);
+            if (!versionEntry.m_unloading)
+                m_impl->RequestLod(versionEntry, lodIndex);
+        }
     }
 
 
-    IO::AssetFinalizeResult MeshStreamer::FinalizeAssetLoading(IO::AssetSlot&, const IO::ArtifactRecord& artifact,
-                                                               void* candidate)
+    IO::AssetLoadStatus MeshStreamer::BeginLoad(const IO::ArtifactRecord& artifact, void* asset)
     {
-        auto* asset = static_cast<MeshAsset*>(candidate);
-        FE_Assert(!FindMeshEntry(m_impl->m_entries, asset));
-        Impl::Entry& entry = m_impl->m_entries.emplace_back();
-        entry.m_asset = asset;
-        entry.m_artifact = &artifact;
-        entry.m_requestedLod = 0;
-        return IO::AssetFinalizeResult::kPending;
+        FE_Assert(!m_impl->Find(asset));
+
+        // Hot reload keeps the detail that was requested for the current version.
+        uint32_t finestLod = kInvalidIndex;
+        if (const auto versions = m_impl->m_versions.find(artifact.m_assetId); versions != m_impl->m_versions.end())
+        {
+            for (const MeshAsset* version : versions->second)
+            {
+                const Impl::Entry& versionEntry = *m_impl->Find(version);
+                if (!versionEntry.m_unloading)
+                    finestLod = versionEntry.m_finestLod;
+            }
+        }
+
+        Impl::Entry& entry = m_impl->Add(artifact, static_cast<MeshAsset*>(asset));
+        if (finestLod != kInvalidIndex)
+            m_impl->RequestLod(entry, finestLod);
+
+        return IO::AssetLoadStatus::kPending;
     }
 
 
-    IO::AssetFinalizeResult MeshStreamer::PollFinalize(IO::AssetSlot&, void* candidate)
+    IO::AssetLoadStatus MeshStreamer::PollLoad(void* asset)
     {
-        Impl::Entry* entry = FindMeshEntry(m_impl->m_entries, candidate);
+        Impl::Entry* entry = m_impl->Find(asset);
         if (!entry || entry->m_failed)
-            return IO::AssetFinalizeResult::kFailed;
+            return IO::AssetLoadStatus::kFailed;
+
         if (entry->m_asset->m_currentOperation || !entry->m_asset->m_buffer)
-            return IO::AssetFinalizeResult::kPending;
+            return IO::AssetLoadStatus::kPending;
 
         entry->m_initializing = false;
-        return IO::AssetFinalizeResult::kSucceeded;
+        return IO::AssetLoadStatus::kSucceeded;
     }
 
 
-    void MeshStreamer::CancelFinalize(IO::AssetSlot&, void* candidate)
+    bool MeshStreamer::Unload(const IO::ArtifactRecord&, void* asset, const IO::AssetUnloadMode mode)
     {
-        m_impl->Remove(static_cast<MeshAsset*>(candidate));
+        auto* mesh = static_cast<MeshAsset*>(asset);
+        Impl::Entry* entry = m_impl->Find(asset);
+        if (mesh->m_currentOperation && mode == IO::AssetUnloadMode::kDeferred)
+        {
+            // Tick finishes the operation but must not start more of them.
+            entry->m_unloading = true;
+            return false;
+        }
+
+        if (entry)
+            m_impl->Remove(*entry);
+
+        mesh->m_buffer.Reset();
+        return true;
     }
 
 
     void MeshStreamer::Tick()
     {
-        for (Impl::Entry& entry : m_impl->m_entries)
+        for (auto& [asset, entry] : m_impl->m_entries)
         {
             MeshStreamingOperation* operation = entry.m_asset->m_currentOperation;
             if (operation)
@@ -216,30 +253,10 @@ namespace FE::Graphics
                 else if (status == AssetStreamingOperationStatus::kFailed)
                     m_impl->Fail(entry);
             }
-            else if (!entry.m_failed && entry.m_asset->m_residentLod != entry.m_requestedLod)
+            else if (!entry.m_failed && !entry.m_unloading && entry.m_asset->m_residentLod != entry.m_requestedLod)
             {
                 m_impl->Start(entry);
             }
         }
-    }
-
-
-    bool MeshStreamer::HasRunningOperations(const IO::AssetSlot&, const void* asset) const
-    {
-        const Impl::Entry* entry = FindMeshEntry(m_impl->m_entries, asset);
-        return entry && entry->m_asset->m_currentOperation;
-    }
-
-
-    void MeshStreamer::OnAssetDestroyed(IO::AssetSlot&, void* asset)
-    {
-        m_impl->Remove(static_cast<MeshAsset*>(asset));
-    }
-
-
-    void MeshStreamer::CancelAssetOperations(IO::AssetSlot&, void* asset)
-    {
-        if (Impl::Entry* entry = FindMeshEntry(m_impl->m_entries, asset))
-            m_impl->Cancel(*entry);
     }
 } // namespace FE::Graphics

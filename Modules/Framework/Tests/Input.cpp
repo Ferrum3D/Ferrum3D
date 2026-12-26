@@ -76,7 +76,7 @@ namespace FE::Input::Tests
         {
             for (uint32_t i = 0; i < 5000; ++i)
             {
-                if (link.GetAssetHandle().Read())
+                if (IO::AssetManager::Find(link))
                     return true;
 
                 IO::AssetManager::Tick();
@@ -124,7 +124,6 @@ namespace FE::Input::Tests
         struct InputAssets : testing::Test
         {
             IO::Path m_directory;
-            festd::vector<IO::AssetRequest> m_requests;
 
             void SetUp() override
             {
@@ -137,7 +136,6 @@ namespace FE::Input::Tests
 
             void TearDown() override
             {
-                m_requests.clear();
                 IO::AssetManager::Shutdown();
             }
 
@@ -159,17 +157,17 @@ namespace FE::Input::Tests
             }
 
 
-            IO::AssetHandle<MappingTable> Load(const IO::Link<MappingTable>& table)
+            IO::Asset<MappingTable> Load(const IO::Link<MappingTable>& link)
             {
-                m_requests.push_back(IO::AssetManager::LoadAsset(table));
-                for (uint32_t i = 0; i < 5000 && !m_requests.back().IsCompleted(); ++i)
+                IO::Asset<MappingTable> table = IO::AssetManager::Load(link);
+                for (uint32_t i = 0; i < 5000 && table.GetState() == IO::AssetState::kLoading; ++i)
                 {
                     IO::AssetManager::Tick();
                     Threading::Sleep(1);
                 }
 
-                EXPECT_EQ(m_requests.back().GetResult(), IO::AssetLoadResult::kSucceeded);
-                return table.GetAssetHandle();
+                EXPECT_TRUE(table);
+                return table;
             }
         };
     } // namespace
@@ -240,10 +238,10 @@ namespace FE::Input::Tests
         const auto action = Build("hold.asset", hold);
         MappingTable table;
         table.m_mappings = { Map(action, { Button(Core::Key::kW) }) };
-        const auto handle = Load(Build("table.asset", table));
+        const auto asset = Load(Build("table.asset", table));
         MappingStack first, second;
-        (void)first.Activate(handle);
-        (void)second.Activate(handle);
+        (void)first.Activate(asset);
+        (void)second.Activate(asset);
         Desktop::Backend backend;
         PlatformEvent tap[] = { PlatformEvent::KeyboardKeyDown(Core::Key::kW), PlatformEvent::KeyboardKeyUp(Core::Key::kW) };
         tap[0].m_timestampSeconds = 10.3;
@@ -535,9 +533,9 @@ namespace FE::Input::Tests
         table.m_mappings = { Map(link, { binding }) };
         table.m_mappings.front().m_clampMagnitude = true;
         MappingStack first, second;
-        const auto handle = Load(Build("table.asset", table));
-        (void)first.Activate(handle);
-        (void)second.Activate(handle);
+        const auto asset = Load(Build("table.asset", table));
+        (void)first.Activate(asset);
+        (void)second.Activate(asset);
         PlatformEvent down[] = { PlatformEvent::KeyboardKeyDown(Core::Key::kW), PlatformEvent::KeyboardKeyDown(Core::Key::kD) };
         for (auto& event : down)
             event.m_timestampSeconds = 99;

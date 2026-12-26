@@ -88,16 +88,6 @@ namespace FE::Framework
     };
 
 
-    //! @brief Choose whether asset acquisitions are deduplicated per entity or per registry.
-    enum class ResidencyScope : uint8_t
-    {
-        //! @brief Deduplicate asset acquisitions within one entity.
-        kEntity,
-        //! @brief Deduplicate asset acquisitions across a registry.
-        kRegistry
-    };
-
-
     //! @brief Select sequential callbacks, main-thread callbacks or query-appropriate parallel work.
     enum class ExecutionPolicy : uint8_t
     {

@@ -199,7 +199,6 @@ namespace FE::Framework
             Uuid m_uuid = Uuid::kNull;
             Env::Name m_name;
             uint32_t m_parent = kInvalidIndex;
-            ResidencyScope m_residency = ResidencyScope::kEntity;
             bool m_created = false;
             bool m_destroy = false;
             bool m_unload = false;
@@ -395,7 +394,6 @@ namespace FE::Framework
                     edit.m_registry = creation.m_registry;
                     edit.m_uuid = creation.m_uuid;
                     edit.m_name = creation.m_name;
-                    edit.m_residency = creation.m_residency;
                     edit.m_created = edit.m_touched = true;
                     m_tokens[command.GetTarget().m_token.m_index] = m_edits.size();
 
@@ -649,10 +647,7 @@ namespace FE::Framework
             for (auto& edit : m_edits)
             {
                 if (edit.m_created && !edit.m_destroy)
-                {
                     edit.m_entity = m_world.AllocateEntity(*edit.m_registry, edit.m_name, edit.m_uuid);
-                    edit.m_entity->m_residencyScope = edit.m_residency;
-                }
             }
 
             for (auto& edit : m_edits)

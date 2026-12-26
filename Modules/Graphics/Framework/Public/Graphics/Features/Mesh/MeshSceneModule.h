@@ -76,11 +76,11 @@ namespace FE::Graphics
         DB::Ref<MeshGroupTable> m_tableRef = DB::Ref<MeshGroupTable>::CreateInvalid();
         DB::Ref<MaterialInstanceTable> m_materialRef = DB::Ref<MaterialInstanceTable>::CreateInvalid();
         DB::Slice<MeshLodInfoTable> m_lodsRef{};
-        IO::AssetLease<MeshAsset> m_asset;
-        IO::AssetLease<MaterialInstanceAsset> m_material;
+        IO::Asset<MeshAsset> m_asset;
+        IO::Asset<MaterialInstanceAsset> m_material;
         Rc<Core::Buffer> m_buffer;
-        uint32_t m_meshGeneration = 0;
-        uint32_t m_materialGeneration = kInvalidIndex;
+        uint32_t m_meshVersion = 0;
+        uint32_t m_materialVersion = kInvalidIndex;
         //! The most detailed resident LOD in asset order, where LOD zero is the least detailed one.
         uint32_t m_residentLod = kInvalidIndex;
         //! Combined refinement counts of the material textures, see TextureAsset::m_refinementCount.
@@ -97,9 +97,9 @@ namespace FE::Graphics
 
     struct MeshInstanceDesc final
     {
-        IO::AssetLease<MeshAsset> m_asset;
+        IO::Asset<MeshAsset> m_asset;
         MeshBatch* m_batch = nullptr;
-        IO::AssetLease<MaterialInstanceAsset> m_material;
+        IO::Asset<MaterialInstanceAsset> m_material;
         Matrix3x4 m_transform = Matrix3x4::kIdentity;
     };
 
@@ -152,7 +152,7 @@ namespace FE::Graphics
         //! Concurrent calls require distinct instances. Join callers before structural changes or Update().
         void UpdateTransform(MeshHandle instance, const Matrix3x4& transform);
         void MoveInstance(MeshHandle instance, MeshBatch* batch);
-        void UpdateMaterial(MeshHandle handle, const IO::AssetLease<MaterialInstanceAsset>& materialLease);
+        void UpdateMaterial(MeshHandle handle, const IO::Asset<MaterialInstanceAsset>& material);
 
         void UpdateRenderData(Core::FrameGraph& graph, Core::RingUploader& uploader) override;
         void PrepareRenderView(Core::FrameGraph& graph, Core::FrameGraphBlackboard& blackboard,
@@ -164,7 +164,7 @@ namespace FE::Graphics
         void AddMultiViewRenderPasses(Core::FrameGraph& graph, Core::FrameGraphBlackboard& blackboard,
                                       Core::RingUploader& uploader, const MeshMultiViewPass& pass);
 
-        [[nodiscard]] IO::AssetRead<MeshAsset> FindAsset(DB::Ref<MeshGroupTable> group) const;
+        [[nodiscard]] IO::Asset<MeshAsset> FindAsset(DB::Ref<MeshGroupTable> group) const;
 
         //! Visibility-buffer object identity for this generation-checked instance; zero means absent.
         [[nodiscard]] uint32_t GetVisibilityID(MeshHandle handle) const;
@@ -189,7 +189,7 @@ namespace FE::Graphics
             return m_materialInstanceTable.Get();
         }
 
-        [[nodiscard]] IO::AssetRead<MaterialInstanceAsset> FindMaterial(DB::Ref<MeshGroupTable> group) const;
+        [[nodiscard]] IO::Asset<MaterialInstanceAsset> FindMaterial(DB::Ref<MeshGroupTable> group) const;
 
         [[nodiscard]] uint32_t GetEvaluationWaveLaneCount() const
         {
@@ -250,7 +250,7 @@ namespace FE::Graphics
             MeshGroup* m_group = nullptr;
             MaterialParameterAllocator::Allocation m_parameters;
             Memory::BuddyAllocator::Handle m_meshletVisibility;
-            uint32_t m_materialGeneration = 0;
+            uint32_t m_materialVersion = 0;
             uint32_t m_generation = 1;
         };
 
@@ -260,7 +260,7 @@ namespace FE::Graphics
         void EnsureCapacity();
         void DestroyGroup(MeshGroup* group);
         void UpdateGroup(MeshGroup* group);
-        void UpdateMaterialTextures(DB::Ref<MaterialInstanceTable> materialRef, const MaterialInstanceAsset& material);
+        void UpdateMaterialTextures(DB::Ref<MaterialInstanceTable> materialRef, const MaterialInstanceRuntime& material);
         void ReleaseGroupPipelines(MeshGroup* group);
         MeshPipelineRegistry& UpdatePipelineRegistry(Core::FrameGraph& graph, Core::RingUploader& uploader, Env::Name role);
         [[nodiscard]] Aabb CalculateBatchBounds(const MeshBatch* batch) const;
@@ -287,8 +287,7 @@ namespace FE::Graphics
         void ResetIdleCullingStats(const ViewCullingState& state, Culling::Stats* output) const;
         void ScheduleCullingStatsReadback(Core::FrameGraph& graph, ViewCullingState& state) const;
 
-        MeshGroup* FindOrCreateMeshGroup(const IO::AssetLease<MeshAsset>& meshAsset,
-                                         const IO::AssetLease<MaterialInstanceAsset>& material);
+        MeshGroup* FindOrCreateMeshGroup(const IO::Asset<MeshAsset>& meshAsset, const IO::Asset<MaterialInstanceAsset>& material);
 
         DB::Ref<MeshInstanceTable> TranslateHandle(MeshHandle handle) const;
 

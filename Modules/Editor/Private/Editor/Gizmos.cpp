@@ -28,27 +28,23 @@ namespace FE::Editor
 
     void GizmoMesh::Load(const IO::AssetID id)
     {
-        m_request = IO::AssetManager::LoadAsset(id, Rtti::GetTypeID<Graphics::MeshAsset>());
+        m_mesh = IO::AssetManager::Load<Graphics::MeshAsset>(id);
     }
 
 
     void GizmoMesh::Release()
     {
-        m_request.Reset();
+        m_mesh.Reset();
     }
 
 
     bool GizmoMesh::Draw(Graphics::DebugDraw::ViewModule& debugDraw, const GizmoFrame& frame, const uint32_t axis,
                          const Graphics::DebugDraw::Style& style) const
     {
-        if (!m_request.IsValid() || m_request.GetResult() != IO::AssetLoadResult::kSucceeded)
+        if (!m_mesh)
             return false;
 
-        const auto mesh = IO::AssetHandle<Graphics::MeshAsset>(m_request.GetAssetSlot()).Read();
-        if (!mesh)
-            return false;
-
-        debugDraw.DrawMesh(*mesh.Get(), Gizmos::GetHandleMatrix(frame, axis), style);
+        debugDraw.DrawMesh(*m_mesh.Get(), Gizmos::GetHandleMatrix(frame, axis), style);
         return true;
     }
 

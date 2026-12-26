@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include <Core/IO/BaseIO.h>
 #include <Core/RTTI/RTTI.h>
 #include <Core/RTTI/Shape.h>
@@ -6,441 +6,327 @@
 
 namespace FE::IO
 {
-    enum class DependencyKind : uint32_t;
+    enum class AssetState : uint8_t
+    {
+        //! The files of the asset or of its hard dependencies are being read or finalized.
+        kLoading,
 
-    template<class T>
-    struct AssetLease;
+        //! The asset and all of its hard dependencies can be used.
+        kReady,
+
+        //! The asset could not be loaded. Loading it again retries once every pointer to the failed asset is released.
+        kFailed,
+    };
+
 
     namespace Internal
     {
-        //! @brief Opaque shared state owned by one logical residency acquisition.
-        struct AssetAcquisition;
+        //! @brief The part of a loaded asset that asset pointers read without locks. Owned by AssetManager.
+        struct AssetRecord
+        {
+            AssetID m_assetId;
 
-        //! @brief Find the stable slot for a logical asset without adding residency.
-        AssetSlot* FindAssetSlot(AssetID assetId);
+            //! Type of the object. Set before the object is published and never changes.
+            Rtti::TypeID m_typeId;
 
-        //! @brief Try to pin the generation currently published in slot.
-        const void* AcquireAssetGeneration(AssetSlot* slot, void*& generationToken);
+            std::atomic<const void*> m_object = nullptr;
+            std::atomic<uint32_t> m_refCount = 0;
+            std::atomic<uint32_t> m_version = 0;
+            std::atomic<AssetState> m_state = AssetState::kLoading;
 
-        //! @brief Release a generation pin acquired by AcquireAssetGeneration.
-        void ReleaseAssetGeneration(void* generationToken);
+            //! Set before the state changes to kFailed.
+            festd::string m_error;
+        };
+
+
+        //! @brief Release a reference. The final one makes AssetManager::Tick unload the asset.
+        void ReleaseAssetRecord(AssetRecord& record);
+
+
+        struct PinnedObject final
+        {
+            const void* m_object = nullptr;
+
+            //! Null when objects are never replaced, because hot reload is disabled.
+            std::atomic<uint32_t>* m_pinCount = nullptr;
+        };
+
+
+        //! @brief Get the current object of an asset, or null, and count a pin that keeps hot reload from unloading it.
+        [[nodiscard]] PinnedObject PinAssetObject(AssetRecord& record);
+
+
+        //! @brief Reference counting and queries shared by typed and untyped asset pointers.
+        struct AssetBase
+        {
+            //! @brief True when the pointer refers to an asset, whether or not it is loaded.
+            [[nodiscard]] bool IsValid() const
+            {
+                return m_record != nullptr;
+            }
+
+            [[nodiscard]] AssetID GetAssetID() const
+            {
+                return m_record ? m_record->m_assetId : AssetID::kNull;
+            }
+
+            //! @brief Number of times the asset was published; increases when hot reload replaces the object.
+            [[nodiscard]] uint32_t GetVersion() const
+            {
+                return m_record ? m_record->m_version.load(std::memory_order_acquire) : 0;
+            }
+
+            //! @brief Release the asset and make the pointer empty.
+            void Reset()
+            {
+                if (AssetRecord* record = std::exchange(m_record, nullptr))
+                    ReleaseAssetRecord(*record);
+            }
+
+            //! @brief True when both pointers refer to the same asset or both are empty.
+            friend bool operator==(const AssetBase& lhs, const AssetBase& rhs)
+            {
+                return lhs.m_record == rhs.m_record;
+            }
+
+        protected:
+            AssetBase() = default;
+
+            //! Takes over a reference that was already counted.
+            explicit AssetBase(AssetRecord* record)
+                : m_record(record)
+            {
+            }
+
+            ~AssetBase()
+            {
+                Reset();
+            }
+
+            AssetBase(const AssetBase& other)
+                : m_record(other.m_record)
+            {
+                if (m_record)
+                    m_record->m_refCount.fetch_add(1, std::memory_order_relaxed);
+            }
+
+            AssetBase(AssetBase&& other) noexcept
+                : m_record(std::exchange(other.m_record, nullptr))
+            {
+            }
+
+            AssetBase& operator=(const AssetBase& other)
+            {
+                AssetBase copy(other);
+                std::swap(m_record, copy.m_record);
+                return *this;
+            }
+
+            AssetBase& operator=(AssetBase&& other) noexcept
+            {
+                if (this != &other)
+                {
+                    Reset();
+                    m_record = std::exchange(other.m_record, nullptr);
+                }
+
+                return *this;
+            }
+
+            [[nodiscard]] const void* FindObject(Rtti::TypeID expectedTypeId) const;
+            [[nodiscard]] AssetState GetState(Rtti::TypeID expectedTypeId) const;
+            [[nodiscard]] festd::string_view GetError(Rtti::TypeID expectedTypeId) const;
+
+            AssetRecord* m_record = nullptr;
+        };
     } // namespace Internal
 
 
-    //! @brief Short-lived pin on one concrete published generation.
-    //!
-    //! Retirement closes admission before detaching a generation from its slot. Existing reads remain valid until their final
-    //! pin is released; a read attempted after admission closes returns an empty object. Generation reads must be released before
-    //! AssetManager shutdown, while ordinary non-owning AssetHandle objects may outlive it.
     template<class T>
-    struct AssetRead final
+    struct AssetPin;
+
+
+    //! @brief Reference-counted pointer that keeps an asset and its hard dependencies loaded.
+    //!
+    //! Get returns the current object, or null until the asset is ready. AssetManager::Tick can replace the object when hot reload
+    //! is enabled, and destroys the previous one. So get the object again after every tick, and do not use it on threads that
+    //! run during Tick. AssetPin allows both.
+    //!
+    //! Pointers may outlive the AssetManager; they report kFailed after its shutdown.
+    template<class T>
+    struct Asset final : public Internal::AssetBase
     {
-        AssetRead() = default;
-        ~AssetRead()
-        {
-            Reset();
-        }
+        Asset() = default;
 
-        AssetRead(const AssetRead&) = delete;
-        AssetRead& operator=(const AssetRead&) = delete;
-
-        AssetRead(AssetRead&& other) noexcept
-            : m_instance(other.m_instance)
-            , m_generationToken(other.m_generationToken)
-        {
-            other.m_instance = nullptr;
-            other.m_generationToken = nullptr;
-        }
-
-        AssetRead& operator=(AssetRead&& other) noexcept
-        {
-            if (this != &other)
-            {
-                Reset();
-                m_instance = other.m_instance;
-                m_generationToken = other.m_generationToken;
-                other.m_instance = nullptr;
-                other.m_generationToken = nullptr;
-            }
-            return *this;
-        }
-
+        //! @brief True when the asset is ready, same as Get() != nullptr.
         [[nodiscard]] explicit operator bool() const
         {
-            return m_instance != nullptr;
+            return Get() != nullptr;
         }
 
         [[nodiscard]] const T* Get() const
         {
-            return m_instance;
+            return static_cast<const T*>(FindObject(Rtti::GetTypeID<T>()));
         }
 
         [[nodiscard]] const T* operator->() const
         {
-            FE_AssertDebug(m_instance);
-            return m_instance;
+            const T* object = Get();
+            FE_AssertDebug(object);
+            return object;
         }
 
-        void Reset()
+        //! @brief Get the loading state; empty pointers and assets of a type other than T report kFailed.
+        [[nodiscard]] AssetState GetState() const
         {
-            if (m_generationToken)
-                Internal::ReleaseAssetGeneration(m_generationToken);
-            m_instance = nullptr;
-            m_generationToken = nullptr;
+            return AssetBase::GetState(Rtti::GetTypeID<T>());
+        }
+
+        //! @brief Get the reason for kFailed, starting with the path of asset IDs to the dependency that failed.
+        [[nodiscard]] festd::string_view GetError() const
+        {
+            return AssetBase::GetError(Rtti::GetTypeID<T>());
         }
 
     private:
-        template<class U>
-        friend struct AssetHandle;
-        template<class U>
-        friend struct AssetLease;
+        friend struct AssetManager;
+        friend struct AssetPin<T>;
 
-        explicit AssetRead(AssetSlot* slot)
+        using AssetBase::AssetBase;
+    };
+
+
+    //! @brief Keeps using one object of an asset, even if hot reload replaces it.
+    //!
+    //! The object, the runtime state that a Streamer added to it and its hard dependencies stay loaded until the pin is
+    //! released, and can be used from any thread. Replaced objects occupy memory, so pins are meant for work that ends, such as
+    //! a job or an operation that takes several frames. They must be released before AssetManager::Shutdown.
+    template<class T>
+    struct AssetPin final
+    {
+        AssetPin() = default;
+
+        //! @brief Pin the current object. The pin is empty if the asset is not ready.
+        explicit AssetPin(Asset<T> asset)
+            : m_asset(std::move(asset))
         {
-            const void* instance = Internal::AcquireAssetGeneration(slot, m_generationToken);
-            m_instance = static_cast<const T*>(instance);
+            if (m_asset)
+                m_pinned = Internal::PinAssetObject(*m_asset.m_record);
         }
 
-        const T* m_instance = nullptr;
-        void* m_generationToken = nullptr;
-    };
-
-
-    //! @brief Terminal state of an AssetRequest.
-    enum class AssetLoadResult : uint8_t
-    {
-        //! Required metadata, payload, finalization, or publication work remains.
-        kPending,
-        //! The complete hard closure was published and its residency contribution remains held.
-        kSucceeded,
-        //! Required metadata failed or a typed dependency was incompatible; residency was rolled back.
-        kFailed,
-        //! This acquisition was canceled independently of any shared operation; residency was rolled back.
-        kCanceled,
-    };
-
-
-    //! @brief Shared visibility gate for a publication group.
-    //!
-    //! Every slot in a hard-reference cycle points at the same gate. Candidate pointers are installed first and the gate is
-    //! opened with release semantics only after the complete group is usable.
-    struct AssetPublicationGate final
-    {
-        std::atomic<bool> m_isOpen = false;
-    };
-
-    namespace Internal
-    {
-        //! @brief Non-templated access shared by typed asset handles and residency tickets.
-        //!
-        //! The slot address is stable for the lifetime of AssetManager. The instance and generation stored in the slot may change
-        //! when publication, replacement, and retirement are implemented.
-        struct AssetHandleImpl
+        ~AssetPin()
         {
-            //! @brief True when this handle identifies a stable asset slot.
-            [[nodiscard]] bool IsValid() const
-            {
-                return m_slot != nullptr;
-            }
+            Reset();
+        }
 
-            //! @brief Get the currently published generation number.
-            [[nodiscard]] uint32_t GetGeneration() const;
+        AssetPin(const AssetPin&) = delete;
+        AssetPin& operator=(const AssetPin&) = delete;
 
-            //! @brief True when the slot contains a fully published instance usable by readers.
-            [[nodiscard]] bool IsReady() const;
-
-            //! @brief Get the stable slot referenced by this handle, or null for an invalid handle.
-            [[nodiscard]] AssetSlot* GetAssetSlot() const
-            {
-                return m_slot;
-            }
-
-        protected:
-            //! Stable, manager-owned slot. Derived handle kinds decide which slot reference counter they affect.
-            AssetSlot* m_slot = nullptr;
-        };
-
-
-        //! @brief CRTP implementation of copy, move, reset, and reference bookkeeping for slot handles.
-        //!
-        //! Derived classes provide InternalAddRef and InternalRelease to select weak or strong slot bookkeeping. Adopt and Detach
-        //! transfer an already-accounted reference and therefore deliberately do not increment or decrement it.
-        template<class THandle>
-        struct AssetHandleBase : public AssetHandleImpl
+        AssetPin(AssetPin&& other) noexcept
+            : m_asset(std::move(other.m_asset))
+            , m_pinned(std::exchange(other.m_pinned, {}))
         {
-            AssetHandleBase() = default;
-            ~AssetHandleBase()
+        }
+
+        AssetPin& operator=(AssetPin&& other) noexcept
+        {
+            if (this != &other)
             {
-                static_cast<THandle*>(this)->InternalRelease();
+                Reset();
+                m_asset = std::move(other.m_asset);
+                m_pinned = std::exchange(other.m_pinned, {});
             }
 
-            explicit AssetHandleBase(AssetSlot* slot)
-            {
-                m_slot = slot;
-                static_cast<THandle*>(this)->InternalAddRef();
-            }
+            return *this;
+        }
 
-            AssetHandleBase(const AssetHandleBase& other)
-            {
-                m_slot = other.GetAssetSlot();
-                static_cast<THandle*>(this)->InternalAddRef();
-            }
+        //! @brief Release the object and make the pin empty.
+        void Reset()
+        {
+            const Internal::PinnedObject pinned = std::exchange(m_pinned, {});
+            if (pinned.m_pinCount)
+                pinned.m_pinCount->fetch_sub(1, std::memory_order_release);
 
-            AssetHandleBase(AssetHandleBase&& other) noexcept
-            {
-                m_slot = other.Detach();
-            }
+            m_asset.Reset();
+        }
 
-            AssetHandleBase& operator=(const AssetHandleBase& other)
-            {
-                if (this == &other)
-                {
-                    return *this;
-                }
+        [[nodiscard]] explicit operator bool() const
+        {
+            return Get() != nullptr;
+        }
 
-                Reset(other.GetAssetSlot());
-                return *this;
-            }
+        [[nodiscard]] const T* Get() const
+        {
+            return static_cast<const T*>(m_pinned.m_object);
+        }
 
-            AssetHandleBase& operator=(AssetHandleBase&& other) noexcept
-            {
-                Adopt(other.Detach());
-                return *this;
-            }
+        [[nodiscard]] const T* operator->() const
+        {
+            FE_AssertDebug(m_pinned.m_object);
+            return Get();
+        }
 
-            void Reset(AssetSlot* slot)
-            {
-                if (m_slot == slot)
-                {
-                    return;
-                }
-
-                static_cast<THandle*>(this)->InternalRelease();
-                m_slot = slot;
-                static_cast<THandle*>(this)->InternalAddRef();
-            }
-
-            //! @brief Take ownership of an existing reference without incrementing its counter.
-            void Adopt(AssetSlot* slot)
-            {
-                static_cast<THandle*>(this)->InternalRelease();
-                m_slot = slot;
-            }
-
-            //! @brief Relinquish ownership of the current reference without decrementing its counter.
-            [[nodiscard]] AssetSlot* Detach()
-            {
-                AssetSlot* slot = m_slot;
-                m_slot = nullptr;
-                return slot;
-            }
-
-            //! @brief Release the current reference and make the handle invalid.
-            void Invalidate()
-            {
-                static_cast<THandle*>(this)->InternalRelease();
-                FE_AssertDebug(m_slot == nullptr);
-            }
-        };
-    } // namespace Internal
-
-
-    //! @brief Stable indirection point for one logical asset.
-    //!
-    //! Handles refer to slots rather than concrete instances so publication or replacement can change the generation without
-    //! invalidating every handle. Slot storage is manager-owned and is not recycled by the current implementation.
-    struct AssetSlot final
-    {
-        //! Logical identity represented by this slot.
-        AssetID m_assetId;
-
-        //! Runtime type decoded from pinned artifact metadata. Null until metadata discovery succeeds.
-        Rtti::TypeID m_typeId;
-
-        //! Artifact selected for the current operation/generation. Null until metadata discovery succeeds.
-        ArtifactID m_currentArtifactId;
-
-        //! Published object pointer. Readers also validate m_publicationGate before accessing it.
-        std::atomic<void*> m_instance = nullptr;
-
-        //! Publication readiness flag. Discovery completion alone never sets this flag.
-        std::atomic<bool> m_completed = false;
-
-        //! Publication gate shared by every member of the current reference group.
-        std::atomic<AssetPublicationGate*> m_publicationGate = nullptr;
-
-        //! Monotonically increasing published-generation number.
-        std::atomic<uint32_t> m_generation = 0;
-
-        //! Number of non-owning handles that currently point at this stable slot.
-        std::atomic<uint32_t> m_weakRefCount = 0;
-
-        //! Aggregate residency demand, including one contribution per acquisition containing this slot.
-        std::atomic<uint32_t> m_strongRefCount = 0;
-
-        //! One manager-owner reference plus one reference for each public weak or single-slot residency handle.
-        std::atomic<uint32_t> m_lifetimeRefCount = 1;
+    private:
+        Asset<T> m_asset;
+        Internal::PinnedObject m_pinned;
     };
 
 
-    //! @brief Shared handle for one root acquisition and its deduplicated transitive hard-dependency set.
-    //!
-    //! Copies share the same acquisition record and residency contribution. The final Reset/destruction releases the recorded
-    //! membership exactly once. Cancel affects that acquisition only; shared per-asset metadata operations may continue for other
-    //! acquisitions. Requests must not outlive AssetManager.
-    struct AssetRequest final
+    //! @brief Same as Asset<T> for code that knows the asset type only at runtime.
+    struct AnyAsset final : public Internal::AssetBase
     {
-        AssetRequest() = default;
-        ~AssetRequest();
+        AnyAsset() = default;
 
-        AssetRequest(const AssetRequest& other);
-        AssetRequest(AssetRequest&& other) noexcept;
-        AssetRequest& operator=(const AssetRequest& other);
-        AssetRequest& operator=(AssetRequest&& other) noexcept;
+        template<class T>
+        AnyAsset(Asset<T> other)
+            : AssetBase(std::move(other))
+            , m_expectedTypeId(Rtti::GetTypeID<T>())
+        {
+        }
 
-        //! @brief True when this object identifies an acquisition record.
-        [[nodiscard]] bool IsValid() const;
+        [[nodiscard]] AssetState GetState() const
+        {
+            return AssetBase::GetState(m_expectedTypeId);
+        }
 
-        //! @brief True after the acquisition publishes, fails, or is canceled.
-        [[nodiscard]] bool IsCompleted() const;
+        [[nodiscard]] festd::string_view GetError() const
+        {
+            return AssetBase::GetError(m_expectedTypeId);
+        }
 
-        //! @brief True when this acquisition was canceled before publication completed.
-        [[nodiscard]] bool IsCanceled() const;
-
-        //! @brief Get this acquisition's final result; an invalid request reports kFailed.
-        [[nodiscard]] AssetLoadResult GetResult() const;
-
-        //! @brief Get the stable slot for the requested root asset, or null for an invalid request.
-        [[nodiscard]] AssetSlot* GetAssetSlot() const;
-
-        //! @brief Cancel this acquisition and release its recorded residency contribution.
-        void Cancel();
-
-        //! @brief Suspend a background fiber until publication reaches a terminal result.
-        void Wait() const;
-
-        //! @brief Suspend until the dependency metadata closure is known, without requiring Tick.
-        void WaitForDiscovery() const;
-
-        //! @brief Return the dependency-discovery result independently of publication.
-        [[nodiscard]] AssetLoadResult GetDiscoveryResult() const;
-
-        //! @brief Return a stable diagnostic after a failed request, or an empty view otherwise.
-        [[nodiscard]] festd::string_view GetError() const;
-
-        //! @brief Release this request copy; the final copy releases the shared acquisition.
-        void Reset();
+        //! @brief Get the type the asset must have. Null only if nothing was ever assigned.
+        [[nodiscard]] Rtti::TypeID GetExpectedTypeID() const
+        {
+            return m_expectedTypeId;
+        }
 
     private:
         friend struct AssetManager;
 
-        explicit AssetRequest(Internal::AssetAcquisition* acquisition);
+        AnyAsset(Internal::AssetRecord* record, const Rtti::TypeID expectedTypeId)
+            : AssetBase(record)
+            , m_expectedTypeId(expectedTypeId)
+        {
+        }
 
-        //! Shared, manager-coordinated state. Its work references may keep it alive after the final public copy is released.
-        Internal::AssetAcquisition* m_acquisition = nullptr;
+        Rtti::TypeID m_expectedTypeId = Rtti::TypeID::kNull;
     };
 
 
     //! @brief Loading semantics attached to a serialized asset dependency.
     enum class DependencyKind : uint32_t
     {
-        //! Automatically discover and retain the dependency with the requesting acquisition.
+        //! The dependency is loaded before the asset that refers to it and stays loaded with it. Must not form cycles.
         kHard,
-        //! Record a reference without automatically loading or retaining the target.
+
+        //! The reference is recorded without loading the target.
         kSoft,
-        //! Reserved for an explicitly optional loading policy; currently treated as non-hard.
-        kOptional,
-    };
-
-
-    //! @brief Non-owning reference to a stable asset slot.
-    //!
-    //! Weak tickets keep slot bookkeeping accurate but do not contribute residency demand.
-    struct WeakResidencyTicket : public Internal::AssetHandleBase<WeakResidencyTicket>
-    {
-        WeakResidencyTicket() = default;
-        explicit WeakResidencyTicket(AssetSlot* slot)
-            : AssetHandleBase(slot)
-        {
-        }
-
-    protected:
-        friend struct Internal::AssetHandleBase<WeakResidencyTicket>;
-
-        void InternalAddRef();
-        void InternalRelease();
-    };
-
-
-    //! @brief Owning reference that contributes one unit of residency demand to a single slot.
-    //!
-    //! Graph acquisitions use AssetRequest and a recorded membership set. This lower-level ticket remains useful for a single
-    //! already-known slot and is the base of AssetLease.
-    struct ResidencyTicket : public Internal::AssetHandleBase<ResidencyTicket>
-    {
-        ResidencyTicket() = default;
-        explicit ResidencyTicket(AssetSlot* slot)
-            : AssetHandleBase(slot)
-        {
-        }
-
-    protected:
-        friend struct Internal::AssetHandleBase<ResidencyTicket>;
-
-        void InternalAddRef();
-        void InternalRelease();
-    };
-
-
-    //! @brief Typed owning view of the currently published instance in one slot.
-    template<class T>
-    struct AssetLease final : public ResidencyTicket
-    {
-        AssetLease() = default;
-        explicit AssetLease(AssetSlot* slot)
-            : ResidencyTicket(slot)
-        {
-        }
-
-        explicit AssetLease(const ResidencyTicket& ticket)
-            : ResidencyTicket(ticket)
-        {
-        }
-
-        //! @brief Pin the concrete generation currently visible through this lease.
-        [[nodiscard]] AssetRead<T> Read() const
-        {
-            return AssetRead<T>(GetAssetSlot());
-        }
-    };
-
-
-    //! @brief Typed non-owning view of the currently published instance in one stable slot.
-    template<class T>
-    struct AssetHandle final : public WeakResidencyTicket
-    {
-        AssetHandle() = default;
-        explicit AssetHandle(AssetSlot* slot)
-            : WeakResidencyTicket(slot)
-        {
-        }
-
-        explicit AssetHandle(const AssetLease<T>& lease)
-            : WeakResidencyTicket(lease.GetAssetSlot())
-        {
-        }
-
-        //! @brief Pin the concrete generation currently visible through this handle.
-        [[nodiscard]] AssetRead<T> Read() const
-        {
-            return AssetRead<T>(GetAssetSlot());
-        }
     };
 
 
     //! @brief Serializable logical asset reference whose dependency behavior is encoded by TKind.
     //!
-    //! The link stores identity only. Resolving it produces a temporary non-owning handle to the manager-owned stable slot.
+    //! The link stores identity only and never keeps an asset loaded; see AssetManager::Load and AssetManager::Find.
     template<class T, DependencyKind TKind = DependencyKind::kHard>
     struct Link final
     {
@@ -468,12 +354,6 @@ namespace FE::IO
         }
 #endif
 
-        //! @brief Resolve the current non-owning runtime handle without initiating a load.
-        [[nodiscard]] AssetHandle<T> GetAssetHandle() const
-        {
-            return AssetHandle<T>(Internal::FindAssetSlot(m_id));
-        }
-
     private:
         friend struct Serialization::Serializer<Link<T, TKind>>;
         friend struct Rtti::Shape<Link<T, TKind>>;
@@ -486,7 +366,7 @@ namespace FE::IO
 
 namespace FE::Serialization
 {
-    //! Asset links serialize only their logical ID. Runtime lookup is deferred until GetAssetHandle is called.
+    //! Asset links serialize only their logical ID.
     template<class T, IO::DependencyKind TKind>
     struct Serializer<IO::Link<T, TKind>>
     {

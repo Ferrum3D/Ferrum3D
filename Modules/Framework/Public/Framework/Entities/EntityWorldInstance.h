@@ -8,7 +8,7 @@ namespace FE::Framework
     //! @brief Own a world and its reflected systems and services. Services are initialized before systems and survive entity teardown.
     struct EntityWorldInstance final
     {
-        explicit EntityWorldInstance(EntityAssetServices* assets = nullptr);
+        EntityWorldInstance() = default;
         ~EntityWorldInstance();
         EntityWorldInstance(const EntityWorldInstance&) = delete;
         EntityWorldInstance& operator=(const EntityWorldInstance&) = delete;

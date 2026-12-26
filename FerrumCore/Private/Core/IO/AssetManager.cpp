@@ -1,14 +1,9 @@
-﻿#include <Core/Containers/ConcurrentQueue.h>
 #include <Core/IO/Artifact.h>
 #include <Core/IO/AssetManager.h>
 #include <Core/IO/Async.h>
 #include <Core/IO/DirectoryWatcher.h>
-#include <Core/IO/MemoryStream.h>
 #include <Core/Jobs/Jobs.h>
 #include <Core/Logging/Logger.h>
-#include <Core/Serialization/BinarySerialization.h>
-#include <Core/Serialization/JsonSerialization.h>
-#include <Core/Threading/FiberMutex.h>
 #include <Core/Threading/Mutex.h>
 #include <Core/Threading/Thread.h>
 #include <Core/Time/BaseTime.h>
@@ -19,1364 +14,1119 @@ namespace FE::IO
 {
     namespace
     {
-        struct Operation;
-    }
+        struct AssetEntry;
 
-    namespace Internal
-    {
-        struct AssetAcquisition final
-        {
-            std::atomic<uint32_t> m_externalRefs = 1;
-            uint32_t m_workRefs = 0;
-            AssetSlot* m_root = nullptr;
-            festd::unordered_dense_map<AssetID, Rtti::TypeID> m_members;
-            festd::unordered_dense_map<AssetID, AssetID> m_parents;
-            festd::vector<AssetSlot*> m_residentSlots;
-            festd::vector<Operation*> m_memberOperations;
-            uint32_t m_pendingMetadata = 0;
-            bool m_released = false;
-            std::atomic<AssetLoadResult> m_discovery = AssetLoadResult::kPending;
-            std::atomic<AssetLoadResult> m_result = AssetLoadResult::kPending;
-            Rc<WaitGroup> m_discoveryEvent = WaitGroup::Create();
-            Rc<WaitGroup> m_completionEvent = WaitGroup::Create();
-            festd::inline_string m_error;
-            void* m_targetOperation = nullptr;
-            std::atomic<bool> m_managerAlive = true;
-        };
-    } // namespace Internal
 
-    namespace
-    {
-        enum class State : uint8_t
+        enum class LoadStage : uint8_t
         {
-            // Metadata discovery is in flight. The dependency graph cannot be considered complete yet.
-            kMetadata,
-            // Metadata is valid and the primary payload is being read and decoded on a background worker.
-            kPayload,
-            // A deserialized CPU object is waiting for main-thread finalization.
-            kCandidate,
-            // The type streamer has started asynchronous finalization and must be polled by Tick.
-            kFinalizing,
-            // The object is visible through its slot and may be used by readers.
-            kPublished,
-            // Admission is closed and the detached object is waiting for concrete-generation readers to drain.
-            kRetiring,
-            // Retirement completed. A later request creates a fresh operation for this logical asset.
-            kDormant,
-            // A terminal error occurred before publication. No candidate from this operation is exposed.
-            kFailed
+            //! The loading job owns the version.
+            kReadingFiles,
+
+            //! Hard dependencies are loading.
+            kWaitingForDependencies,
+
+            //! The streamer returned AssetLoadStatus::kPending.
+            kStreaming,
+
+            kFinished,
         };
 
 
-        struct ReferenceGroup final
+        //! One load of the files of an asset. The first makes the asset ready, hot reload adds more.
+        //!
+        //! The loading job owns everything that is not marked as locked and passes it to the main thread by adding the version
+        //! to Impl::m_finishedJobs. It is a chain of jobs rather than one that waits for its reads: decompression runs in jobs
+        //! too, and could not start if waiting jobs occupied every fiber.
+        struct AssetVersion final
         {
-            festd::vector<Operation*> m_members;
-            AssetPublicationGate* m_gate = nullptr;
-        };
+            AssetEntry* m_entry = nullptr;
 
+            //! Signaled at the end of the loading job.
+            Rc<WaitGroup> m_job = WaitGroup::Create();
+            AssetVersion* m_nextFinishedJob = nullptr;
 
-        struct Operation final : public ConcurrentOnceConsumedQueue::Node
-        {
-            AssetID m_id;
-            AssetSlot* m_slot = nullptr;
-            State m_state = State::kMetadata;
-            // Assigned once when metadata completes. Streamers keep references to it for the lifetime of the object.
-            ArtifactRecord m_record;
-            festd::inline_string m_error;
-            festd::vector<Internal::AssetAcquisition*> m_subscribers;
+            ResolvedDataSource m_metadataSource;
+            festd::pmr::vector<std::byte> m_readBuffer;
+
+            ArtifactRecord m_artifact;
             const Rtti::Type* m_type = nullptr;
-            void* m_candidate = nullptr;
-            void* m_retiredObject = nullptr;
-            AssetFinalizeResult m_finalize = AssetFinalizeResult::kPending;
-            std::atomic<uint32_t> m_readHolds = 0;
-            bool m_cancelRequested = false;
-            uint32_t m_interestCount = 0;
-            uint64_t m_serial = 0;
-            Rc<Async::IController> m_activeController;
-            ReferenceGroup* m_publicationGroup = nullptr;
-            ReferenceGroup* m_retirementGroup = nullptr;
-            festd::vector<Operation*> m_dependencyHolds;
+            void* m_object = nullptr;
+            festd::string m_error;
+
+            //! In the order of the hard dependencies of the artifact. Each element owns a reference.
+            festd::inline_vector<AssetEntry*, 4> m_dependencies;
+
+            //! Main thread.
+            LoadStage m_stage = LoadStage::kReadingFiles;
+            uint32_t m_pendingDependencyCount = 0;
+
+            //! Main thread. Index in Impl::m_streamingLoads during LoadStage::kStreaming.
+            uint32_t m_streamingIndex = kInvalidIndex;
+
+            //! Main thread. Set between Streamer::BeginLoad and a successful Streamer::Unload.
+            Streamer* m_streamer = nullptr;
+
+            //! Locked. The read in progress.
+            Rc<Async::IController> m_controller;
+
+            //! Written by the main thread under the lock.
+            bool m_isCanceled = false;
+
+#if FE_DEVELOPMENT
+            //! Number of AssetPin that use the object. Only grows under the lock while the version is current.
+            std::atomic<uint32_t> m_pinCount = 0;
+
+            //! Another version was current when this one started loading.
+            bool m_isReload = false;
+
+            //! Main thread. The load failed because it would add a dependency cycle.
+            bool m_hasDependencyCycle = false;
+
+            //! Main thread. Impl::m_replacementCount when the streamer started to use the dependencies.
+            uint64_t m_streamerReplacementCount = 0;
+#endif
         };
 
 
-        void DestroyObject(Operation& operation, void* object)
+        struct AssetEntry final : public Internal::AssetRecord
         {
-            FE_PROFILER_ZONE();
+            //! Written under the lock.
+            AssetVersion* m_current = nullptr;
+            AssetVersion* m_loading = nullptr;
 
-            if (!object)
-                return;
+            //! Locked. Waiting in Impl::m_releasedEntries.
+            bool m_isReleased = false;
 
-            if (operation.m_type->m_destructor)
-                operation.m_type->m_destructor(object);
+            //! Locked. The manager is gone, so the last pointer deletes the entry.
+            bool m_isOrphaned = false;
 
-            Memory::DefaultFree(object);
+            //! Locked. Loading, current and unloading versions; a retired entry is deleted after the last of them.
+            uint32_t m_versionCount = 0;
+
+            //! Main thread. No pointers are left and Impl::m_entries does not contain the entry anymore.
+            bool m_isRetired = false;
+
+            //! Main thread. Loads that continue when the asset is ready or failed.
+            festd::vector<AssetVersion*> m_waitingLoads;
+
+            //! Main thread. The latest HasDependencyCycle that reached this entry.
+            uint64_t m_visitIndex = 0;
+
+#if FE_DEVELOPMENT
+            //! Main thread. Impl::m_replacementCount after hot reload replaced the object the last time.
+            uint64_t m_replacementIndex = 0;
+#endif
+        };
+
+
+        //! Guards the state marked as locked in entries, versions and the manager. It outlives managers, because asset pointers
+        //! can be released by any thread during and after the shutdown.
+        Threading::Mutex GAssetMutex;
+
+        constexpr festd::string_view kShutdownError = "the asset manager has shut down";
+
+
+        bool IsPinned([[maybe_unused]] const AssetVersion& version)
+        {
+#if FE_DEVELOPMENT
+            return version.m_pinCount.load(std::memory_order_acquire) > 0;
+#else
+            return false;
+#endif
         }
 
 
-        ArtifactMetadataError IoError(AssetID id, const Path& source, festd::string_view message)
+        void DestroyVersion(AssetVersion* version)
         {
-            ArtifactMetadataError result;
-            result.m_assetId = id;
-            result.m_source = source;
-            result.m_code = ArtifactMetadataErrorCode::kIoError;
-            result.m_message = message;
-            return result;
+            FE_PROFILER_ZONE();
+
+            FE_Assert(!IsPinned(*version), "Asset pins must be released before the asset manager shuts down");
+            if (version->m_object)
+            {
+                if (version->m_type->m_destructor)
+                    version->m_type->m_destructor(version->m_object);
+
+                Memory::DefaultFree(version->m_object);
+            }
+
+            Memory::DefaultDelete(version);
+        }
+
+
+        //! Result of loading an asset while there is no manager to load it.
+        AssetEntry* CreateOrphanedEntry(const AssetID assetId)
+        {
+            AssetEntry* entry = Memory::DefaultNew<AssetEntry>();
+            entry->m_assetId = assetId;
+            entry->m_isOrphaned = true;
+            entry->m_error = kShutdownError;
+            entry->m_refCount.store(1, std::memory_order_relaxed);
+            entry->m_state.store(AssetState::kFailed, std::memory_order_release);
+            return entry;
+        }
+
+
+        bool ConstructObject(AssetVersion& version)
+        {
+            const Rtti::Type* type = version.m_type;
+            if (type == nullptr || !type->m_deserialize)
+                return false;
+
+            const bool isTrivial = (type->m_flags & Rtti::TypeFlags::kTrivial) != Rtti::TypeFlags::kNone;
+            if (!type->m_defaultConstructor && !isTrivial)
+                return false;
+
+            version.m_object = Memory::DefaultAllocate(type->m_size, type->m_alignment);
+            if (type->m_defaultConstructor)
+                type->m_defaultConstructor(version.m_object);
+            else
+                std::memset(version.m_object, 0, type->m_size);
+
+            return true;
         }
 
 
 #if FE_DEVELOPMENT
         //! Tools often publish several files in quick succession, so wait until the artifacts directory has been quiet.
         constexpr double kArtifactReloadDelaySeconds = 0.2;
-
-
-        //! A hot reload started by the artifact watcher or by reload propagation.
-        struct ActiveReload final
-        {
-            AssetID m_assetId;
-            AssetRequest m_request;
-        };
 #endif
     } // namespace
 
 
     struct AssetManager::Impl final
     {
-        Threading::FiberMutex m_mutex;
-        festd::unordered_dense_map<AssetID, AssetSlot*> m_slots;
-        festd::unordered_dense_map<AssetID, Operation*> m_operations;
-        festd::unordered_dense_map<Rtti::TypeID, Streamer*> m_streamers;
-        festd::vector<AssetSlot*> m_ownedSlots;
-        festd::vector<Operation*> m_ownedOperations;
-        festd::vector<ReferenceGroup*> m_groups;
-        festd::vector<Rc<WaitGroup>> m_jobs;
-        festd::vector<Internal::AssetAcquisition*> m_waiters;
-        festd::unordered_dense_set<Internal::AssetAcquisition*> m_acquisitions;
-        ConcurrentOnceConsumedQueue m_payloadCompletions;
-        DefaultStreamer m_defaultStreamer;
-        bool m_shuttingDown = false;
-        uint32_t m_retiredGenerationCount = 0;
-        uint64_t m_nextOperationSerial = 0;
-        festd::unordered_dense_map<AssetID, uint64_t> m_latestOperationSerial;
-        festd::unordered_dense_map<AssetID, uint32_t> m_metadataReadCounts;
-#if FE_DEVELOPMENT
-        Rc<WaitGroup> m_entered;
-        Rc<WaitGroup> m_resume;
+        using ReadCallback = void (Impl::*)(AssetVersion& version);
 
-        // Hot reload state is only used from the main thread.
+        // Any thread.
+        AssetEntry& AcquireLocked(AssetID assetId, AssetVersion*& startedVersion);
+        AssetVersion& AddVersionLocked(AssetEntry& entry);
+        void ReleaseLocked(AssetEntry& entry);
+        void StartJob(AssetVersion& version);
+
+        // Loading jobs.
+        void ReadMetadata(AssetVersion& version);
+        void OnMetadataRead(AssetVersion& version);
+        bool DecodeMetadata(AssetVersion& version);
+        bool AcquireDependencies(AssetVersion& version);
+        void ReadPayload(AssetVersion& version);
+        void OnPayloadRead(AssetVersion& version);
+        void DecodePayload(AssetVersion& version);
+        void StartRead(AssetVersion& version, Async::Batch&& batch, ReadCallback callback);
+        bool FinishRead(AssetVersion& version);
+        void FinishJob(AssetVersion& version);
+
+        // Main thread.
+        void Tick();
+        void Shutdown();
+        void UpdateLoads();
+        void TakeFinishedJobs();
+        void WaitForDependencies(AssetVersion& version);
+        [[nodiscard]] bool HasDependencyCycle(const AssetVersion& version);
+        void PollStreamers();
+        void StartStreaming(AssetVersion& version);
+        AssetLoadStatus BeginStreaming(AssetVersion& version);
+        bool CheckDependencies(AssetVersion& version);
+        void FinishLoading(AssetVersion& version, AssetLoadStatus status);
+        void Publish(AssetVersion& version);
+        void Fail(AssetVersion& version);
+        void WakeWaitingLoads(AssetEntry& entry);
+        void StopLoadingLocked(AssetVersion& version);
+        void RemoveStreamingLoad(AssetVersion& version);
+        void CancelLocked(AssetVersion& version);
+        void RetireReleasedEntries();
+        void UpdateUnloads();
+        bool UnloadFromStreamer(AssetVersion& version, AssetUnloadMode mode);
+        void ReleaseDependencies(AssetVersion& version);
+        void FinishUnloading(AssetVersion& version);
+        void DeleteEntry(AssetEntry* entry);
+
+#if FE_DEVELOPMENT
+        void OnReloadPublished(AssetVersion& replacedVersion);
+        void OnReloadFailed(AssetVersion& version);
+        void UpdateHotReload();
+        void PollArtifactChanges();
+        void QueueChangedAssets();
+        void QueueDependents();
+        void StartPendingReloads();
+        void DropCyclicReloads();
+        [[nodiscard]] bool IsReloadingLocked(AssetID assetId) const;
+#endif
+
+        // Locked.
+        festd::unordered_dense_map<AssetID, AssetEntry*> m_entries;
+        festd::vector<AssetEntry*> m_releasedEntries;
+        bool m_isShuttingDown = false;
+
+        //! Linked list of versions whose job has finished. Jobs do not touch the manager after adding a version.
+        std::atomic<AssetVersion*> m_finishedJobs = nullptr;
+
+        // Main thread.
+        festd::unordered_dense_map<Rtti::TypeID, Streamer*> m_streamers;
+        festd::vector<Streamer*> m_tickedStreamers;
+        festd::vector<AssetVersion*> m_readyLoads;
+        festd::vector<AssetVersion*> m_streamingLoads;
+        festd::vector<AssetVersion*> m_unloads;
+        uint64_t m_visitIndex = 0;
+
+#if FE_DEVELOPMENT
+        // Locked.
+        uint32_t m_entryCount = 0;
+        festd::unordered_dense_map<AssetID, uint32_t> m_loadCounts;
+        Rc<WaitGroup> m_loadBarrierEntered;
+        Rc<WaitGroup> m_loadBarrierResume;
+
+        // Main thread.
         Path m_watchedCatalog;
         Rc<DirectoryWatcher> m_artifactWatcher;
         festd::vector<Path> m_changedArtifactFiles;
         uint64_t m_lastArtifactChangeTicks = 0;
         bool m_artifactChangesDropped = false;
         festd::unordered_dense_set<AssetID> m_pendingReloads;
-        festd::vector<ActiveReload> m_activeReloads;
-#endif
 
-        ~Impl();
-        AssetSlot& Slot(AssetID id);
-        Operation& GetOperation(AssetID id, festd::vector<Operation*>& starts);
-        void Join(Internal::AssetAcquisition& request, AssetID id, Rtti::TypeID type, AssetID parentId,
-                  festd::vector<Operation*>& starts);
-        void Expand(Internal::AssetAcquisition& request, Operation& operation, festd::vector<Operation*>& starts);
-        void CompleteMetadata(Operation& operation, ArtifactDecodeResult&& result);
-        void StartMetadata(Operation& operation);
-        void StartPayload(Operation& operation);
-        void TrackJob(Rc<WaitGroup>&& job);
-        void PruneCompletedJobs();
-        void CancelIfUnused(Operation& operation);
-        void Release(Internal::AssetAcquisition& request);
-        void Finish(Internal::AssetAcquisition& request, AssetLoadResult result, festd::string_view error = {},
-                    AssetID failedAssetId = AssetID::kNull);
-        void DiscoveryDone(Internal::AssetAcquisition& request);
-        void DetectGroups(Internal::AssetAcquisition& request);
-        void DeleteIfUnused(Internal::AssetAcquisition* request);
-        Streamer& GetStreamer(Operation& operation);
-        void Tick();
-#if FE_DEVELOPMENT
-        AssetRequest Reload(AssetID id);
-        void UpdateHotReload();
-        void PollArtifactChanges();
-        void QueueChangedAssets();
-        void CompleteReloads();
-        void PropagateReload(AssetID id);
-        void StartPendingReloads();
-        [[nodiscard]] bool IsReloadActive(AssetID id) const;
+        //! Errors of reloads that would add a dependency cycle, which another reload in progress may still break.
+        festd::unordered_dense_map<AssetID, festd::string> m_cyclicReloads;
+
+        //! Number of versions with m_isReload that are still loading.
+        uint32_t m_reloadCount = 0;
+
+        //! Number of objects replaced by hot reload, and how many of them QueueDependents has handled.
+        uint64_t m_replacementCount = 0;
+        uint64_t m_handledReplacementCount = 0;
 #endif
     };
 
     AssetManager::Impl* AssetManager::GImpl = nullptr;
 
 
-    AssetManager::Impl::~Impl()
+    AssetEntry& AssetManager::Impl::AcquireLocked(const AssetID assetId, AssetVersion*& startedVersion)
     {
-        FE_PROFILER_ZONE();
-
-        for (AssetSlot* slot : m_ownedSlots)
+        AssetEntry* entry = nullptr;
+        const auto iter = m_entries.find(assetId);
+        if (iter == m_entries.end())
         {
-            slot->m_completed.store(false, std::memory_order_release);
-            slot->m_publicationGate.store(nullptr, std::memory_order_release);
+            entry = Memory::DefaultNew<AssetEntry>();
+            entry->m_assetId = assetId;
+            m_entries.insert({ assetId, entry });
+            startedVersion = &AddVersionLocked(*entry);
+#if FE_DEVELOPMENT
+            ++m_entryCount;
+#endif
         }
-
-        for (Operation* operation : m_ownedOperations)
+        else
         {
-            void* object = operation->m_candidate;
-            if (operation->m_state == State::kPublished)
-                object = operation->m_slot->m_instance.load();
-            else if (operation->m_state == State::kRetiring)
-                object = operation->m_retiredObject;
+            entry = iter->second;
 
-            if (object)
+            // Nobody uses the failed asset anymore, so this is a new attempt even if Tick did not retire the entry yet.
+            const bool isUnused = entry->m_refCount.load(std::memory_order_acquire) == 0;
+            if (isUnused && entry->m_state.load(std::memory_order_acquire) == AssetState::kFailed)
             {
-                Streamer& streamer = GetStreamer(*operation);
-                if (operation->m_state == State::kFinalizing)
-                    streamer.CancelFinalize(*operation->m_slot, object);
-                else if (streamer.HasRunningOperations(*operation->m_slot, object))
-                    streamer.CancelAssetOperations(*operation->m_slot, object);
-                streamer.OnAssetDestroyed(*operation->m_slot, object);
+                entry->m_error.clear();
+                entry->m_state.store(AssetState::kLoading, std::memory_order_release);
+                startedVersion = &AddVersionLocked(*entry);
             }
-
-            DestroyObject(*operation, object);
-            Memory::DefaultDelete(operation);
         }
 
-        for (ReferenceGroup* group : m_groups)
-        {
-            if (group->m_gate)
-                Memory::DefaultDelete(group->m_gate);
-
-            Memory::DefaultDelete(group);
-        }
-
-        for (AssetSlot* slot : m_ownedSlots)
-        {
-            slot->m_instance.store(nullptr);
-            const uint32_t previous = slot->m_lifetimeRefCount.fetch_sub(1, std::memory_order_acq_rel);
-            FE_Assert(previous > 0, "Asset slot lifetime count underflow");
-            if (previous == 1)
-                Memory::DefaultDelete(slot);
-        }
+        entry->m_refCount.fetch_add(1, std::memory_order_relaxed);
+        return *entry;
     }
 
 
-    AssetSlot& AssetManager::Impl::Slot(AssetID id)
+    AssetVersion& AssetManager::Impl::AddVersionLocked(AssetEntry& entry)
     {
-        auto found = m_slots.find(id);
-        if (found != m_slots.end())
-            return *found->second;
-
-        AssetSlot* slot = Memory::DefaultNew<AssetSlot>();
-        slot->m_assetId = id;
-        m_slots.insert({ id, slot });
-        m_ownedSlots.push_back(slot);
-        return *slot;
+        AssetVersion* version = Memory::DefaultNew<AssetVersion>();
+        version->m_entry = &entry;
+        entry.m_loading = version;
+        ++entry.m_versionCount;
+#if FE_DEVELOPMENT
+        version->m_isReload = entry.m_current != nullptr;
+        ++m_loadCounts[entry.m_assetId];
+#endif
+        return *version;
     }
 
 
-    Operation& AssetManager::Impl::GetOperation(AssetID id, festd::vector<Operation*>& starts)
+    void AssetManager::Impl::ReleaseLocked(AssetEntry& entry)
     {
-        FE_PROFILER_ZONE();
+        const uint32_t previousRefCount = entry.m_refCount.fetch_sub(1, std::memory_order_acq_rel);
+        FE_Assert(previousRefCount > 0, "Asset reference count underflow");
 
-        auto found = m_operations.find(id);
-        if (found != m_operations.end())
-        {
-            Operation* operation = found->second;
-            if (operation->m_state == State::kRetiring && operation->m_retiredObject)
-            {
-                operation->m_slot->m_instance.store(operation->m_retiredObject, std::memory_order_relaxed);
-                operation->m_slot->m_completed.store(true, std::memory_order_release);
-                operation->m_retiredObject = nullptr;
-                operation->m_state = State::kPublished;
-            }
-
-            if (operation->m_state != State::kDormant && !operation->m_cancelRequested)
-                return *operation;
-        }
-
-        Operation* operation = Memory::DefaultNew<Operation>();
-        operation->m_id = id;
-        operation->m_slot = &Slot(id);
-        operation->m_serial = ++m_nextOperationSerial;
-        m_latestOperationSerial.insert_or_assign(id, operation->m_serial);
-        m_operations.insert_or_assign(id, operation);
-        m_ownedOperations.push_back(operation);
-        starts.push_back(operation);
-        return *operation;
-    }
-
-
-    void AssetManager::Impl::Join(Internal::AssetAcquisition& request, AssetID id, Rtti::TypeID type, AssetID parentId,
-                                  festd::vector<Operation*>& starts)
-    {
-        FE_PROFILER_ZONE();
-
-        if (request.m_discovery.load() != AssetLoadResult::kPending)
+        // The entry stays available until the next Tick, so that handing an asset over does not reload it.
+        if (previousRefCount > 1 || entry.m_isReleased)
             return;
 
-        auto member = request.m_members.find(id);
-        if (member != request.m_members.end())
-        {
-            if (type.IsValid() && member->second.IsValid() && member->second != type)
-                Finish(request, AssetLoadResult::kFailed, "incompatible dependency types", id);
-            else if (type.IsValid())
-                member->second = type;
-
-            return;
-        }
-
-        // Discovery is acquisition-local, while the underlying operation is shared. Recording membership before expanding the
-        // operation prevents cycles and repeated dependencies from contributing residency more than once to this acquisition.
-        Operation& operation = GetOperation(id, starts);
-        request.m_members.insert({ id, type });
-        request.m_parents.insert({ id, parentId });
-        request.m_residentSlots.push_back(operation.m_slot);
-        request.m_memberOperations.push_back(&operation);
-        ++operation.m_interestCount;
-        operation.m_slot->m_strongRefCount.fetch_add(1);
-
-        if (operation.m_state == State::kFailed)
-        {
-            Finish(request, AssetLoadResult::kFailed, operation.m_error, id);
-            return;
-        }
-
-        if (operation.m_state != State::kMetadata)
-        {
-            Expand(request, operation, starts);
-            return;
-        }
-
-        ++request.m_pendingMetadata;
-        ++request.m_workRefs;
-        operation.m_subscribers.push_back(&request);
+        entry.m_isReleased = true;
+        m_releasedEntries.push_back(&entry);
     }
 
 
-    void AssetManager::Impl::Expand(Internal::AssetAcquisition& request, Operation& operation, festd::vector<Operation*>& starts)
+    void AssetManager::Impl::StartJob(AssetVersion& version)
     {
-        FE_PROFILER_ZONE();
-
-        Rtti::TypeID expected = request.m_members.find(operation.m_id)->second;
-        if (expected.IsValid() && expected != operation.m_record.m_assetTypeId)
-        {
-            Finish(request, AssetLoadResult::kFailed, "dependency type does not match metadata", operation.m_id);
-            return;
-        }
-
-        // Only hard dependencies extend the load closure. Soft and optional links are retained as identities and do not start
-        // additional discovery.
-        for (const ArtifactDependencyRecord& dependency : operation.m_record.m_dependencies)
-        {
-            if (dependency.m_kind == DependencyKind::kHard)
-                Join(request, dependency.m_assetId, dependency.m_expectedTypeId, operation.m_id, starts);
-        }
+        Jobs::DispatchBackground([this, &version] {
+            ReadMetadata(version);
+        });
     }
 
 
-    void AssetManager::Impl::CompleteMetadata(Operation& operation, ArtifactDecodeResult&& result)
+    void AssetManager::Impl::ReadMetadata(AssetVersion& version)
     {
         FE_PROFILER_ZONE();
-
-        festd::vector<Operation*> starts;
-        bool payload = false;
-        {
-            std::lock_guard lock{ m_mutex };
-            const bool wasCanceled = operation.m_cancelRequested && operation.m_interestCount == 0;
-            if (wasCanceled)
-            {
-                operation.m_state = State::kDormant;
-            }
-            else if (result)
-            {
-                operation.m_record = std::move(result.value());
-                operation.m_type = Rtti::TypeRegistry::FindType(operation.m_record.m_assetTypeId);
-                auto current = m_operations.find(operation.m_id);
-                const bool ownsSlotMetadata = current != m_operations.end() && current->second == &operation;
-                if (ownsSlotMetadata)
-                {
-                    operation.m_slot->m_typeId = operation.m_record.m_assetTypeId;
-                    operation.m_slot->m_currentArtifactId = operation.m_record.m_artifactId;
-                }
-                operation.m_state = State::kPayload;
-                payload = true;
-
-                // Reserve dependency operations before expanding subscribers so concurrent acquisitions and cycles observe one
-                // operation. StartMetadata skips reservations that acquired no interest before dispatch.
-                for (const ArtifactDependencyRecord& dependency : operation.m_record.m_dependencies)
-                {
-                    if (dependency.m_kind == DependencyKind::kHard)
-                        GetOperation(dependency.m_assetId, starts);
-                }
-            }
-            else
-            {
-                operation.m_error = Fmt::Format("asset {} metadata stage failed at '{}': {}",
-                                                operation.m_id,
-                                                result.error().m_source,
-                                                result.error().m_message);
-                operation.m_state = State::kFailed;
-            }
-
-            // One decoded operation can unblock several acquisitions. Each subscriber expands its own deduplicated closure and
-            // reaches discovery completion only after every newly found hard dependency has also completed metadata decoding.
-            for (Internal::AssetAcquisition* request : operation.m_subscribers)
-            {
-                --request->m_pendingMetadata;
-                if (request->m_discovery.load() == AssetLoadResult::kPending)
-                {
-                    if (operation.m_state == State::kFailed)
-                        Finish(*request, AssetLoadResult::kFailed, operation.m_error, operation.m_id);
-                    else if (operation.m_state == State::kDormant)
-                        Finish(*request, AssetLoadResult::kCanceled, "asset operation was canceled", operation.m_id);
-                    else
-                        Expand(*request, operation, starts);
-
-                    if (request->m_pendingMetadata == 0 && request->m_discovery.load() == AssetLoadResult::kPending)
-                        DiscoveryDone(*request);
-                }
-
-                --request->m_workRefs;
-                DeleteIfUnused(request);
-            }
-            operation.m_subscribers.clear();
-        }
-
-        // Starting I/O outside the manager lock avoids running dispatch or an immediately completing backend while shared graph
-        // state is locked.
-        for (Operation* start : starts)
-            StartMetadata(*start);
-
-        if (payload)
-            StartPayload(operation);
-    }
-
-
-    void AssetManager::Impl::StartMetadata(Operation& operation)
-    {
-        FE_PROFILER_ZONE();
-
-        {
-            std::lock_guard lock{ m_mutex };
-            if (operation.m_interestCount == 0)
-            {
-                operation.m_cancelRequested = true;
-                operation.m_state = State::kDormant;
-                return;
-            }
-            ++m_metadataReadCounts[operation.m_id];
-        }
-
-        // Pipeline stage 1: resolve and decode artifact metadata on a worker. CompleteMetadata performs recursive hard-dependency
-        // discovery and starts the payload stage once this operation has a valid record.
-        Rc<WaitGroup> job = WaitGroup::Create();
-        Jobs::DispatchBackground(
-            [this, &operation] {
-                FE_PROFILER_ZONE_NAMED("Resolve artifact metadata");
 
 #if FE_DEVELOPMENT
-                Rc<WaitGroup> entered, resume;
-                {
-                    std::lock_guard lock{ m_mutex };
-                    entered = m_entered;
-                    resume = m_resume;
-                }
+        Rc<WaitGroup> entered;
+        Rc<WaitGroup> resume;
+        {
+            std::lock_guard lock{ GAssetMutex };
+            entered = m_loadBarrierEntered;
+            resume = m_loadBarrierResume;
+        }
 
-                if (entered)
-                    entered->Signal();
-                if (resume)
-                    resume->Wait();
+        if (entered)
+            entered->Signal();
+        if (resume)
+            resume->Wait();
 #endif
-                const ResolvedDataSource source = ArtifactStore::ResolveMeta(operation.m_id);
-                festd::pmr::vector<std::byte> bytes;
-                Rc<WaitGroup> done = WaitGroup::Create();
-                Async::Batch batch(source, done.Get());
-                batch.ReadAppendToEnd(bytes);
 
-                Rc<Async::IController> controller = Async::Read(batch);
-                {
-                    std::lock_guard lock{ m_mutex };
-                    operation.m_activeController = controller;
-                    if (operation.m_cancelRequested)
-                        controller->Cancel();
-                }
-                done->Wait();
-
-                {
-                    std::lock_guard lock{ m_mutex };
-                    operation.m_activeController.Reset();
-                }
-
-                if (controller->GetStatus() != Async::Status::kSucceeded)
-                {
-                    CompleteMetadata(operation,
-                                     festd::unexpected(IoError(operation.m_id, source.m_filePath, "metadata read failed")));
-                    return;
-                }
-
-                ArtifactResolutionContext context{ operation.m_id, ArtifactID::kNull, source };
-                CompleteMetadata(operation, ArtifactStore::Decode(bytes, context));
-            },
-            job.Get());
-
-        TrackJob(std::move(job));
+        version.m_metadataSource = ArtifactStore::ResolveMeta(version.m_entry->m_assetId);
+        Async::Batch batch(version.m_metadataSource);
+        batch.ReadAppendToEnd(version.m_readBuffer);
+        StartRead(version, std::move(batch), &Impl::OnMetadataRead);
     }
 
 
-    void AssetManager::Impl::StartPayload(Operation& operation)
+    void AssetManager::Impl::OnMetadataRead(AssetVersion& version)
     {
         FE_PROFILER_ZONE();
 
-        {
-            std::lock_guard lock{ m_mutex };
-            if (operation.m_cancelRequested && operation.m_interestCount == 0)
-            {
-                operation.m_state = State::kDormant;
-                return;
-            }
-        }
-
-        // Pipeline stage 2: read all planned chunks, decompress them into one logical payload, validate every decoded chunk, and
-        // deserialize a private candidate. Publication is deliberately deferred to Tick.
-        Rc<WaitGroup> job = WaitGroup::Create();
-        Jobs::DispatchBackground(
-            [this, &operation] {
-                FE_PROFILER_ZONE_NAMED("Read chunks");
-
-                const ArtifactPayloadRecord& payload = operation.m_record.m_payloads.front();
-                festd::pmr::vector<std::byte> bytes;
-
-                size_t size = 0;
-                for (const ArtifactChunkRecord& chunk : payload.m_chunks)
-                    size += static_cast<size_t>(chunk.m_uncompressedSize);
-
-                FE_Assert(size <= Constants::kMaxU32);
-                bytes.reserve(static_cast<uint32_t>(size));
-
-                Rc<WaitGroup> done = WaitGroup::Create();
-                Async::Batch batch(payload.m_resolvedDataSource, done.Get());
-                for (const ArtifactChunkRecord& chunk : payload.m_chunks)
-                {
-                    batch.ReadAppend(bytes,
-                                     chunk.m_compressionMethod,
-                                     chunk.m_compressedSize,
-                                     chunk.m_uncompressedSize,
-                                     chunk.m_offsetInPayload);
-                }
-
-                Rc<Async::IController> controller = Async::Read(batch);
-                {
-                    std::lock_guard lock{ m_mutex };
-                    operation.m_activeController = controller;
-                    if (operation.m_cancelRequested)
-                        controller->Cancel();
-                }
-                done->Wait();
-                {
-                    std::lock_guard lock{ m_mutex };
-                    operation.m_activeController.Reset();
-                }
-
-                if (controller->GetStatus() != Async::Status::kSucceeded)
-                    operation.m_error = Fmt::Format("asset {} artifact {} payload read failed at '{}'",
-                                                    operation.m_id,
-                                                    operation.m_record.m_artifactId,
-                                                    payload.m_resolvedDataSource.m_filePath);
-
-                if (operation.m_error.empty() && !VerifyPayloadChecksums(bytes, payload))
-                    operation.m_error = "primary payload checksum mismatch";
-
-                const bool hasDeserializer = operation.m_type && operation.m_type->m_deserialize;
-                const bool isTrivial =
-                    operation.m_type && (operation.m_type->m_flags & Rtti::TypeFlags::kTrivial) != Rtti::TypeFlags::kNone;
-                const bool canConstruct = operation.m_type && (operation.m_type->m_defaultConstructor || isTrivial);
-                if (operation.m_error.empty() && (!hasDeserializer || !canConstruct))
-                    operation.m_error = "asset type is not constructible and deserializable";
-
-                if (operation.m_error.empty())
-                {
-                    operation.m_candidate = Memory::DefaultAllocate(operation.m_type->m_size, operation.m_type->m_alignment);
-                    if (operation.m_type->m_defaultConstructor)
-                        operation.m_type->m_defaultConstructor(operation.m_candidate);
-                    else
-                        std::memset(operation.m_candidate, 0, operation.m_type->m_size);
-
-                    if (!DeserializePrimaryPayload(bytes, *operation.m_type, operation.m_candidate, operation.m_error))
-                    {
-                        DestroyObject(operation, operation.m_candidate);
-                        operation.m_candidate = nullptr;
-                    }
-                }
-
-                m_payloadCompletions.Enqueue(&operation);
-            },
-            job.Get());
-
-        TrackJob(std::move(job));
+        // Dependencies start loading as soon as they are known, in parallel with the payload.
+        if (DecodeMetadata(version) && AcquireDependencies(version))
+            ReadPayload(version);
+        else
+            FinishJob(version);
     }
 
 
-    void AssetManager::Impl::TrackJob(Rc<WaitGroup>&& job)
+    bool AssetManager::Impl::DecodeMetadata(AssetVersion& version)
+    {
+        const AssetID assetId = version.m_entry->m_assetId;
+        const ResolvedDataSource& source = version.m_metadataSource;
+        if (!FinishRead(version))
+        {
+            version.m_error = Fmt::Format("{}: failed to read metadata from '{}'", assetId, source.m_filePath);
+            return false;
+        }
+
+        ArtifactDecodeResult artifact =
+            ArtifactStore::Decode(version.m_readBuffer, ArtifactResolutionContext{ assetId, ArtifactID::kNull, source });
+        if (!artifact)
+        {
+            const ArtifactMetadataError& error = artifact.error();
+            version.m_error = Fmt::Format("{}: invalid metadata in '{}': {}", assetId, error.m_source, error.m_message);
+            return false;
+        }
+
+        version.m_artifact = std::move(artifact.value());
+        version.m_type = Rtti::TypeRegistry::FindType(version.m_artifact.m_assetTypeId);
+        return true;
+    }
+
+
+    bool AssetManager::Impl::AcquireDependencies(AssetVersion& version)
     {
         FE_PROFILER_ZONE();
 
-        std::lock_guard lock{ m_mutex };
-        PruneCompletedJobs();
-        m_jobs.push_back(std::move(job));
-    }
-
-
-    void AssetManager::Impl::PruneCompletedJobs()
-    {
-        for (uint32_t index = 0; index < m_jobs.size();)
+        festd::inline_vector<AssetVersion*, 8> startedVersions;
         {
-            if (m_jobs[index]->IsSignaled())
-            {
-                m_jobs[index] = std::move(m_jobs.back());
-                m_jobs.pop_back();
-            }
-            else
-                ++index;
-        }
-    }
+            std::lock_guard lock{ GAssetMutex };
+            if (version.m_isCanceled)
+                return false;
 
-
-    void AssetManager::Impl::Release(Internal::AssetAcquisition& request)
-    {
-        FE_PROFILER_ZONE();
-
-        if (request.m_released)
-            return;
-
-        request.m_released = true;
-        for (uint32_t index = 0; index < request.m_residentSlots.size(); ++index)
-        {
-            AssetSlot* slot = request.m_residentSlots[index];
-            Operation* operation = request.m_memberOperations[index];
-            uint32_t previous = slot->m_strongRefCount.fetch_sub(1);
-            FE_Assert(previous > 0, "Asset residency count underflow");
-            FE_Assert(operation->m_interestCount > 0, "Asset operation interest count underflow");
-            --operation->m_interestCount;
-            CancelIfUnused(*operation);
-        }
-    }
-
-
-    void AssetManager::Impl::CancelIfUnused(Operation& operation)
-    {
-        if (operation.m_interestCount != 0 || operation.m_state == State::kPublished || operation.m_state == State::kRetiring
-            || operation.m_state == State::kDormant || operation.m_state == State::kFailed)
-        {
-            return;
-        }
-
-        operation.m_cancelRequested = true;
-        if (operation.m_activeController)
-            operation.m_activeController->Cancel();
-    }
-
-
-    void AssetManager::Impl::Finish(Internal::AssetAcquisition& request, AssetLoadResult result, festd::string_view error,
-                                    AssetID failedAssetId)
-    {
-        FE_PROFILER_ZONE();
-
-        if (request.m_result.load() != AssetLoadResult::kPending)
-            return;
-
-        if (!error.empty())
-        {
-            if (request.m_root && failedAssetId.IsValid())
-            {
-                festd::inline_vector<AssetID, 8> path;
-                AssetID current = failedAssetId;
-                while (current.IsValid() && path.size() <= request.m_parents.size())
-                {
-                    path.push_back(current);
-                    if (current == request.m_root->m_assetId)
-                        break;
-
-                    auto parent = request.m_parents.find(current);
-                    current = parent == request.m_parents.end() ? AssetID::kNull : parent->second;
-                }
-
-                request.m_error = "root acquisition ";
-                const auto appendId = [&request](const AssetID id) {
-                    const auto text = Fmt::FixedFormat("{}", id);
-                    request.m_error.append(text.data(), text.size());
-                };
-                if (!path.empty() && path.back() == request.m_root->m_assetId)
-                {
-                    for (uint32_t index = path.size(); index > 0; --index)
-                    {
-                        if (index != path.size())
-                            request.m_error.append(" -> ");
-                        appendId(path[index - 1]);
-                    }
-                }
-                else
-                {
-                    appendId(request.m_root->m_assetId);
-                    request.m_error.append(" -> ");
-                    appendId(failedAssetId);
-                }
-                request.m_error.append(": ");
-                request.m_error.append(error.data(), error.size());
-            }
-            else if (request.m_root)
-            {
-                request.m_error = Fmt::FixedFormat("root acquisition {}: ", request.m_root->m_assetId);
-                request.m_error.append(error.data(), error.size());
-            }
-            else
-                request.m_error.assign(error.data(), error.size());
-        }
-
-        if (result != AssetLoadResult::kSucceeded)
-            Release(request);
-
-        request.m_result.store(result, std::memory_order_release);
-        if (request.m_discovery.load() == AssetLoadResult::kPending)
-        {
-            request.m_discovery.store(result, std::memory_order_release);
-            request.m_discoveryEvent->Signal();
-        }
-
-        request.m_completionEvent->Signal();
-    }
-
-
-    void AssetManager::Impl::DiscoveryDone(Internal::AssetAcquisition& request)
-    {
-        FE_PROFILER_ZONE();
-
-        // Discovery completion means that the complete hard metadata closure is known. It is intentionally separate from request
-        // completion: payload reads, finalization, and publication may all still be pending.
-        DetectGroups(request);
-        request.m_discovery.store(AssetLoadResult::kSucceeded, std::memory_order_release);
-        request.m_discoveryEvent->Signal();
-        ++request.m_workRefs;
-        m_waiters.push_back(&request);
-    }
-
-
-    void AssetManager::Impl::DetectGroups(Internal::AssetAcquisition& request)
-    {
-        FE_PROFILER_ZONE();
-
-        // Find strongly connected components in the hard-dependency graph. A cyclic component must be treated as one publication
-        // group because its candidates contain links to one another and no member may become observable before all members exist.
-        struct Node
-        {
-            Operation* m_operation;
-            uint32_t m_index = kInvalidIndex;
-            uint32_t m_low = kInvalidIndex;
-            bool m_active = false;
-        };
-
-        festd::vector<Node> nodes;
-        festd::unordered_dense_map<AssetID, uint32_t> indices;
-        for (const auto& member : request.m_members)
-        {
-            indices.insert({ member.first, nodes.size() });
-            Operation* operation = m_operations.find(member.first)->second;
-            if (member.first == request.m_root->m_assetId && request.m_targetOperation)
-                operation = static_cast<Operation*>(request.m_targetOperation);
-            nodes.push_back({ operation });
-        }
-
-        festd::vector<uint32_t> stack;
-        uint32_t next = 0;
-        const auto visit = [&](auto&& self, uint32_t index) -> void {
-            FE_PROFILER_ZONE_NAMED("Visit");
-
-            Node& node = nodes[index];
-            node.m_index = node.m_low = next++;
-            node.m_active = true;
-            stack.push_back(index);
-            for (const ArtifactDependencyRecord& dependency : node.m_operation->m_record.m_dependencies)
+            for (const ArtifactDependencyRecord& dependency : version.m_artifact.m_dependencies)
             {
                 if (dependency.m_kind != DependencyKind::kHard)
                     continue;
 
-                auto found = indices.find(dependency.m_assetId);
-                if (found == indices.end())
-                    continue;
-
-                Node& target = nodes[found->second];
-                if (target.m_index == kInvalidIndex)
-                {
-                    self(self, found->second);
-                    node.m_low = Math::Min(node.m_low, target.m_low);
-                }
-                else if (target.m_active)
-                {
-                    node.m_low = Math::Min(node.m_low, target.m_index);
-                }
+                AssetVersion* startedVersion = nullptr;
+                version.m_dependencies.push_back(&AcquireLocked(dependency.m_assetId, startedVersion));
+                if (startedVersion)
+                    startedVersions.push_back(startedVersion);
             }
-
-            if (node.m_low != node.m_index)
-                return;
-
-            festd::inline_vector<uint32_t, 8> component;
-            for (;;)
-            {
-                uint32_t member = stack.back();
-                stack.pop_back();
-                nodes[member].m_active = false;
-                component.push_back(member);
-                if (member == index)
-                    break;
-            }
-
-            bool cyclic = component.size() > 1;
-            if (!cyclic)
-            {
-                for (const ArtifactDependencyRecord& dependency : node.m_operation->m_record.m_dependencies)
-                {
-                    cyclic |= dependency.m_kind == DependencyKind::kHard && dependency.m_assetId == node.m_operation->m_id;
-                }
-            }
-
-            if (!cyclic)
-                return;
-
-            ReferenceGroup* group = nullptr;
-            bool hasPublishedMember = false;
-            for (uint32_t member : component)
-            {
-                Operation* operation = nodes[member].m_operation;
-                hasPublishedMember |= operation->m_state == State::kPublished;
-                if (operation->m_publicationGroup)
-                {
-                    FE_Assert(group == nullptr || group == operation->m_publicationGroup,
-                              "Asset operations belong to incompatible publication groups");
-                    group = operation->m_publicationGroup;
-                }
-            }
-
-            if (hasPublishedMember)
-                return;
-
-            if (!group)
-            {
-                group = Memory::DefaultNew<ReferenceGroup>();
-                m_groups.push_back(group);
-            }
-
-            for (uint32_t member : component)
-            {
-                Operation* operation = nodes[member].m_operation;
-                if (!operation->m_publicationGroup)
-                {
-                    operation->m_publicationGroup = group;
-                    group->m_members.push_back(operation);
-                }
-            }
-        };
-
-        for (uint32_t index = 0; index < nodes.size(); ++index)
-        {
-            if (nodes[index].m_index == kInvalidIndex)
-                visit(visit, index);
         }
+
+        for (AssetVersion* startedVersion : startedVersions)
+            StartJob(*startedVersion);
+
+        return true;
     }
 
 
-    Streamer& AssetManager::Impl::GetStreamer(Operation& operation)
+    void AssetManager::Impl::ReadPayload(AssetVersion& version)
     {
-        auto found = m_streamers.find(operation.m_record.m_assetTypeId);
-        return found == m_streamers.end() ? m_defaultStreamer : *found->second;
+        const ArtifactPayloadRecord& payload = version.m_artifact.m_payloads.front();
+
+        size_t byteSize = 0;
+        for (const ArtifactChunkRecord& chunk : payload.m_chunks)
+            byteSize += static_cast<size_t>(chunk.m_uncompressedSize);
+
+        FE_Assert(byteSize <= Constants::kMaxU32);
+        version.m_readBuffer.clear();
+        version.m_readBuffer.reserve(static_cast<uint32_t>(byteSize));
+
+        Async::Batch batch(payload.m_resolvedDataSource);
+        for (const ArtifactChunkRecord& chunk : payload.m_chunks)
+        {
+            batch.ReadAppend(version.m_readBuffer,
+                             chunk.m_compressionMethod,
+                             chunk.m_compressedSize,
+                             chunk.m_uncompressedSize,
+                             chunk.m_offsetInPayload);
+        }
+
+        StartRead(version, std::move(batch), &Impl::OnPayloadRead);
+    }
+
+
+    void AssetManager::Impl::OnPayloadRead(AssetVersion& version)
+    {
+        FE_PROFILER_ZONE();
+
+        DecodePayload(version);
+        version.m_readBuffer = {};
+        FinishJob(version);
+    }
+
+
+    void AssetManager::Impl::DecodePayload(AssetVersion& version)
+    {
+        const AssetID assetId = version.m_entry->m_assetId;
+        const ArtifactPayloadRecord& payload = version.m_artifact.m_payloads.front();
+        if (!FinishRead(version))
+        {
+            version.m_error = Fmt::Format("{}: failed to read artifact {} from '{}'",
+                                          assetId,
+                                          version.m_artifact.m_artifactId,
+                                          payload.m_resolvedDataSource.m_filePath);
+            return;
+        }
+
+        if (!VerifyPayloadChecksums(version.m_readBuffer, payload))
+        {
+            version.m_error = Fmt::Format("{}: payload checksum mismatch", assetId);
+            return;
+        }
+
+        if (!ConstructObject(version))
+        {
+            version.m_error = Fmt::Format("{}: the asset type cannot be constructed and deserialized", assetId);
+            return;
+        }
+
+        festd::inline_string error;
+        if (!DeserializePrimaryPayload(version.m_readBuffer, *version.m_type, version.m_object, error))
+            version.m_error = Fmt::Format("{}: {}", assetId, error);
+    }
+
+
+    void AssetManager::Impl::StartRead(AssetVersion& version, Async::Batch&& batch, const ReadCallback callback)
+    {
+        const Rc<WaitGroup> completion = WaitGroup::Create();
+        batch.SetCompletionWaitGroup(completion.Get());
+
+        const Rc<Async::IController> controller = Async::Read(std::move(batch));
+        {
+            std::lock_guard lock{ GAssetMutex };
+            version.m_controller = controller;
+            if (version.m_isCanceled)
+                controller->Cancel();
+        }
+
+        Jobs::DispatchBackground({ completion }, [this, &version, callback] {
+            (this->*callback)(version);
+        });
+    }
+
+
+    bool AssetManager::Impl::FinishRead(AssetVersion& version)
+    {
+        Rc<Async::IController> controller;
+        {
+            std::lock_guard lock{ GAssetMutex };
+            controller = std::move(version.m_controller);
+            version.m_controller.Reset();
+        }
+
+        return controller->GetStatus() == Async::Status::kSucceeded;
+    }
+
+
+    void AssetManager::Impl::FinishJob(AssetVersion& version)
+    {
+        // The main thread can destroy the version as soon as it is in the list.
+        const Rc<WaitGroup> job = version.m_job;
+        AssetVersion* next = m_finishedJobs.load(std::memory_order_relaxed);
+        do
+        {
+            version.m_nextFinishedJob = next;
+        }
+        while (!m_finishedJobs.compare_exchange_weak(next, &version, std::memory_order_release, std::memory_order_relaxed));
+
+        job->Signal();
     }
 
 
     void AssetManager::Impl::Tick()
     {
-        // Pipeline stage 3: transfer background deserialization results to the main-thread state machine. Workers only enqueue
-        // completions, so streamer callbacks and publication always happen from Tick.
-        std::unique_lock lock{ m_mutex };
-        ConcurrentOnceConsumedQueue::Node* completion = m_payloadCompletions.DequeueAll();
-        while (completion)
+        FE_PROFILER_ZONE();
+
+        // Drop unused assets first, so that they are canceled rather than published.
+        RetireReleasedEntries();
+        UpdateLoads();
+        UpdateUnloads();
+#if FE_DEVELOPMENT
+        UpdateHotReload();
+#endif
+    }
+
+
+    void AssetManager::Impl::UpdateLoads()
+    {
+        FE_PROFILER_ZONE();
+
+        PollStreamers();
+        TakeFinishedJobs();
+
+        // Finishing an asset makes the ones that waited for it ready, so whole chains complete in one tick.
+        while (!m_readyLoads.empty())
         {
-            Operation* operation = static_cast<Operation*>(completion);
-            completion = completion->m_next;
-            const bool wasAbandoned = operation->m_cancelRequested && operation->m_interestCount == 0;
-            operation->m_state =
-                wasAbandoned ? State::kDormant : (operation->m_error.empty() ? State::kCandidate : State::kFailed);
-            if (operation->m_state != State::kCandidate && operation->m_candidate)
-            {
-                void* candidate = operation->m_candidate;
-                operation->m_candidate = nullptr;
-                lock.unlock();
-                DestroyObject(*operation, candidate);
-                lock.lock();
-            }
+            AssetVersion& version = *m_readyLoads.back();
+            m_readyLoads.pop_back();
+            StartStreaming(version);
         }
+    }
 
-        // Operations are manager-owned until shutdown. Process only the prefix visible at tick start; background discovery may
-        // append more operations while callbacks run without invalidating the stable operation objects.
-        const uint32_t operationCount = m_ownedOperations.size();
-        festd::unordered_dense_set<ReferenceGroup*> processedGroups;
 
-        const auto failGroup = [this, &lock](const festd::span<Operation* const> members, const festd::string_view error) {
-            festd::inline_vector<Operation*, 8> destroyOperations;
-            festd::inline_vector<void*, 8> destroyObjects;
-            festd::inline_vector<Operation*, 8> cancelOperations;
-            festd::inline_vector<Streamer*, 8> cancelStreamers;
-            festd::inline_vector<void*, 8> cancelObjects;
-            for (Operation* member : members)
-            {
-                if (member->m_state == State::kPublished)
-                    continue;
-
-                if (member->m_state == State::kFinalizing && member->m_candidate)
-                {
-                    cancelOperations.push_back(member);
-                    cancelStreamers.push_back(&GetStreamer(*member));
-                    cancelObjects.push_back(member->m_candidate);
-                }
-
-                if (member->m_error.empty())
-                    member->m_error = error;
-                member->m_state = State::kFailed;
-                if (member->m_candidate)
-                {
-                    destroyOperations.push_back(member);
-                    destroyObjects.push_back(member->m_candidate);
-                    member->m_candidate = nullptr;
-                }
-            }
-
-            lock.unlock();
-            for (uint32_t index = 0; index < cancelOperations.size(); ++index)
-            {
-                Operation* operation = cancelOperations[index];
-                cancelStreamers[index]->CancelFinalize(*operation->m_slot, cancelObjects[index]);
-            }
-            for (uint32_t index = 0; index < destroyOperations.size(); ++index)
-                DestroyObject(*destroyOperations[index], destroyObjects[index]);
-            lock.lock();
-        };
-
-        for (uint32_t operationIndex = 0; operationIndex < operationCount; ++operationIndex)
+    void AssetManager::Impl::TakeFinishedJobs()
+    {
+        AssetVersion* version = m_finishedJobs.exchange(nullptr, std::memory_order_acquire);
+        while (version)
         {
-            Operation* seed = m_ownedOperations[operationIndex];
-            if (seed->m_state != State::kCandidate && seed->m_state != State::kFinalizing)
-                continue;
-
-            ReferenceGroup* group = seed->m_publicationGroup;
-            if (group && !processedGroups.insert(group).second)
-                continue;
-
-            festd::inline_vector<Operation*, 8> members;
-            if (!group)
-            {
-                members.push_back(seed);
-            }
+            AssetVersion* next = version->m_nextFinishedJob;
+            if (version->m_isCanceled)
+                version->m_stage = LoadStage::kFinished;
             else
-            {
-                members.insert(members.end(), group->m_members.begin(), group->m_members.end());
-            }
+                WaitForDependencies(*version);
 
-            bool wasSuperseded = false;
-            for (Operation* member : members)
-            {
-                auto latest = m_latestOperationSerial.find(member->m_id);
-                wasSuperseded |= latest == m_latestOperationSerial.end() || latest->second != member->m_serial;
-                wasSuperseded |= member->m_cancelRequested;
-            }
-            if (wasSuperseded)
-            {
-                failGroup(members, "asset operation was superseded or canceled");
-                continue;
-            }
+            version = next;
+        }
+    }
 
-            // A reference group advances as a unit. In particular, a hard cycle cannot finalize or publish while one of its
-            // candidates is still being produced by a worker.
-            bool candidatesReady = true;
-            bool groupFailed = false;
-            bool orderedCycle = false;
-            for (Operation* member : members)
-            {
-                candidatesReady &= member->m_state == State::kCandidate || member->m_state == State::kFinalizing
-                    || member->m_state == State::kPublished;
-                groupFailed |= member->m_state == State::kFailed;
-                orderedCycle |= group && GetStreamer(*member).RequiresFinalizedDependencies();
-            }
 
-            if (groupFailed)
-            {
-                failGroup(members, "asset reference group member failed");
-                continue;
-            }
+    void AssetManager::Impl::WaitForDependencies(AssetVersion& version)
+    {
+        version.m_stage = LoadStage::kWaitingForDependencies;
 
-            if (!candidatesReady)
-                continue;
-
-            // A streamer that needs already-finalized dependencies imposes an ordering edge. Such an edge cannot be satisfied
-            // inside a cycle, so fail deterministically instead of leaving the group pending forever.
-            if (orderedCycle)
-            {
-                failGroup(members, "finalization-order cycle is unsupported");
-                continue;
-            }
-
-            // Dependencies inside this group are candidates by construction. External dependencies gate publication. Finalizers
-            // that do not request dependency ordering may overlap that wait.
-            bool dependenciesReady = true;
-            bool dependencyFailed = false;
-            festd::inline_vector<uint8_t, 8> memberDependenciesValidated;
-            festd::inline_vector<uint8_t, 8> memberDependenciesReady;
-            for (Operation* member : members)
-            {
-                bool currentDependenciesValidated = true;
-                bool currentDependenciesReady = true;
-                for (const ArtifactDependencyRecord& dependency : member->m_record.m_dependencies)
-                {
-                    if (dependency.m_kind != DependencyKind::kHard)
-                        continue;
-
-                    auto targetIt = m_operations.find(dependency.m_assetId);
-                    if (targetIt == m_operations.end())
-                    {
-                        dependencyFailed = true;
-                        currentDependenciesValidated = false;
-                        currentDependenciesReady = false;
-                        continue;
-                    }
-
-                    Operation* target = targetIt->second;
-                    const bool sameGroup = group && target->m_publicationGroup == group;
-                    const bool typeIsKnown = target->m_slot->m_typeId.IsValid();
-                    const bool typeMismatch = typeIsKnown && target->m_slot->m_typeId != dependency.m_expectedTypeId;
-                    if (target->m_state == State::kFailed || typeMismatch)
-                    {
-                        dependencyFailed = true;
-                        currentDependenciesValidated = false;
-                        currentDependenciesReady = false;
-                    }
-                    else if (!typeIsKnown)
-                    {
-                        currentDependenciesValidated = false;
-                        currentDependenciesReady = false;
-                    }
-                    else if (!sameGroup && target->m_state != State::kPublished)
-                    {
-                        currentDependenciesReady = false;
-                    }
-                }
-
-                memberDependenciesValidated.push_back(currentDependenciesValidated);
-                memberDependenciesReady.push_back(currentDependenciesReady);
-                dependenciesReady &= currentDependenciesReady;
-            }
-
-            if (dependencyFailed)
-            {
-                failGroup(members, "hard dependency failed or has an incompatible type");
-                continue;
-            }
-
-            // Pipeline stage 4: start or poll type-specific finalization. Streamer callbacks execute without the registry lock,
-            // while operation state changes remain synchronized with concurrent requests and discovery.
-            bool finalized = true;
-            bool failed = false;
-            for (uint32_t memberIndex = 0; memberIndex < members.size(); ++memberIndex)
-            {
-                Operation* member = members[memberIndex];
-                if (member->m_state == State::kPublished)
-                    continue;
-
-                Streamer* streamer = &GetStreamer(*member);
-                const bool isStarting = member->m_state == State::kCandidate;
-                const bool dependenciesValidated = memberDependenciesValidated[memberIndex] != 0;
-                const bool dependencyOrderSatisfied = memberDependenciesReady[memberIndex] != 0;
-                bool mayStart = dependenciesValidated;
-                if (streamer->RequiresFinalizedDependencies())
-                    mayStart &= dependencyOrderSatisfied;
-                const bool shouldInvoke = (isStarting && mayStart)
-                    || (member->m_state == State::kFinalizing && member->m_finalize == AssetFinalizeResult::kPending);
-                if (shouldInvoke)
-                {
-                    if (isStarting)
-                        member->m_state = State::kFinalizing;
-
-                    AssetSlot* slot = member->m_slot;
-                    void* candidate = member->m_candidate;
-                    lock.unlock();
-                    const AssetFinalizeResult result = isStarting
-                        ? streamer->FinalizeAssetLoading(*slot, member->m_record, candidate)
-                        : streamer->PollFinalize(*slot, candidate);
-                    lock.lock();
-                    member->m_finalize = result;
-                }
-
-                finalized &= member->m_finalize == AssetFinalizeResult::kSucceeded;
-                failed |= member->m_finalize == AssetFinalizeResult::kFailed;
-            }
-
-            if (failed)
-            {
-                failGroup(members, "asset finalization failed");
-                continue;
-            }
-
-            if (!finalized || !dependenciesReady)
-                continue;
-
-            // Pipeline stage 5: commit the group. Completed is published before readers consult the gate; the shared release-store
-            // then opens one visibility boundary only after every candidate pointer is installed.
-            AssetPublicationGate* gate = nullptr;
-            if (group)
-            {
-                if (!group->m_gate)
-                    group->m_gate = Memory::DefaultNew<AssetPublicationGate>();
-                gate = group->m_gate;
-            }
-            for (Operation* member : members)
-            {
-                if (member->m_state != State::kPublished)
-                {
-                    auto currentIt = m_operations.find(member->m_id);
-                    Operation* current = currentIt == m_operations.end() ? nullptr : currentIt->second;
-                    if (current && current != member && current->m_state == State::kPublished)
-                    {
-                        current->m_retiredObject = member->m_slot->m_instance.load(std::memory_order_acquire);
-                        current->m_retirementGroup = nullptr;
-                        current->m_state = State::kRetiring;
-                    }
-
-                    m_operations.insert_or_assign(member->m_id, member);
-                    member->m_slot->m_typeId = member->m_record.m_assetTypeId;
-                    member->m_slot->m_currentArtifactId = member->m_record.m_artifactId;
-
-                    for (const ArtifactDependencyRecord& dependency : member->m_record.m_dependencies)
-                    {
-                        if (dependency.m_kind != DependencyKind::kHard)
-                            continue;
-                        Operation* target = m_operations.find(dependency.m_assetId)->second;
-                        const bool sameGroup = group && target->m_publicationGroup == group;
-                        if (!sameGroup)
-                        {
-                            target->m_readHolds.fetch_add(1, std::memory_order_relaxed);
-                            member->m_dependencyHolds.push_back(target);
-                        }
-                    }
-
-                    member->m_slot->m_publicationGate.store(gate, std::memory_order_relaxed);
-                    member->m_slot->m_instance.store(member->m_candidate, std::memory_order_relaxed);
-                    member->m_candidate = nullptr;
-                    member->m_slot->m_generation.fetch_add(1, std::memory_order_relaxed);
-                    member->m_slot->m_completed.store(true, std::memory_order_release);
-                    member->m_state = State::kPublished;
-                }
-            }
-
-            if (gate)
-                gate->m_isOpen.store(true, std::memory_order_release);
+        // The asset builder rejects cycles, but the catalog can combine artifacts from different builds. Assets of a cycle would
+        // wait for each other forever, or keep each other loaded if hot reload completed the cycle.
+        if (version.m_error.empty() && HasDependencyCycle(version))
+        {
+            version.m_error = Fmt::Format("{}: hard dependencies form a cycle", version.m_entry->m_assetId);
+#if FE_DEVELOPMENT
+            version.m_hasDependencyCycle = true;
+#endif
         }
 
-        // Complete acquisitions only after every member of their hard closure is published, or as soon as any member fails.
-        for (uint32_t index = 0; index < m_waiters.size();)
+        if (version.m_error.empty())
         {
-            Internal::AssetAcquisition* request = m_waiters[index];
-            if (request->m_result.load(std::memory_order_acquire) != AssetLoadResult::kPending)
+            for (AssetEntry* dependency : version.m_dependencies)
             {
-                --request->m_workRefs;
-                m_waiters.erase(m_waiters.begin() + index);
-                DeleteIfUnused(request);
-                continue;
-            }
+                if (dependency->m_state.load(std::memory_order_relaxed) != AssetState::kLoading)
+                    continue;
 
-            bool failed = false, published = true;
-            festd::string_view error;
-            AssetID failedAssetId = AssetID::kNull;
-            for (const auto& member : request->m_members)
+                dependency->m_waitingLoads.push_back(&version);
+                ++version.m_pendingDependencyCount;
+            }
+        }
+
+        if (version.m_pendingDependencyCount == 0)
+            m_readyLoads.push_back(&version);
+    }
+
+
+    bool AssetManager::Impl::HasDependencyCycle(const AssetVersion& version)
+    {
+        FE_PROFILER_ZONE();
+
+        // Assets that are ready cannot depend on one that was never published, so only waiting loads are visited, unless a
+        // reload in progress adds dependencies to ready assets. The last version of a cycle to get here sees all of it.
+        bool visitsReadyAssets = false;
+#if FE_DEVELOPMENT
+        visitsReadyAssets = m_reloadCount > 0;
+#endif
+
+        ++m_visitIndex;
+        festd::inline_vector<const AssetVersion*, 16> stack;
+        stack.push_back(&version);
+        while (!stack.empty())
+        {
+            const AssetVersion* visitedVersion = stack.back();
+            stack.pop_back();
+            for (AssetEntry* dependency : visitedVersion->m_dependencies)
             {
-                Operation* operation = m_operations.find(member.first)->second;
-                if (member.first == request->m_root->m_assetId && request->m_targetOperation)
-                    operation = static_cast<Operation*>(request->m_targetOperation);
-                failed |= operation->m_state == State::kFailed;
-                published &= operation->m_state == State::kPublished;
-                if (operation->m_state == State::kFailed)
-                {
-                    error = operation->m_error;
-                    failedAssetId = member.first;
-                }
-            }
+                if (dependency == version.m_entry)
+                    return true;
 
-            if (!failed && !published)
+                if (std::exchange(dependency->m_visitIndex, m_visitIndex) == m_visitIndex)
+                    continue;
+
+                if (dependency->m_loading && dependency->m_loading->m_stage != LoadStage::kReadingFiles)
+                    stack.push_back(dependency->m_loading);
+                if (dependency->m_current && visitsReadyAssets)
+                    stack.push_back(dependency->m_current);
+            }
+        }
+
+        return false;
+    }
+
+
+    void AssetManager::Impl::PollStreamers()
+    {
+        FE_PROFILER_ZONE();
+
+        for (uint32_t index = 0; index < m_streamingLoads.size();)
+        {
+            AssetVersion& version = *m_streamingLoads[index];
+            const AssetLoadStatus status = version.m_streamer->PollLoad(version.m_object);
+            if (status == AssetLoadStatus::kPending)
             {
                 ++index;
                 continue;
             }
 
-            Finish(*request, failed ? AssetLoadResult::kFailed : AssetLoadResult::kSucceeded, error, failedAssetId);
-            --request->m_workRefs;
-            m_waiters.erase(m_waiters.begin() + index);
-            DeleteIfUnused(request);
+            RemoveStreamingLoad(version);
+            FinishLoading(version, status);
+        }
+    }
+
+
+    void AssetManager::Impl::StartStreaming(AssetVersion& version)
+    {
+        const bool canStream = version.m_error.empty() && CheckDependencies(version);
+        const AssetLoadStatus status = canStream ? BeginStreaming(version) : AssetLoadStatus::kFailed;
+        if (status != AssetLoadStatus::kPending)
+        {
+            FinishLoading(version, status);
+            return;
         }
 
-        // Zero residency demand makes a generation eligible for eviction. Close admission and detach an entire cyclic group as
-        // one action; generation readers that entered before this point keep the detached objects alive.
-        processedGroups.clear();
-        for (uint32_t operationIndex = 0; operationIndex < operationCount; ++operationIndex)
+        version.m_stage = LoadStage::kStreaming;
+        version.m_streamingIndex = m_streamingLoads.size();
+        m_streamingLoads.push_back(&version);
+    }
+
+
+    AssetLoadStatus AssetManager::Impl::BeginStreaming(AssetVersion& version)
+    {
+        FE_PROFILER_ZONE();
+
+        const AssetEntry& entry = *version.m_entry;
+        if (entry.m_current && entry.m_typeId != version.m_artifact.m_assetTypeId)
         {
-            Operation* seed = m_ownedOperations[operationIndex];
-            if (seed->m_state != State::kPublished || seed->m_slot->m_strongRefCount.load() != 0)
+            version.m_error = Fmt::Format("{}: hot reload cannot change the asset type", entry.m_assetId);
+            return AssetLoadStatus::kFailed;
+        }
+
+        version.m_streamer = FindStreamer(version.m_artifact.m_assetTypeId);
+        if (version.m_streamer == nullptr)
+            return AssetLoadStatus::kSucceeded;
+
+#if FE_DEVELOPMENT
+        version.m_streamerReplacementCount = m_replacementCount;
+#endif
+        return version.m_streamer->BeginLoad(version.m_artifact, version.m_object);
+    }
+
+
+    bool AssetManager::Impl::CheckDependencies(AssetVersion& version)
+    {
+        const AssetID assetId = version.m_entry->m_assetId;
+        uint32_t dependencyIndex = 0;
+        for (const ArtifactDependencyRecord& dependency : version.m_artifact.m_dependencies)
+        {
+            if (dependency.m_kind != DependencyKind::kHard)
                 continue;
 
-            auto current = m_operations.find(seed->m_id);
-            if (current == m_operations.end() || current->second != seed)
-                continue;
-
-            ReferenceGroup* group = seed->m_publicationGroup;
-            bool intactGroup = group != nullptr;
-            if (group)
+            const AssetEntry& entry = *version.m_dependencies[dependencyIndex++];
+            if (entry.m_state.load(std::memory_order_relaxed) == AssetState::kFailed)
             {
-                for (Operation* member : group->m_members)
-                {
-                    auto memberCurrent = m_operations.find(member->m_id);
-                    intactGroup &= memberCurrent != m_operations.end() && memberCurrent->second == member
-                        && member->m_state == State::kPublished;
-                }
+                version.m_error = Fmt::Format("{} -> {}", assetId, entry.m_error);
+                return false;
             }
 
-            if (intactGroup && !processedGroups.insert(group).second)
-                continue;
-
-            festd::inline_vector<Operation*, 8> members;
-            if (intactGroup)
+            if (dependency.m_expectedTypeId.IsValid() && dependency.m_expectedTypeId != entry.m_typeId)
             {
-                for (Operation* member : group->m_members)
-                    members.push_back(member);
-            }
-            else
-                members.push_back(seed);
-
-            bool mayRetire = true;
-            for (Operation* member : members)
-                mayRetire &= member->m_state == State::kPublished && member->m_slot->m_strongRefCount.load() == 0;
-            if (!mayRetire)
-                continue;
-
-            for (Operation* member : members)
-            {
-                member->m_slot->m_completed.store(false, std::memory_order_release);
-                member->m_retiredObject = member->m_slot->m_instance.exchange(nullptr, std::memory_order_acq_rel);
-                member->m_retirementGroup = intactGroup ? group : nullptr;
-                member->m_state = State::kRetiring;
+                version.m_error = Fmt::Format("{} -> {}: the dependency has an unexpected type", assetId, entry.m_assetId);
+                return false;
             }
         }
 
-        // Concrete destruction is a main-thread operation. Dependents and cyclic groups are retained until every admitted reader
-        // in the retirement unit has left, so destructors cannot observe already-reclaimed required objects.
-        processedGroups.clear();
-        for (uint32_t operationIndex = 0; operationIndex < operationCount; ++operationIndex)
+        return true;
+    }
+
+
+    void AssetManager::Impl::FinishLoading(AssetVersion& version, const AssetLoadStatus status)
+    {
+        version.m_stage = LoadStage::kFinished;
+        if (status == AssetLoadStatus::kSucceeded)
         {
-            Operation* seed = m_ownedOperations[operationIndex];
-            if (seed->m_state != State::kRetiring)
-                continue;
+            Publish(version);
+            return;
+        }
 
-            ReferenceGroup* group = seed->m_retirementGroup;
-            if (group && !processedGroups.insert(group).second)
-                continue;
+        if (version.m_error.empty())
+            version.m_error = Fmt::Format("{}: the streamer failed to load the asset", version.m_entry->m_assetId);
 
-            festd::inline_vector<Operation*, 8> members;
-            bool readersDrained = true;
-            if (group)
+        Fail(version);
+    }
+
+
+    void AssetManager::Impl::Publish(AssetVersion& version)
+    {
+        AssetEntry& entry = *version.m_entry;
+        AssetVersion* replacedVersion = entry.m_current;
+        {
+            std::lock_guard lock{ GAssetMutex };
+            entry.m_loading = nullptr;
+            entry.m_current = &version;
+        }
+
+        // Other threads read the type without synchronization once the asset is ready, and hot reload cannot change it.
+        if (replacedVersion == nullptr)
+            entry.m_typeId = version.m_artifact.m_assetTypeId;
+
+        entry.m_object.store(version.m_object, std::memory_order_release);
+        entry.m_version.fetch_add(1, std::memory_order_release);
+        entry.m_state.store(AssetState::kReady, std::memory_order_release);
+        WakeWaitingLoads(entry);
+
+#if FE_DEVELOPMENT
+        if (replacedVersion)
+            OnReloadPublished(*replacedVersion);
+#else
+        FE_Assert(replacedVersion == nullptr);
+#endif
+    }
+
+
+    void AssetManager::Impl::Fail(AssetVersion& version)
+    {
+        AssetEntry& entry = *version.m_entry;
+        {
+            std::lock_guard lock{ GAssetMutex };
+            entry.m_loading = nullptr;
+        }
+
+        m_unloads.push_back(&version);
+
+#if FE_DEVELOPMENT
+        if (version.m_isReload)
+        {
+            OnReloadFailed(version);
+            return;
+        }
+
+        // The files changed while they were being read, so load them again before giving up.
+        if (m_pendingReloads.contains(entry.m_assetId))
+            return;
+#endif
+
+        entry.m_error = std::move(version.m_error);
+        entry.m_state.store(AssetState::kFailed, std::memory_order_release);
+        WakeWaitingLoads(entry);
+    }
+
+
+    void AssetManager::Impl::WakeWaitingLoads(AssetEntry& entry)
+    {
+        for (AssetVersion* version : entry.m_waitingLoads)
+        {
+            if (--version->m_pendingDependencyCount == 0)
+                m_readyLoads.push_back(version);
+        }
+
+        entry.m_waitingLoads.clear();
+    }
+
+
+    void AssetManager::Impl::StopLoadingLocked(AssetVersion& version)
+    {
+        FE_AssertDebug(m_readyLoads.empty());
+
+        CancelLocked(version);
+        m_unloads.push_back(&version);
+#if FE_DEVELOPMENT
+        if (version.m_isReload)
+            --m_reloadCount;
+#endif
+
+        // The loading job still owns the version. TakeFinishedJobs changes the stage when it ends.
+        if (version.m_stage == LoadStage::kReadingFiles)
+            return;
+
+        if (version.m_stage == LoadStage::kStreaming)
+            RemoveStreamingLoad(version);
+
+        if (version.m_pendingDependencyCount > 0)
+        {
+            for (AssetEntry* dependency : version.m_dependencies)
             {
-                for (Operation* member : group->m_members)
-                    members.push_back(member);
+                festd::erase_if(dependency->m_waitingLoads, [&version](const AssetVersion* waitingLoad) {
+                    return waitingLoad == &version;
+                });
             }
-            else
-                members.push_back(seed);
+        }
 
-            for (Operation* member : members)
+        version.m_stage = LoadStage::kFinished;
+    }
+
+
+    void AssetManager::Impl::RemoveStreamingLoad(AssetVersion& version)
+    {
+        AssetVersion* last = m_streamingLoads.back();
+        last->m_streamingIndex = version.m_streamingIndex;
+        m_streamingLoads[version.m_streamingIndex] = last;
+        m_streamingLoads.pop_back();
+        version.m_streamingIndex = kInvalidIndex;
+    }
+
+
+    void AssetManager::Impl::CancelLocked(AssetVersion& version)
+    {
+        version.m_isCanceled = true;
+        if (version.m_controller)
+            version.m_controller->Cancel();
+    }
+
+
+    void AssetManager::Impl::RetireReleasedEntries()
+    {
+        FE_PROFILER_ZONE();
+
+        festd::inline_vector<AssetEntry*, 8> failedEntries;
+        {
+            std::lock_guard lock{ GAssetMutex };
+            for (AssetEntry* entry : m_releasedEntries)
             {
-                readersDrained &= member->m_state == State::kRetiring && member->m_readHolds.load(std::memory_order_acquire) == 0;
-                if (readersDrained)
-                {
-                    Streamer& streamer = GetStreamer(*member);
-                    void* object = member->m_retiredObject;
-                    lock.unlock();
-                    readersDrained &= !streamer.HasRunningOperations(*member->m_slot, object);
-                    lock.lock();
-                }
+                entry->m_isReleased = false;
+                if (entry->m_refCount.load(std::memory_order_acquire) > 0)
+                    continue;
+
+                // From here on nobody can get the entry. Loading the asset again makes a new one.
+                m_entries.erase(entry->m_assetId);
+                entry->m_isRetired = true;
+                if (entry->m_loading)
+                    StopLoadingLocked(*entry->m_loading);
+
+                if (entry->m_current)
+                    m_unloads.push_back(entry->m_current);
+
+                entry->m_loading = nullptr;
+                entry->m_current = nullptr;
+                entry->m_object.store(nullptr, std::memory_order_relaxed);
+                if (entry->m_versionCount == 0)
+                    failedEntries.push_back(entry);
             }
 
-            if (!readersDrained)
-                continue;
+            m_releasedEntries.clear();
+        }
 
-            for (Operation* member : members)
+        for (AssetEntry* entry : failedEntries)
+            DeleteEntry(entry);
+    }
+
+
+    void AssetManager::Impl::UpdateUnloads()
+    {
+        FE_PROFILER_ZONE();
+
+        // Unloading an asset releases its dependencies, which are then added to the end and unload too. Versions before the
+        // index have to wait for the next tick.
+        uint32_t index = 0;
+        while (true)
+        {
+            RetireReleasedEntries();
+            if (index == m_unloads.size())
+                break;
+
+            while (index < m_unloads.size())
             {
-                void* object = member->m_retiredObject;
-                member->m_retiredObject = nullptr;
-                member->m_retirementGroup = nullptr;
-                member->m_state = State::kDormant;
-                ++m_retiredGenerationCount;
-                lock.unlock();
-                GetStreamer(*member).OnAssetDestroyed(*member->m_slot, object);
-                DestroyObject(*member, object);
-                for (Operation* dependency : member->m_dependencyHolds)
+                AssetVersion& version = *m_unloads[index];
+                const bool isInUse = version.m_stage == LoadStage::kReadingFiles || IsPinned(version);
+                if (isInUse || !UnloadFromStreamer(version, AssetUnloadMode::kDeferred))
                 {
-                    const uint32_t previous = dependency->m_readHolds.fetch_sub(1, std::memory_order_release);
-                    FE_Assert(previous > 0, "Asset generation dependency hold underflow");
+                    ++index;
+                    continue;
                 }
-                member->m_dependencyHolds.clear();
-                lock.lock();
+
+                m_unloads[index] = m_unloads.back();
+                m_unloads.pop_back();
+                ReleaseDependencies(version);
+                FinishUnloading(version);
             }
         }
     }
 
 
-    void AssetManager::Impl::DeleteIfUnused(Internal::AssetAcquisition* request)
+    bool AssetManager::Impl::UnloadFromStreamer(AssetVersion& version, const AssetUnloadMode mode)
     {
-        if (request->m_externalRefs.load() == 0 && request->m_workRefs == 0)
+        if (version.m_streamer == nullptr)
+            return true;
+
+        if (!version.m_streamer->Unload(version.m_artifact, version.m_object, mode))
         {
-            m_acquisitions.erase(request);
-            Memory::DefaultDelete(request);
+            FE_Assert(mode == AssetUnloadMode::kDeferred, "The streamer must unload the asset immediately");
+            return false;
         }
+
+        version.m_streamer = nullptr;
+        return true;
+    }
+
+
+    void AssetManager::Impl::ReleaseDependencies(AssetVersion& version)
+    {
+        std::lock_guard lock{ GAssetMutex };
+        for (AssetEntry* dependency : version.m_dependencies)
+            ReleaseLocked(*dependency);
+
+        version.m_dependencies.clear();
+    }
+
+
+    void AssetManager::Impl::FinishUnloading(AssetVersion& version)
+    {
+        AssetEntry* entry = version.m_entry;
+        DestroyVersion(&version);
+
+        bool isLastVersion = false;
+        {
+            std::lock_guard lock{ GAssetMutex };
+            isLastVersion = --entry->m_versionCount == 0;
+        }
+
+        // A failed asset has no versions either, but it is still in use.
+        if (entry->m_isRetired && isLastVersion)
+            DeleteEntry(entry);
+    }
+
+
+    void AssetManager::Impl::DeleteEntry(AssetEntry* entry)
+    {
+        Memory::DefaultDelete(entry);
+#if FE_DEVELOPMENT
+        std::lock_guard lock{ GAssetMutex };
+        --m_entryCount;
+#endif
+    }
+
+
+    void AssetManager::Impl::Shutdown()
+    {
+        FE_PROFILER_ZONE();
+
+        festd::vector<Rc<WaitGroup>> jobs;
+        {
+            // From here on only the main thread adds or changes entries. Canceled jobs do not load more dependencies.
+            std::lock_guard lock{ GAssetMutex };
+            m_isShuttingDown = true;
+            for (const auto& [assetId, entry] : m_entries)
+            {
+                if (entry->m_loading)
+                {
+                    CancelLocked(*entry->m_loading);
+                    m_unloads.push_back(entry->m_loading);
+                }
+            }
+        }
+
+        for (const AssetVersion* version : m_unloads)
+            jobs.push_back(version->m_job);
+
+        if (!jobs.empty())
+            WaitGroup::WaitAll(jobs);
+
+        festd::vector<AssetEntry*> entries;
+        for (const auto& [assetId, entry] : m_entries)
+        {
+            entries.push_back(entry);
+            if (entry->m_current)
+                m_unloads.push_back(entry->m_current);
+        }
+
+        // Runtime state can refer to other assets, so all of it is released before any object is destroyed.
+        for (AssetVersion* version : m_unloads)
+            UnloadFromStreamer(*version, AssetUnloadMode::kImmediate);
+
+        for (AssetEntry* entry : entries)
+        {
+            std::lock_guard lock{ GAssetMutex };
+            entry->m_object.store(nullptr, std::memory_order_release);
+            entry->m_loading = nullptr;
+            entry->m_current = nullptr;
+            if (entry->m_state.load(std::memory_order_relaxed) != AssetState::kFailed)
+            {
+                entry->m_error = kShutdownError;
+                entry->m_state.store(AssetState::kFailed, std::memory_order_release);
+            }
+        }
+
+        for (AssetVersion* version : m_unloads)
+        {
+            ReleaseDependencies(*version);
+            FinishUnloading(*version);
+        }
+
+        // Pointers released before this do not delete their entry, and the ones released later do.
+        std::lock_guard lock{ GAssetMutex };
+        for (AssetEntry* entry : entries)
+        {
+            if (entry->m_refCount.load(std::memory_order_acquire) == 0)
+                Memory::DefaultDelete(entry);
+            else
+                entry->m_isOrphaned = true;
+        }
+
+        GImpl = nullptr;
     }
 
 
 #if FE_DEVELOPMENT
-    AssetRequest AssetManager::Impl::Reload(AssetID id)
+    void AssetManager::Impl::OnReloadPublished(AssetVersion& replacedVersion)
     {
-        Internal::AssetAcquisition* request = nullptr;
-        Operation* operation = nullptr;
-        {
-            std::lock_guard lock{ m_mutex };
-            FE_Assert(!m_shuttingDown);
-            auto current = m_operations.find(id);
-            if (current == m_operations.end() || current->second->m_state != State::kPublished
-                || current->second->m_publicationGroup)
-            {
-                return {};
-            }
+        AssetEntry& entry = *replacedVersion.m_entry;
+        entry.m_replacementIndex = ++m_replacementCount;
+        m_unloads.push_back(&replacedVersion);
+        --m_reloadCount;
 
-            request = Memory::DefaultNew<Internal::AssetAcquisition>();
-            operation = Memory::DefaultNew<Operation>();
-            AssetSlot& slot = Slot(id);
-            operation->m_id = id;
-            operation->m_slot = &slot;
-            operation->m_serial = ++m_nextOperationSerial;
-            m_latestOperationSerial.insert_or_assign(id, operation->m_serial);
-            m_ownedOperations.push_back(operation);
+        // The replaced version may have been the one that closed a cycle. Every retry needs another published reload, so this
+        // cannot go on forever.
+        for (const auto& [assetId, error] : m_cyclicReloads)
+            m_pendingReloads.insert(assetId);
 
-            request->m_root = &slot;
-            request->m_targetOperation = operation;
-            request->m_members.insert({ id, slot.m_typeId });
-            request->m_parents.insert({ id, AssetID::kNull });
-            request->m_residentSlots.push_back(&slot);
-            request->m_memberOperations.push_back(operation);
-            ++operation->m_interestCount;
-            slot.m_strongRefCount.fetch_add(1);
-            ++request->m_pendingMetadata;
-            ++request->m_workRefs;
-            operation->m_subscribers.push_back(request);
-            m_acquisitions.insert(request);
-        }
-        StartMetadata(*operation);
-        return AssetRequest(request);
+        m_cyclicReloads.clear();
+        Logger::LogInfo("Reloaded asset {}", entry.m_assetId);
+    }
+
+
+    void AssetManager::Impl::OnReloadFailed(AssetVersion& version)
+    {
+        --m_reloadCount;
+
+        // One rebuild can reverse a dependency. Either asset then forms a cycle with the current version of the other one.
+        const bool canBreakCycle = m_reloadCount > 0 || !m_pendingReloads.empty();
+        if (version.m_hasDependencyCycle && canBreakCycle)
+            m_cyclicReloads.insert_or_assign(version.m_entry->m_assetId, std::move(version.m_error));
+        else
+            Logger::LogError("Failed to reload asset {}", version.m_error);
     }
 
 
@@ -1385,8 +1135,9 @@ namespace FE::IO
         FE_PROFILER_ZONE();
 
         PollArtifactChanges();
-        CompleteReloads();
+        QueueDependents();
         StartPendingReloads();
+        DropCyclicReloads();
     }
 
 
@@ -1445,15 +1196,17 @@ namespace FE::IO
                 changedDataFiles.push_back(file);
         }
 
-        if (changedDataFiles.empty() && !m_artifactChangesDropped)
+        if (m_artifactChangesDropped)
+            Logger::LogWarning("Artifact change notifications were dropped, reloading every loaded asset");
+        else if (changedDataFiles.empty())
             return;
 
-        // Data files are immutable once published, so a write to one means it was replaced by hand. Only generations that are
-        // published now read it again; everything else picks up the file when it next loads.
-        std::lock_guard lock{ m_mutex };
-        for (const auto& [assetId, operation] : m_operations)
+        // Data files are immutable once published, so a write to one means it was replaced by hand. Only assets that are loaded
+        // now read it again; everything else picks up the file when it next loads.
+        std::lock_guard lock{ GAssetMutex };
+        for (const auto& [assetId, entry] : m_entries)
         {
-            if (operation->m_state != State::kPublished)
+            if (entry->m_current == nullptr)
                 continue;
 
             if (m_artifactChangesDropped)
@@ -1462,7 +1215,7 @@ namespace FE::IO
                 continue;
             }
 
-            for (const ArtifactPayloadRecord& payload : operation->m_record.m_payloads)
+            for (const ArtifactPayloadRecord& payload : entry->m_current->m_artifact.m_payloads)
             {
                 const Path payloadFile = NormalizePath(payload.m_resolvedDataSource.m_filePath);
                 if (festd::find_index(changedDataFiles, payloadFile) != kInvalidIndex)
@@ -1472,87 +1225,37 @@ namespace FE::IO
                 }
             }
         }
-
-        if (m_artifactChangesDropped)
-            Logger::LogWarning("Artifact change notifications were dropped, reloading every published asset");
     }
 
 
-    void AssetManager::Impl::CompleteReloads()
+    void AssetManager::Impl::QueueDependents()
     {
         FE_PROFILER_ZONE();
 
-        for (uint32_t index = 0; index < m_activeReloads.size();)
+        if (m_handledReplacementCount == m_replacementCount)
+            return;
+
+        std::lock_guard lock{ GAssetMutex };
+        for (const auto& [assetId, entry] : m_entries)
         {
-            ActiveReload& reload = m_activeReloads[index];
-            if (!reload.m_request.IsCompleted())
-            {
-                ++index;
+            // A load that has not reached the streamer yet will use the new objects anyway.
+            const AssetVersion* version = entry->m_loading ? entry->m_loading : entry->m_current;
+            if (version == nullptr || version->m_streamer == nullptr)
                 continue;
-            }
 
-            const AssetID assetId = reload.m_assetId;
-            const AssetLoadResult result = reload.m_request.GetResult();
-            if (result == AssetLoadResult::kSucceeded)
-                Logger::LogInfo("Reloaded asset {}", assetId);
-            else if (result == AssetLoadResult::kFailed)
-                Logger::LogError("Failed to reload asset {}: {}", assetId, reload.m_request.GetError());
-
-            // Releasing the request takes the manager lock, which is not held here.
-            reload = std::move(m_activeReloads.back());
-            m_activeReloads.pop_back();
-
-            if (result == AssetLoadResult::kSucceeded)
-                PropagateReload(assetId);
-        }
-    }
-
-
-    void AssetManager::Impl::PropagateReload(const AssetID id)
-    {
-        FE_PROFILER_ZONE();
-
-        festd::inline_vector<Operation*, 8> notifiedOperations;
-        festd::inline_vector<Streamer*, 8> notifiedStreamers;
-        AssetSlot* dependencySlot = nullptr;
-        {
-            std::lock_guard lock{ m_mutex };
-            dependencySlot = &Slot(id);
-            for (const auto& [dependentId, operation] : m_operations)
+            const uint64_t usedReplacementCount = Math::Max(version->m_streamerReplacementCount, m_handledReplacementCount);
+            for (const AssetEntry* dependency : version->m_dependencies)
             {
-                if (operation->m_state != State::kPublished)
-                    continue;
-
-                for (const ArtifactDependencyRecord& dependency : operation->m_record.m_dependencies)
+                const bool isReplaced = dependency->m_replacementIndex > usedReplacementCount;
+                if (isReplaced && version->m_streamer->ReloadsWithDependency(dependency->m_typeId))
                 {
-                    if (dependency.m_kind != DependencyKind::kHard || dependency.m_assetId != id)
-                        continue;
-
-                    Streamer& streamer = GetStreamer(*operation);
-                    const DependencyReloadPolicy policy = streamer.GetDependencyReloadPolicy(dependency.m_expectedTypeId);
-                    if (policy == DependencyReloadPolicy::kReload)
-                    {
-                        m_pendingReloads.insert(dependentId);
-                    }
-                    else if (policy == DependencyReloadPolicy::kNotify)
-                    {
-                        notifiedOperations.push_back(operation);
-                        notifiedStreamers.push_back(&streamer);
-                    }
-
+                    m_pendingReloads.insert(assetId);
                     break;
                 }
             }
         }
 
-        // Streamer callbacks run without the manager lock. Published generations retire only in Tick on this thread, so the
-        // instances stay valid during the callbacks.
-        for (uint32_t index = 0; index < notifiedOperations.size(); ++index)
-        {
-            AssetSlot& dependentSlot = *notifiedOperations[index]->m_slot;
-            void* instance = dependentSlot.m_instance.load(std::memory_order_acquire);
-            notifiedStreamers[index]->OnDependencyReplaced(dependentSlot, instance, *dependencySlot);
-        }
+        m_handledReplacementCount = m_replacementCount;
     }
 
 
@@ -1563,148 +1266,114 @@ namespace FE::IO
         if (m_pendingReloads.empty())
             return;
 
-        festd::inline_vector<AssetID, 8> starts;
-        festd::inline_vector<AssetID, 8> finished;
+        festd::inline_vector<AssetID, 8> finishedReloads;
+        festd::inline_vector<AssetVersion*, 8> startedVersions;
         {
-            std::lock_guard lock{ m_mutex };
+            std::lock_guard lock{ GAssetMutex };
             for (const AssetID assetId : m_pendingReloads)
             {
-                if (IsReloadActive(assetId))
-                    continue;
-
-                const auto current = m_operations.find(assetId);
-                if (current == m_operations.end())
+                const auto iter = m_entries.find(assetId);
+                AssetEntry* entry = iter == m_entries.end() ? nullptr : iter->second;
+                if (entry == nullptr || entry->m_state.load(std::memory_order_relaxed) == AssetState::kFailed)
                 {
-                    finished.push_back(assetId);
+                    finishedReloads.push_back(assetId);
                     continue;
                 }
 
-                // A generation that is still loading may have read the previous files; reload it once it is published.
-                const Operation* operation = current->second;
-                const bool isLoading = operation->m_state == State::kMetadata || operation->m_state == State::kPayload
-                    || operation->m_state == State::kCandidate || operation->m_state == State::kFinalizing;
-                if (isLoading)
+                // A load in progress may have read the previous files, so it is followed by another one.
+                if (entry->m_loading)
                     continue;
 
-                if (operation->m_state != State::kPublished)
+                // Dependencies reload first, so that the streamer uses their new objects.
+                bool isWaiting = false;
+                if (entry->m_current)
                 {
-                    finished.push_back(assetId);
-                    continue;
+                    for (const AssetEntry* dependency : entry->m_current->m_dependencies)
+                        isWaiting |= IsReloadingLocked(dependency->m_assetId);
                 }
 
-                if (operation->m_publicationGroup)
-                {
-                    Logger::LogWarning("Asset {} is part of a reference cycle and cannot be reloaded", assetId);
-                    finished.push_back(assetId);
-                    continue;
-                }
-
-                // Dependencies reload first, so that the dependent finalizes against their new generations.
-                bool isWaitingForDependency = false;
-                for (const ArtifactDependencyRecord& dependency : operation->m_record.m_dependencies)
-                {
-                    const bool isReloading =
-                        m_pendingReloads.contains(dependency.m_assetId) || IsReloadActive(dependency.m_assetId);
-                    isWaitingForDependency |= dependency.m_kind == DependencyKind::kHard && isReloading;
-                }
-
-                if (isWaitingForDependency)
+                if (isWaiting)
                     continue;
 
-                starts.push_back(assetId);
-                finished.push_back(assetId);
+                AssetVersion& version = AddVersionLocked(*entry);
+                if (version.m_isReload)
+                    ++m_reloadCount;
+
+                startedVersions.push_back(&version);
+                finishedReloads.push_back(assetId);
             }
-
-            for (const AssetID assetId : finished)
-                m_pendingReloads.erase(assetId);
         }
 
-        for (const AssetID assetId : starts)
-        {
-            AssetRequest request = Reload(assetId);
-            if (request.IsValid())
-                m_activeReloads.push_back({ assetId, std::move(request) });
-        }
+        for (const AssetID assetId : finishedReloads)
+            m_pendingReloads.erase(assetId);
+
+        for (AssetVersion* version : startedVersions)
+            StartJob(*version);
     }
 
 
-    bool AssetManager::Impl::IsReloadActive(const AssetID id) const
+    void AssetManager::Impl::DropCyclicReloads()
     {
-        for (const ActiveReload& reload : m_activeReloads)
-        {
-            if (reload.m_assetId == id)
-                return true;
-        }
+        if (m_cyclicReloads.empty() || m_reloadCount > 0 || !m_pendingReloads.empty())
+            return;
 
-        return false;
+        for (const auto& [assetId, error] : m_cyclicReloads)
+            Logger::LogError("Failed to reload asset {}", error);
+
+        m_cyclicReloads.clear();
+    }
+
+
+    bool AssetManager::Impl::IsReloadingLocked(const AssetID assetId) const
+    {
+        if (m_pendingReloads.contains(assetId))
+            return true;
+
+        const auto iter = m_entries.find(assetId);
+        return iter != m_entries.end() && iter->second->m_loading;
     }
 #endif
 
 
-    namespace Internal
+    void Internal::ReleaseAssetRecord(AssetRecord& record)
     {
-        const void* AcquireAssetGeneration(AssetSlot* slot, void*& generationToken)
+        uint32_t refCount = record.m_refCount.load(std::memory_order_relaxed);
+        while (refCount > 1)
         {
-            generationToken = nullptr;
-            if (!slot || !AssetManager::GImpl)
-                return nullptr;
-
-            std::lock_guard lock{ AssetManager::GImpl->m_mutex };
-            auto found = AssetManager::GImpl->m_operations.find(slot->m_assetId);
-            if (found == AssetManager::GImpl->m_operations.end())
-                return nullptr;
-
-            Operation* operation = found->second;
-            if (operation->m_slot != slot || operation->m_state != State::kPublished)
-                return nullptr;
-
-            void* instance = slot->m_instance.load(std::memory_order_acquire);
-            if (!instance)
-                return nullptr;
-
-            operation->m_readHolds.fetch_add(1, std::memory_order_relaxed);
-            generationToken = operation;
-            return instance;
-        }
-
-
-        void ReleaseAssetGeneration(void* generationToken)
-        {
-            if (!generationToken)
+            if (record.m_refCount.compare_exchange_weak(refCount, refCount - 1, std::memory_order_acq_rel))
                 return;
-
-            Operation* operation = static_cast<Operation*>(generationToken);
-            const uint32_t previous = operation->m_readHolds.fetch_sub(1, std::memory_order_release);
-            FE_Assert(previous > 0, "Asset generation read count underflow");
         }
 
-
-        AssetSlot* FindAssetSlot(AssetID id)
-        {
-            return AssetManager::FindAssetSlot(id);
-        }
-    } // namespace Internal
-
-
-    AssetFinalizeResult DefaultStreamer::FinalizeAssetLoading(AssetSlot&, const ArtifactRecord&, void*)
-    {
-        return AssetFinalizeResult::kSucceeded;
+        std::lock_guard lock{ GAssetMutex };
+        AssetEntry& entry = static_cast<AssetEntry&>(record);
+        if (!entry.m_isOrphaned)
+            AssetManager::GImpl->ReleaseLocked(entry);
+        else if (entry.m_refCount.fetch_sub(1, std::memory_order_acq_rel) == 1)
+            Memory::DefaultDelete(&entry);
     }
 
 
-    AssetFinalizeResult DefaultStreamer::PollFinalize(AssetSlot&, void*)
+    Internal::PinnedObject Internal::PinAssetObject(AssetRecord& record)
     {
-        return AssetFinalizeResult::kSucceeded;
+#if FE_DEVELOPMENT
+        std::lock_guard lock{ GAssetMutex };
+        AssetVersion* version = static_cast<AssetEntry&>(record).m_current;
+        if (version == nullptr)
+            return {};
+
+        version->m_pinCount.fetch_add(1, std::memory_order_relaxed);
+        return { version->m_object, &version->m_pinCount };
+#else
+        return { record.m_object.load(std::memory_order_acquire), nullptr };
+#endif
     }
-
-
-    void DefaultStreamer::CancelFinalize(AssetSlot&, void*) {}
 
 
     void AssetManager::Init()
     {
         FE_PROFILER_ZONE();
 
+        std::lock_guard lock{ GAssetMutex };
         FE_Assert(!GImpl);
         GImpl = Memory::DefaultNew<Impl>();
     }
@@ -1715,140 +1384,74 @@ namespace FE::IO
         FE_PROFILER_ZONE();
 
         FE_Assert(GImpl && Threading::IsMainThread());
-
-#if FE_DEVELOPMENT
-        // Hot reload requests are released like any other request, before the manager stops accepting work.
-        GImpl->m_activeReloads.clear();
-        GImpl->m_pendingReloads.clear();
-        GImpl->m_artifactWatcher.Reset();
-#endif
-
-        {
-            std::lock_guard lock{ GImpl->m_mutex };
-            GImpl->m_shuttingDown = true;
-        }
-
-        for (;;)
-        {
-            festd::vector<Rc<WaitGroup>> jobs;
-            {
-                std::lock_guard lock{ GImpl->m_mutex };
-                GImpl->PruneCompletedJobs();
-                if (GImpl->m_jobs.empty())
-                    break;
-
-                jobs = GImpl->m_jobs;
-            }
-            WaitGroup::WaitAll(jobs);
-        }
-
-        GImpl->Tick();
-        {
-            std::lock_guard lock{ GImpl->m_mutex };
-            festd::vector<Internal::AssetAcquisition*> abandoned;
-            for (Internal::AssetAcquisition* request : GImpl->m_acquisitions)
-            {
-                if (request->m_result.load() == AssetLoadResult::kPending)
-                    GImpl->Finish(*request, AssetLoadResult::kCanceled, "asset manager shut down");
-                GImpl->Release(*request);
-                request->m_root = nullptr;
-                request->m_managerAlive.store(false, std::memory_order_release);
-                request->m_workRefs = 0;
-                if (request->m_externalRefs.load() == 0)
-                    abandoned.push_back(request);
-            }
-
-            GImpl->m_waiters.clear();
-            for (Internal::AssetAcquisition* request : abandoned)
-            {
-                GImpl->m_acquisitions.erase(request);
-                Memory::DefaultDelete(request);
-            }
-        }
-
-        Memory::DefaultDelete(GImpl);
-        GImpl = nullptr;
+        Impl* impl = GImpl;
+        impl->Shutdown();
+        Memory::DefaultDelete(impl);
     }
 
 
-    AssetRequest AssetManager::LoadAsset(AssetID id)
-    {
-        return LoadAsset(id, Rtti::TypeID::kNull);
-    }
-
-
-    AssetRequest AssetManager::LoadAsset(AssetID id, Rtti::TypeID expectedTypeId)
+    Internal::AssetRecord* AssetManager::AcquireRecord(const AssetID assetId)
     {
         FE_PROFILER_ZONE();
 
-        FE_Assert(GImpl);
-        if (!id.IsValid())
-            return {};
-
-        auto* request = Memory::DefaultNew<Internal::AssetAcquisition>();
-        festd::vector<Operation*> starts;
-        {
-            std::lock_guard lock{ GImpl->m_mutex };
-            FE_Assert(!GImpl->m_shuttingDown);
-            request->m_root = &GImpl->Slot(id);
-            GImpl->Join(*request, id, expectedTypeId, AssetID::kNull, starts);
-            GImpl->m_acquisitions.insert(request);
-            if (request->m_pendingMetadata == 0 && request->m_discovery.load() == AssetLoadResult::kPending)
-                GImpl->DiscoveryDone(*request);
-        }
-
-        for (Operation* operation : starts)
-            GImpl->StartMetadata(*operation);
-
-        return AssetRequest(request);
-    }
-
-
-#if FE_DEVELOPMENT
-    AssetRequest AssetManager::ReloadAsset(AssetID id)
-    {
-        FE_PROFILER_ZONE();
-
-        FE_Assert(GImpl && id.IsValid());
-        return GImpl->Reload(id);
-    }
-#endif
-
-
-    AssetSlot* AssetManager::FindAssetSlot(AssetID id)
-    {
-        if (!GImpl)
+        if (!assetId.IsValid())
             return nullptr;
 
-        std::lock_guard lock{ GImpl->m_mutex };
-        auto found = GImpl->m_slots.find(id);
-        return found == GImpl->m_slots.end() ? nullptr : found->second;
+        Impl* impl = nullptr;
+        AssetEntry* entry = nullptr;
+        AssetVersion* startedVersion = nullptr;
+        {
+            std::lock_guard lock{ GAssetMutex };
+            impl = GImpl;
+            if (impl == nullptr || impl->m_isShuttingDown)
+                return CreateOrphanedEntry(assetId);
+
+            entry = &impl->AcquireLocked(assetId, startedVersion);
+        }
+
+        // The shutdown waits for the job, so the manager cannot go away before it starts.
+        if (startedVersion)
+            impl->StartJob(*startedVersion);
+
+        return entry;
     }
 
 
-    Streamer* AssetManager::FindStreamer(const Rtti::TypeID type)
+    Internal::AssetRecord* AssetManager::FindRecord(const AssetID assetId)
+    {
+        if (!assetId.IsValid())
+            return nullptr;
+
+        std::lock_guard lock{ GAssetMutex };
+        if (GImpl == nullptr)
+            return nullptr;
+
+        const auto iter = GImpl->m_entries.find(assetId);
+        if (iter == GImpl->m_entries.end() || iter->second->m_state.load(std::memory_order_acquire) != AssetState::kReady)
+            return nullptr;
+
+        iter->second->m_refCount.fetch_add(1, std::memory_order_relaxed);
+        return iter->second;
+    }
+
+
+    void AssetManager::RegisterStreamer(const Rtti::TypeID typeId, Streamer* streamer)
+    {
+        FE_Assert(GImpl && streamer && Threading::IsMainThread());
+        FE_Assert(!GImpl->m_streamers.contains(typeId), "The asset type already has a streamer");
+
+        // One streamer can serve several types.
+        GImpl->m_streamers.insert({ typeId, streamer });
+        if (festd::find_index(GImpl->m_tickedStreamers, streamer) == kInvalidIndex)
+            GImpl->m_tickedStreamers.push_back(streamer);
+    }
+
+
+    Streamer* AssetManager::FindStreamer(const Rtti::TypeID typeId)
     {
         FE_Assert(GImpl && Threading::IsMainThread());
-        const auto found = GImpl->m_streamers.find(type);
-        return found == GImpl->m_streamers.end() ? nullptr : found->second;
-    }
-
-
-    void AssetManager::RegisterStreamer(Rtti::TypeID type, Streamer* streamer)
-    {
-        FE_Assert(GImpl && streamer);
-        std::lock_guard lock{ GImpl->m_mutex };
-        GImpl->m_streamers.insert_or_assign(type, streamer);
-    }
-
-
-    void AssetManager::UnregisterStreamer(Rtti::TypeID type, Streamer* streamer)
-    {
-        FE_Assert(GImpl && streamer);
-        std::lock_guard lock{ GImpl->m_mutex };
-        auto found = GImpl->m_streamers.find(type);
-        if (found != GImpl->m_streamers.end() && found->second == streamer)
-            GImpl->m_streamers.erase(found);
+        const auto iter = GImpl->m_streamers.find(typeId);
+        return iter == GImpl->m_streamers.end() ? nullptr : iter->second;
     }
 
 
@@ -1857,235 +1460,41 @@ namespace FE::IO
         FE_PROFILER_ZONE();
 
         FE_Assert(GImpl && Threading::IsMainThread());
-        festd::inline_vector<Streamer*, 8> streamers;
-        {
-            std::lock_guard lock{ GImpl->m_mutex };
-            festd::unordered_dense_set<Streamer*> uniqueStreamers;
-            for (const auto& entry : GImpl->m_streamers)
-            {
-                if (uniqueStreamers.insert(entry.second).second)
-                    streamers.push_back(entry.second);
-            }
-        }
-
-        for (Streamer* streamer : streamers)
+        for (Streamer* streamer : GImpl->m_tickedStreamers)
             streamer->Tick();
 
         GImpl->Tick();
-
-#if FE_DEVELOPMENT
-        GImpl->UpdateHotReload();
-#endif
     }
 
 
 #if FE_DEVELOPMENT
-    void AssetManager::SetDiscoveryBarrierForTests(WaitGroup* entered, WaitGroup* resume)
+    void AssetManager::ReloadAsset(const AssetID assetId)
     {
-        std::lock_guard lock{ GImpl->m_mutex };
-        GImpl->m_entered = entered;
-        GImpl->m_resume = resume;
+        FE_Assert(GImpl && Threading::IsMainThread());
+        GImpl->m_pendingReloads.insert(assetId);
     }
 
 
-    uint32_t AssetManager::GetMetadataReadCountForTests(AssetID id)
+    void AssetManager::SetLoadBarrierForTests(WaitGroup* entered, WaitGroup* resume)
     {
-        std::lock_guard lock{ GImpl->m_mutex };
-        auto found = GImpl->m_metadataReadCounts.find(id);
-        return found == GImpl->m_metadataReadCounts.end() ? 0 : found->second;
+        std::lock_guard lock{ GAssetMutex };
+        GImpl->m_loadBarrierEntered = entered;
+        GImpl->m_loadBarrierResume = resume;
     }
 
 
-    bool AssetManager::IsRetiringForTests(AssetID id)
+    uint32_t AssetManager::GetLoadCountForTests(const AssetID assetId)
     {
-        std::lock_guard lock{ GImpl->m_mutex };
-        auto found = GImpl->m_operations.find(id);
-        return found != GImpl->m_operations.end() && found->second->m_state == State::kRetiring;
+        std::lock_guard lock{ GAssetMutex };
+        const auto iter = GImpl->m_loadCounts.find(assetId);
+        return iter == GImpl->m_loadCounts.end() ? 0 : iter->second;
     }
 
 
-    uint32_t AssetManager::GetRetiredGenerationCountForTests()
+    uint32_t AssetManager::GetAssetCountForTests()
     {
-        std::lock_guard lock{ GImpl->m_mutex };
-        return GImpl->m_retiredGenerationCount;
+        std::lock_guard lock{ GAssetMutex };
+        return GImpl->m_entryCount;
     }
 #endif
-
-
-    void AssetManager::AddRequestRef(Internal::AssetAcquisition* request)
-    {
-        request->m_externalRefs.fetch_add(1);
-    }
-
-
-    void AssetManager::ReleaseRequest(Internal::AssetAcquisition* request)
-    {
-        FE_PROFILER_ZONE();
-
-        if (!request->m_managerAlive.load(std::memory_order_acquire))
-        {
-            const uint32_t previous = request->m_externalRefs.fetch_sub(1);
-            FE_Assert(previous > 0);
-            if (previous == 1)
-                Memory::DefaultDelete(request);
-            return;
-        }
-
-        std::lock_guard lock{ GImpl->m_mutex };
-        const uint32_t previous = request->m_externalRefs.fetch_sub(1);
-        FE_Assert(previous > 0);
-        if (previous != 1)
-            return;
-
-        if (request->m_result.load() == AssetLoadResult::kPending)
-            GImpl->Finish(*request, AssetLoadResult::kCanceled, "asset request canceled");
-        else
-            GImpl->Release(*request);
-
-        GImpl->DeleteIfUnused(request);
-    }
-
-
-    void AssetManager::CancelRequest(Internal::AssetAcquisition* request)
-    {
-        FE_PROFILER_ZONE();
-
-        std::lock_guard lock{ GImpl->m_mutex };
-        GImpl->Finish(*request, AssetLoadResult::kCanceled, "asset request canceled");
-    }
-
-
-    AssetRequest::AssetRequest(Internal::AssetAcquisition* request)
-        : m_acquisition(request)
-    {
-    }
-
-
-    AssetRequest::~AssetRequest()
-    {
-        Reset();
-    }
-
-
-    AssetRequest::AssetRequest(const AssetRequest& other)
-        : m_acquisition(other.m_acquisition)
-    {
-        if (m_acquisition)
-            AssetManager::AddRequestRef(m_acquisition);
-    }
-
-
-    AssetRequest::AssetRequest(AssetRequest&& other) noexcept
-        : m_acquisition(other.m_acquisition)
-    {
-        other.m_acquisition = nullptr;
-    }
-
-
-    AssetRequest& AssetRequest::operator=(const AssetRequest& other)
-    {
-        if (this != &other)
-        {
-            Reset();
-
-            m_acquisition = other.m_acquisition;
-            if (m_acquisition)
-                AssetManager::AddRequestRef(m_acquisition);
-        }
-
-        return *this;
-    }
-
-
-    AssetRequest& AssetRequest::operator=(AssetRequest&& other) noexcept
-    {
-        if (this != &other)
-        {
-            Reset();
-
-            m_acquisition = other.m_acquisition;
-            other.m_acquisition = nullptr;
-        }
-
-        return *this;
-    }
-
-
-    bool AssetRequest::IsValid() const
-    {
-        return m_acquisition && m_acquisition->m_root;
-    }
-
-
-    bool AssetRequest::IsCompleted() const
-    {
-        return m_acquisition && m_acquisition->m_result.load(std::memory_order_acquire) != AssetLoadResult::kPending;
-    }
-
-
-    bool AssetRequest::IsCanceled() const
-    {
-        return GetResult() == AssetLoadResult::kCanceled;
-    }
-
-
-    AssetLoadResult AssetRequest::GetResult() const
-    {
-        return m_acquisition ? m_acquisition->m_result.load(std::memory_order_acquire) : AssetLoadResult::kFailed;
-    }
-
-
-    AssetLoadResult AssetRequest::GetDiscoveryResult() const
-    {
-        return m_acquisition ? m_acquisition->m_discovery.load(std::memory_order_acquire) : AssetLoadResult::kFailed;
-    }
-
-
-    festd::string_view AssetRequest::GetError() const
-    {
-        if (!m_acquisition || m_acquisition->m_result.load(std::memory_order_acquire) == AssetLoadResult::kPending)
-            return {};
-
-        return m_acquisition->m_error;
-    }
-
-
-    AssetSlot* AssetRequest::GetAssetSlot() const
-    {
-        return m_acquisition ? m_acquisition->m_root : nullptr;
-    }
-
-
-    void AssetRequest::Cancel()
-    {
-        if (m_acquisition)
-            AssetManager::CancelRequest(m_acquisition);
-    }
-
-
-    void AssetRequest::Wait() const
-    {
-        if (m_acquisition && !IsCompleted())
-        {
-            FE_Assert(!Threading::IsMainThread(), "AssetRequest::Wait cannot suspend a main-thread fiber");
-            m_acquisition->m_completionEvent->Wait();
-        }
-    }
-
-
-    void AssetRequest::WaitForDiscovery() const
-    {
-        if (m_acquisition && m_acquisition->m_discovery.load(std::memory_order_acquire) == AssetLoadResult::kPending)
-            m_acquisition->m_discoveryEvent->Wait();
-    }
-
-
-    void AssetRequest::Reset()
-    {
-        if (m_acquisition)
-        {
-            AssetManager::ReleaseRequest(m_acquisition);
-            m_acquisition = nullptr;
-        }
-    }
 } // namespace FE::IO

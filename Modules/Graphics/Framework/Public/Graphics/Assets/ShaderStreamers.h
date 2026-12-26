@@ -4,35 +4,29 @@
 
 namespace FE::Graphics
 {
-    //! @brief Mounts published shader packages as shader source packages, replacing the previous generation on reload.
+    //! @brief Mounts published shader packages as shader source packages, replacing the previous version on reload.
     struct ShaderPackageStreamer final : public IO::Streamer
     {
-        IO::AssetFinalizeResult FinalizeAssetLoading(IO::AssetSlot& assetSlot, const IO::ArtifactRecord& artifact,
-                                                     void* candidate) override;
-        IO::AssetFinalizeResult PollFinalize(IO::AssetSlot& assetSlot, void* candidate) override;
-        void CancelFinalize(IO::AssetSlot& assetSlot, void* candidate) override;
-        void OnAssetDestroyed(IO::AssetSlot& assetSlot, void* asset) override;
+        IO::AssetLoadStatus BeginLoad(const IO::ArtifactRecord& artifact, void* asset) override;
+        bool Unload(const IO::ArtifactRecord& artifact, void* asset, IO::AssetUnloadMode mode) override;
     };
 
 
     //! @brief Makes the shaders of a published shader cache visible to shader compilers.
     struct ShaderCacheStreamer final : public IO::Streamer
     {
-        IO::AssetFinalizeResult FinalizeAssetLoading(IO::AssetSlot& assetSlot, const IO::ArtifactRecord& artifact,
-                                                     void* candidate) override;
-        IO::AssetFinalizeResult PollFinalize(IO::AssetSlot& assetSlot, void* candidate) override;
-        void CancelFinalize(IO::AssetSlot& assetSlot, void* candidate) override;
-        void OnAssetDestroyed(IO::AssetSlot& assetSlot, void* asset) override;
+        IO::AssetLoadStatus BeginLoad(const IO::ArtifactRecord& artifact, void* asset) override;
+        bool Unload(const IO::ArtifactRecord& artifact, void* asset, IO::AssetUnloadMode mode) override;
     };
 
 
     //! @brief Start loading the shader assets that pipelines compile from: the shader cache, if the catalog has one, and the
     //! packages registered with Core::AddShaderPackage when shader source directories are disabled, as in shipping builds.
     //!
-    //! A ShaderPackageStreamer and a ShaderCacheStreamer must be registered. Applications wait for the appended requests as
-    //! they choose, then compile pipelines; the assets stay loaded while the requests live.
-    void LoadShaderAssets(festd::vector<IO::AssetRequest>& requests);
+    //! A ShaderPackageStreamer and a ShaderCacheStreamer must be registered. Applications wait for the appended assets as
+    //! they choose, then compile pipelines. The caller keeps the assets loaded for as long as pipelines may compile.
+    void LoadShaderAssets(festd::vector<IO::AnyAsset>& assets);
 
-    //! @brief Log the shader asset requests that failed; true if none did.
-    bool ReportShaderAssetFailures(festd::span<const IO::AssetRequest> requests);
+    //! @brief Log the shader assets that failed to load; true if none did.
+    bool ReportShaderAssetFailures(festd::span<const IO::AnyAsset> assets);
 } // namespace FE::Graphics

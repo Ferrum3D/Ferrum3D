@@ -1,11 +1,30 @@
 ﻿#pragma once
+#include <Core/IO/AssetManager.h>
 #include <Core/Threading/SpinLock.h>
-#include <Framework/Entities/EntityResidencySet.h>
+#include <Framework/Entities/Base.h>
 #include <festd/vector.h>
 #include <mutex>
 
 namespace FE::Framework
 {
+    //! @brief Lifecycle access to the entity and its owning world services.
+    struct ComponentContext
+    {
+        //! @brief Entity currently undergoing the lifecycle operation.
+        Entity& m_entity;
+        EntityWorld& m_world;
+    };
+
+
+    //! @brief Loading-hook context used to contribute asynchronous hard dependencies.
+    struct ComponentLoadingContext : ComponentContext
+    {
+        //! @brief Keep an asset loaded for the component until it is unloaded; the component is not ready before the asset.
+        //! Repeated calls for the same asset are allowed, and null IDs are ignored.
+        void Require(IO::AssetID id, Rtti::TypeID expectedType) const;
+    };
+
+
     //! @brief Storage policy selected before any instances of the component are created.
     struct ComponentPolicy final
     {

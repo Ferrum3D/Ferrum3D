@@ -248,7 +248,7 @@ namespace FE::GameFramework
                 return {};
 
             const bool hasAsset = entry.m_asset.GetAssetID().IsValid();
-            const auto asset = hasAsset ? entry.m_asset.GetAssetHandle().Read() : IO::AssetRead<PhysicsShapeAsset>();
+            const IO::Asset<PhysicsShapeAsset> asset = IO::AssetManager::Find(entry.m_asset);
             if (hasAsset && !asset)
                 return {};
 

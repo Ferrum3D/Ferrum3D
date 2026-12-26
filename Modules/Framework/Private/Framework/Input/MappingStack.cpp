@@ -181,7 +181,7 @@ namespace FE::Input
     } // namespace
 
 
-    ContextHandle MappingStack::Activate(IO::AssetHandle<MappingTable> table, const int32_t priority, const bool modal)
+    ContextHandle MappingStack::Activate(IO::Asset<MappingTable> table, const int32_t priority, const bool modal)
     {
         FE_PROFILER_ZONE();
 
@@ -237,7 +237,7 @@ namespace FE::Input
         const uint32_t index = m_runtime.size();
         RuntimeAction runtime;
         runtime.m_id = action;
-        runtime.m_asset = IO::Link<Action>(action).GetAssetHandle();
+        runtime.m_asset = IO::AssetManager::Find<Action>(action);
         m_runtime.push_back(std::move(runtime));
         m_inputFrame.m_indices.emplace(action, index);
         m_inputFrame.m_actions.push_back({});
@@ -273,7 +273,7 @@ namespace FE::Input
 
         for (TableEntry& entry : m_tables)
         {
-            const auto table = entry.m_table.Read();
+            const MappingTable* table = entry.m_table.Get();
             if (!table)
             {
                 if (entry.m_modal)
@@ -282,13 +282,13 @@ namespace FE::Input
                 continue;
             }
 
-            if (entry.m_generation != entry.m_table.GetGeneration())
+            if (entry.m_version != entry.m_table.GetVersion())
             {
                 entry.m_compiled.clear();
-                entry.m_generation = entry.m_table.GetGeneration();
+                entry.m_version = entry.m_table.GetVersion();
                 if (!table->Validate())
                 {
-                    Logger::LogError("Invalid input mapping table {}", entry.m_table.GetAssetSlot()->m_assetId);
+                    Logger::LogError("Invalid input mapping table {}", entry.m_table.GetAssetID());
                     if (entry.m_modal)
                         break;
 
@@ -308,22 +308,22 @@ namespace FE::Input
 
                 runtime.m_visited = true;
                 if (!runtime.m_asset.IsValid())
-                    runtime.m_asset = compiled.m_mapping.m_action.GetAssetHandle();
+                    runtime.m_asset = IO::AssetManager::Find(compiled.m_mapping.m_action);
 
                 const bool ownerChanged = runtime.m_owner != entry.m_handle.m_value;
-                const bool tableChanged = runtime.m_tableGeneration != entry.m_generation;
-                const bool actionChanged = runtime.m_actionGeneration != runtime.m_asset.GetGeneration();
+                const bool tableChanged = runtime.m_tableVersion != entry.m_version;
+                const bool actionChanged = runtime.m_actionVersion != runtime.m_asset.GetVersion();
                 if (!ownerChanged && !tableChanged && !actionChanged)
                     continue;
 
                 Cancel(compiled.m_index);
-                const auto action = runtime.m_asset.Read();
+                const Action* action = runtime.m_asset.Get();
                 if (!action)
                     continue;
 
                 runtime.m_owner = entry.m_handle.m_value;
-                runtime.m_tableGeneration = entry.m_generation;
-                runtime.m_actionGeneration = runtime.m_asset.GetGeneration();
+                runtime.m_tableVersion = entry.m_version;
+                runtime.m_actionVersion = runtime.m_asset.GetVersion();
                 runtime.m_type = action->m_type;
                 runtime.m_processor = action->m_processor;
                 runtime.m_discrete = compiled.m_mapping.m_bindings.front().IsDisplacement();

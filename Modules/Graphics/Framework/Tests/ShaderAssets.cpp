@@ -270,17 +270,14 @@ TEST(ShaderAssets, PackageBuiltFromSourcesIsMountedByItsStreamer)
     ShaderPackageStreamer streamer;
     IO::AssetManager::RegisterStreamer(Rtti::GetTypeID<ShaderPackageAsset>(), &streamer);
     {
-        IO::AssetRequest request = IO::AssetManager::LoadAsset(packageId);
-        for (uint32_t iteration = 0; iteration < 5000 && !request.IsCompleted(); ++iteration)
+        const IO::Asset<ShaderPackageAsset> package = IO::AssetManager::Load<ShaderPackageAsset>(packageId);
+        for (uint32_t iteration = 0; iteration < 5000 && package.GetState() == IO::AssetState::kLoading; ++iteration)
         {
             IO::AssetManager::Tick();
             Threading::Sleep(1);
         }
 
-        ASSERT_EQ(request.GetResult(), IO::AssetLoadResult::kSucceeded) << request.GetError().data();
-
-        const IO::AssetRead<ShaderPackageAsset> package = IO::AssetHandle<ShaderPackageAsset>(request.GetAssetSlot()).Read();
-        ASSERT_TRUE(package);
+        ASSERT_TRUE(package) << package.GetError().data();
         EXPECT_EQ(package->m_files.size(), 2u);
 
         Rc sources = Memory::DefaultNew<Core::ShaderSourceCache>();

@@ -1,5 +1,4 @@
-﻿#include <Core/IO/Assets.h>
-#include <Core/IO/Async.h>
+﻿#include <Core/IO/Async.h>
 #include <Core/IO/MemoryStream.h>
 #include <Core/IO/Platform/PlatformFile.h>
 #include <Core/IO/StreamBase.h>
@@ -532,6 +531,47 @@ TEST(AsyncStreamIO, ConcurrentCompressedReads)
 }
 
 
+TEST(AsyncStreamIO, CompressedReadsWaitForStagingMemory)
+{
+    // The reads need more staging memory in total than the scheduler has. A skippable frame makes the compressed data large.
+    constexpr uint32_t kReadCount = 40;
+    constexpr uint32_t kSkippedSize = 16 * 1024 * 1024;
+    constexpr uint32_t kSkippableFrameHeader[] = { 0x184d2a50, kSkippedSize };
+
+    const festd::vector<std::byte> source = MakeAsyncTestData(4096);
+    auto compressor = Compression::Compressor::Create(Compression::Method::kZstd);
+    festd::vector<std::byte> file(sizeof(kSkippableFrameHeader) + kSkippedSize);
+    memcpy(file.data(), kSkippableFrameHeader, sizeof(kSkippableFrameHeader));
+
+    const uint32_t frameOffset = file.size();
+    file.resize(frameOffset + static_cast<uint32_t>(compressor.GetBounds(source.size())));
+    const Compression::CompressionResult compressionResult =
+        compressor.Compress(source.data(), source.size(), file.data() + frameOffset, file.size() - frameOffset);
+    ASSERT_EQ(compressionResult.m_result, Compression::ResultCode::kSuccess);
+    file.resize(frameOffset + static_cast<uint32_t>(compressionResult.m_compressedSize));
+
+    const IO::Path path = MakeTestPath("staging-memory");
+    WriteTestFile(path, file);
+
+    festd::vector<std::byte> destination(source.size() * kReadCount);
+    CompletionLatch latch;
+    IO::Async::Batch batch({ .m_filePath = path, .m_byteOffset = 0, .m_byteSize = file.size() });
+    for (uint32_t readIndex = 0; readIndex < kReadCount; ++readIndex)
+    {
+        batch.Read(destination.data() + readIndex * source.size(), source.size(), file.size(), Compression::Method::kZstd);
+    }
+
+    batch.InvokeOnCompletion([&latch] {
+        latch.Signal();
+    });
+
+    const Rc<IO::Async::IController> controller = SubmitAndWait(batch, latch);
+    EXPECT_EQ(controller->GetStatus(), IO::Async::Status::kSucceeded);
+    for (uint32_t readIndex = 0; readIndex < kReadCount; ++readIndex)
+        EXPECT_EQ(memcmp(destination.data() + readIndex * source.size(), source.data(), source.size()), 0);
+}
+
+
 TEST(AsyncStreamIO, DecompressedSizeMismatchFails)
 {
     const festd::vector<std::byte> source(256, std::byte{ 0x4b });
@@ -641,60 +681,4 @@ TEST(ReadOnlyMemoryStream, EmptyOpenStream)
     EXPECT_EQ(stream.Seek(0, IO::SeekMode::kEnd), IO::ResultCode::kSuccess);
     EXPECT_EQ(stream.Seek(1, IO::SeekMode::kBegin), IO::ResultCode::kInvalidSeek);
     EXPECT_EQ(stream.Tell(), 0);
-}
-
-
-TEST(AssetHandles, ReferenceCountsAndLeaseConversion)
-{
-    IO::AssetSlot slot{};
-    int instance = 42;
-    slot.m_instance.store(&instance);
-    slot.m_completed.store(true);
-
-    {
-        IO::ResidencyTicket ticket(&slot);
-        EXPECT_EQ(slot.m_strongRefCount.load(), 1);
-
-        IO::AssetLease<int> lease(ticket);
-        EXPECT_EQ(slot.m_strongRefCount.load(), 2);
-        EXPECT_TRUE(lease.IsReady());
-
-        IO::AssetHandle<int> handle(lease);
-        EXPECT_EQ(slot.m_weakRefCount.load(), 1);
-        EXPECT_TRUE(handle.IsReady());
-
-        IO::AssetHandle<int> handleCopy = handle;
-        EXPECT_EQ(slot.m_weakRefCount.load(), 2);
-        IO::AssetHandle<int> handleMove = std::move(handleCopy);
-        EXPECT_EQ(slot.m_weakRefCount.load(), 2);
-        EXPECT_EQ(handleMove.GetAssetSlot(), &slot);
-
-        IO::AssetHandle<int> assigned;
-        assigned = handleMove;
-        EXPECT_EQ(slot.m_weakRefCount.load(), 3);
-        assigned = handleMove;
-        EXPECT_EQ(slot.m_weakRefCount.load(), 3);
-
-        IO::AssetHandle<int> moveAssigned;
-        moveAssigned = std::move(assigned);
-        EXPECT_EQ(slot.m_weakRefCount.load(), 3);
-        EXPECT_EQ(assigned.GetAssetSlot(), nullptr);
-        EXPECT_EQ(moveAssigned.GetAssetSlot(), &slot);
-
-        handleMove.Invalidate();
-        EXPECT_EQ(handleMove.GetAssetSlot(), nullptr);
-        EXPECT_EQ(slot.m_weakRefCount.load(), 2);
-        handleMove.Reset(&slot);
-        handleMove.Reset(&slot);
-        EXPECT_EQ(slot.m_weakRefCount.load(), 3);
-
-        IO::AssetHandle<int> adopted;
-        adopted.Adopt(moveAssigned.Detach());
-        EXPECT_EQ(moveAssigned.GetAssetSlot(), nullptr);
-        EXPECT_EQ(adopted.GetAssetSlot(), &slot);
-        EXPECT_EQ(slot.m_weakRefCount.load(), 3);
-    }
-
-    EXPECT_EQ(slot.m_strongRefCount.load(), 0);
-    EXPECT_EQ(slot.m_weakRefCount.load(), 0);
 }

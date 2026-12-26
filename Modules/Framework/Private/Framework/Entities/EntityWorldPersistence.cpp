@@ -84,7 +84,6 @@ namespace FE::Framework
                 record.m_parentUuid = entity->m_parent ? entity->m_parent->m_uuid : Uuid::kNull;
                 record.m_name.assign(entity->m_name.c_str() ? entity->m_name.c_str() : "", entity->m_name.size());
                 record.m_active = entity->m_wantsActive;
-                record.m_residency = entity->m_residencyScope;
                 for (uint32_t column = 0; column < entity->m_chunk->m_archetype.m_columns.size(); ++column)
                 {
                     const auto& info = *entity->m_chunk->m_archetype.m_columns[column];

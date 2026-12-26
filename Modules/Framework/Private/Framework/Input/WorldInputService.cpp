@@ -64,8 +64,7 @@ namespace FE::Input
         m_lastSampleSequence = 0;
         for (Context& context : m_contexts)
         {
-            context.m_residency = IO::AssetManager::LoadAsset(context.m_definition.m_table);
-            context.m_handle = m_stack.Activate(context.m_definition.m_table.GetAssetHandle(),
+            context.m_handle = m_stack.Activate(IO::AssetManager::Load(context.m_definition.m_table),
                                                 context.m_definition.m_priority,
                                                 context.m_definition.m_modal);
         }
@@ -148,8 +147,7 @@ namespace FE::Input
         FE_Assert(table.GetAssetID() != IO::AssetID::kNull);
         Context context;
         context.m_definition = { table, priority, modal };
-        context.m_residency = IO::AssetManager::LoadAsset(table);
-        context.m_handle = m_stack.Activate(table.GetAssetHandle(), priority, modal);
+        context.m_handle = m_stack.Activate(IO::AssetManager::Load(table), priority, modal);
         const ContextHandle handle = context.m_handle;
         m_contexts.push_back(std::move(context));
         return handle;

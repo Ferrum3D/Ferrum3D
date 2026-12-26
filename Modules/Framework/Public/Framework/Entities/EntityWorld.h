@@ -140,13 +140,12 @@ namespace FE::Framework
 
 
     //! @brief Own entities, storage, and a shared schedule across all registries; safe points require the main thread.
-    //! Borrowed asset services must outlive the world.
     //! World mutation, lifecycle hooks and collection occur at main-thread safe points. Queries use job fibers;
     //! kMainThread keeps query callbacks on main-thread fibers.
     //! Application stages may pass external completion groups. Use --ecs-validation to check the full schedule before execution.
     struct EntityWorld final
     {
-        explicit EntityWorld(EntityAssetServices* assets = nullptr);
+        EntityWorld();
         ~EntityWorld();
 
         EntityWorld(const EntityWorld&) = delete;
@@ -344,7 +343,7 @@ namespace FE::Framework
         //! @brief Borrow a component until structural commit; query callbacks must declare the requested access.
         [[nodiscard]] void* LookupComponent(const Entity& entity, Rtti::TypeID type, bool write) const;
 
-        //! @brief Contribute a hard dependency during a component loading hook; null IDs are optional.
+        //! @brief Require an asset during a component loading hook, see ComponentLoadingContext::Require.
         void RequireAsset(Entity& entity, IO::AssetID id, Rtti::TypeID type);
 
     private:

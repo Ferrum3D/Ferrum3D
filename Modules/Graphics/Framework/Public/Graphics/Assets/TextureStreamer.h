@@ -77,14 +77,10 @@ namespace FE::Graphics
         //! Feedback records one pixel of every 4x4 block per frame; the phase selects the pixel.
         [[nodiscard]] uint32_t GetFeedbackPhase() const;
 
-        IO::AssetFinalizeResult FinalizeAssetLoading(IO::AssetSlot& assetSlot, const IO::ArtifactRecord& artifact,
-                                                     void* candidate) override;
-        IO::AssetFinalizeResult PollFinalize(IO::AssetSlot& assetSlot, void* candidate) override;
-        void CancelFinalize(IO::AssetSlot& assetSlot, void* candidate) override;
+        IO::AssetLoadStatus BeginLoad(const IO::ArtifactRecord& artifact, void* asset) override;
+        IO::AssetLoadStatus PollLoad(void* asset) override;
+        bool Unload(const IO::ArtifactRecord& artifact, void* asset, IO::AssetUnloadMode mode) override;
         void Tick() override;
-        [[nodiscard]] bool HasRunningOperations(const IO::AssetSlot& assetSlot, const void* asset) const override;
-        void OnAssetDestroyed(IO::AssetSlot& assetSlot, void* asset) override;
-        void CancelAssetOperations(IO::AssetSlot& assetSlot, void* asset) override;
 
     private:
         struct Impl;
