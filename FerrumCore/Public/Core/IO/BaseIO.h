@@ -5,8 +5,10 @@
 
 namespace FE::Platform
 {
+    //! @brief An operating system file handle.
     struct FileHandle final : public TypedHandle<FileHandle, uint64_t>
     {
+        //! @brief Create the handle from the value returned by the operating system.
         static FileHandle FromPointer(const void* ptr)
         {
             return FileHandle{ reinterpret_cast<uint64_t>(ptr) };
@@ -26,6 +28,7 @@ namespace FE::IO
         struct Batch;
 
 
+        //! @brief The state of an asynchronous operation.
         enum class Status
         {
             kQueued,
@@ -36,6 +39,7 @@ namespace FE::IO
         };
 
 
+        //! @brief Check if the operation has finished, successfully or not.
         constexpr bool IsFinalStatus(const Status status)
         {
             switch (status)
@@ -77,6 +81,7 @@ namespace FE::IO
         kUnknownError = kDefaultErrorCode<ResultCode>,
     };
 
+    //! @brief Get the description of a result code.
     festd::string_view GetResultDesc(ResultCode code);
 
 
@@ -152,6 +157,7 @@ namespace FE::IO
     using BuildKey = Uuid;
 
 
+    //! @brief Standard stream of the process.
     enum class StandardDescriptor : uint32_t
     {
         kStdin,
@@ -186,6 +192,13 @@ namespace FE::IO
     } // namespace Internal
 
 
+    //! @brief Format a string and write it to a standard stream.
+    //!
+    //! @param descriptor The stream to write to.
+    //! @param fmt        The format string, see Fmt::Format.
+    //! @param args       The arguments to format.
+    //!
+    //! @return The number of bytes written.
     template<class... TArgs>
     size_t PrintTo(const StandardDescriptor descriptor, festd::string_view fmt, TArgs&&... args)
     {
@@ -195,6 +208,7 @@ namespace FE::IO
     }
 
 
+    //! @brief Same as PrintTo, followed by a line break.
     template<class... TArgs>
     size_t PrintLnTo(const StandardDescriptor descriptor, festd::string_view fmt, TArgs&&... args)
     {
@@ -205,24 +219,32 @@ namespace FE::IO
     }
 
 
+    //! @brief Format a string and write it to the standard output.
+    //!
+    //! @return The number of bytes written.
     template<class... TArgs>
     size_t Print(festd::string_view fmt, TArgs&&... args)
     {
         return PrintTo<TArgs...>(StandardDescriptor::kStdout, fmt, std::forward<TArgs>(args)...);
     }
 
+    //! @brief Format a string and write it to the standard error stream.
+    //!
+    //! @return The number of bytes written.
     template<class... TArgs>
     size_t EPrint(festd::string_view fmt, TArgs&&... args)
     {
         return PrintTo<TArgs...>(StandardDescriptor::kStderr, fmt, std::forward<TArgs>(args)...);
     }
 
+    //! @brief Same as Print, followed by a line break.
     template<class... TArgs>
     size_t PrintLn(festd::string_view fmt, TArgs&&... args)
     {
         return PrintLnTo<TArgs...>(StandardDescriptor::kStdout, fmt, std::forward<TArgs>(args)...);
     }
 
+    //! @brief Same as EPrint, followed by a line break.
     template<class... TArgs>
     size_t EPrintLn(festd::string_view fmt, TArgs&&... args)
     {
@@ -240,9 +262,11 @@ namespace FE::IO
     }
 
 
+    //! @brief Write the buffered output of a standard stream.
     void Flush(StandardDescriptor descriptor);
 
 
+    //! @brief The size and the time stamps of a file.
     struct FileStats final
     {
         DateTime<TZ::UTC> m_creationTime;
@@ -252,6 +276,7 @@ namespace FE::IO
     };
 
 
+    //! @brief The attributes of a file.
     enum class FileAttributeFlags : uint32_t
     {
         kNone = 0,
@@ -281,6 +306,7 @@ namespace FE::IO
     };
 
 
+    //! @brief A file or a directory found during enumeration of a directory.
     struct DirectoryEntry final
     {
         PathView m_path;
@@ -289,18 +315,21 @@ namespace FE::IO
     };
 
 
+    //! @brief Check if a file opened with this mode can be written.
     constexpr bool IsWriteAllowed(const OpenMode mode)
     {
         return (festd::to_underlying(mode) & festd::to_underlying(OpenMode::kWriteOnly)) != 0;
     }
 
 
+    //! @brief Check if a file opened with this mode can be read.
     constexpr bool IsReadAllowed(const OpenMode mode)
     {
         return (festd::to_underlying(mode) & festd::to_underlying(OpenMode::kReadOnly)) != 0;
     }
 
 
+    //! @brief The position a seek offset is relative to.
     enum class SeekMode
     {
         kBegin,
@@ -309,6 +338,7 @@ namespace FE::IO
     };
 
 
+    //! @brief Get the display name of a standard stream.
     inline const char* GetStandardDescriptorName(const StandardDescriptor descriptor)
     {
         switch (descriptor)
@@ -327,6 +357,7 @@ namespace FE::IO
     }
 
 
+    //! @brief Get the open mode of a standard stream: read-only for input and write-only for output.
     inline OpenMode GetStandardDescriptorOpenMode(const StandardDescriptor descriptor)
     {
         switch (descriptor)

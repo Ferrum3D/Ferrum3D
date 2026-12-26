@@ -11,6 +11,7 @@ namespace FE::Serialization
 
 namespace FE::Rtti
 {
+    //! @brief The properties of a reflected type.
     enum class TypeFlags : uint32_t
     {
         kNone = 0,
@@ -29,6 +30,7 @@ namespace FE::Rtti
     FE_ENUM_OPERATORS(TypeFlags);
 
 
+    //! @brief The properties of a reflected field.
     enum class FieldFlags : uint32_t
     {
         kNone = 0,
@@ -47,6 +49,7 @@ namespace FE::Rtti
     FE_ENUM_OPERATORS(FieldFlags);
 
 
+    //! @brief A type-erased attribute of a type or a field. Use TryGetAttribute to read it.
     struct Attribute final
     {
         uint64_t m_typeNameHash = 0;
@@ -118,6 +121,7 @@ namespace FE::Rtti
     }
 
 
+    //! @brief Convert attributes to their type-erased form. Used by generated code.
     template<class T>
     [[nodiscard]] constexpr auto DescribeAttributes(const T& values)
     {
@@ -129,6 +133,9 @@ namespace FE::Rtti
     }
 
 
+    //! @brief Find an attribute of exactly this type.
+    //!
+    //! @return The attribute or nullptr if there is none.
     template<class T>
     [[nodiscard]] const T* TryGetAttribute(const festd::span<const Attribute> attributes)
     {
@@ -148,6 +155,7 @@ namespace FE::Rtti
     struct Type;
 
 
+    //! @brief Describes a field of a reflected type.
     struct FieldInfo final
     {
         festd::ascii_view m_name;
@@ -158,6 +166,9 @@ namespace FE::Rtti
         uint32_t m_size = 0;
         FieldFlags m_flags = FieldFlags::kNone;
 
+        //! @brief Find an attribute of the field.
+        //!
+        //! @return The attribute or nullptr if there is none.
         template<class T>
         [[nodiscard]] const T* TryGetAttribute() const
         {
@@ -165,6 +176,7 @@ namespace FE::Rtti
         }
 
 
+        //! @brief Get the pointer to the field in an object.
         [[nodiscard]] void* GetAddress(void* instance) const
         {
             return static_cast<std::byte*>(instance) + m_offset;
@@ -177,6 +189,7 @@ namespace FE::Rtti
         }
 
 
+        //! @brief Get the value of the field in an object. The type is not checked.
         template<class TValue>
         const TValue& Get(const void* instance) const
         {
@@ -184,6 +197,7 @@ namespace FE::Rtti
         }
 
 
+        //! @brief Set the value of the field in an object. The type is not checked.
         template<class TValue>
         void Set(void* instance, const TValue& value) const
         {
@@ -215,6 +229,7 @@ namespace FE::Rtti
     };
 
 
+    //! @brief The kind of an arithmetic type.
     enum class ScalarKind : uint8_t
     {
         kBool,
@@ -224,6 +239,7 @@ namespace FE::Rtti
     };
 
 
+    //! @brief The shape of arithmetic types.
     struct ScalarShape final
     {
         static constexpr TypeShape kShape = TypeShape::kScalar;
@@ -232,6 +248,7 @@ namespace FE::Rtti
     };
 
 
+    //! @brief The shape of enums.
     struct EnumShape final
     {
         static constexpr TypeShape kShape = TypeShape::kEnum;
@@ -241,6 +258,7 @@ namespace FE::Rtti
     };
 
 
+    //! @brief The shape of strings.
     struct StringShape final
     {
         static constexpr TypeShape kShape = TypeShape::kString;
@@ -251,6 +269,7 @@ namespace FE::Rtti
     };
 
 
+    //! @brief The shape of arrays with a constant number of elements.
     struct FixedArrayShape final
     {
         static constexpr TypeShape kShape = TypeShape::kFixedArray;
@@ -261,6 +280,7 @@ namespace FE::Rtti
     };
 
 
+    //! @brief The shape of containers with a variable number of elements.
     struct SequenceShape final
     {
         static constexpr TypeShape kShape = TypeShape::kSequence;
@@ -276,6 +296,7 @@ namespace FE::Rtti
     };
 
 
+    //! @brief The shape of types that hold one of several alternatives.
     struct VariantShape final
     {
         static constexpr TypeShape kShape = TypeShape::kVariant;
@@ -288,6 +309,7 @@ namespace FE::Rtti
     };
 
 
+    //! @brief The shape of types that hold a value of a type known at run time, e.g. Rtti::Any and Rc.
     struct DynamicShape final
     {
         static constexpr TypeShape kShape = TypeShape::kDynamic;
@@ -302,6 +324,7 @@ namespace FE::Rtti
     };
 
 
+    //! @brief The shape of types that are identified by a UUID.
     struct HandleShape final
     {
         static constexpr TypeShape kShape = TypeShape::kHandle;
@@ -314,6 +337,7 @@ namespace FE::Rtti
     struct Any;
 
 
+    //! @brief Describes a reflected type: its name, fields, base types, attributes and special functions.
     struct Type final : public festd::intrusive_list_node
     {
         using DefaultConstructor = void (*)(void*);
@@ -359,6 +383,9 @@ namespace FE::Rtti
         //! Points to the shape structure matching m_shape; null for kOpaque and kStruct.
         const void* m_shapeInfo = nullptr;
 
+        //! @brief Find an attribute of the type.
+        //!
+        //! @return The attribute or nullptr if there is none.
         template<class T>
         [[nodiscard]] const T* TryGetAttribute() const
         {
@@ -366,6 +393,9 @@ namespace FE::Rtti
         }
 
 
+        //! @brief Get the shape of the type.
+        //!
+        //! @return The shape or nullptr if the type has a shape of another kind.
         template<class TShape>
         [[nodiscard]] const TShape* TryGetShape() const
         {
@@ -373,6 +403,7 @@ namespace FE::Rtti
         }
 
 
+        //! @brief Set the shape of the type. The shape is not copied and must outlive the type.
         template<class TShape>
         void SetShape(const TShape& shape)
         {
@@ -382,6 +413,7 @@ namespace FE::Rtti
     };
 
 
+    //! @brief The list of registered types.
     struct TypeList final
     {
         explicit TypeList(const festd::intrusive_list<Type>& list)
@@ -390,12 +422,14 @@ namespace FE::Rtti
         }
 
 
+        //! @brief Get the iterator to the first type.
         [[nodiscard]] festd::intrusive_list<Type>::const_iterator begin() const
         {
             return m_list->begin();
         }
 
 
+        //! @brief Get the iterator to the end of the list.
         [[nodiscard]] festd::intrusive_list<Type>::const_iterator end() const
         {
             return m_list->end();
@@ -408,9 +442,17 @@ namespace FE::Rtti
 
     namespace TypeRegistry
     {
+        //! @brief Find a type by its identifier.
+        //!
+        //! @return The type or nullptr if it is not registered.
         const Type* FindType(Uuid id);
+
+        //! @brief Find a type by its name with the namespaces.
+        //!
+        //! @return The type or nullptr if it is not registered.
         const Type* FindType(festd::ascii_view qualifiedName);
 
+        //! @brief Get all registered types.
         TypeList GetTypes();
 
         namespace Internal
@@ -421,6 +463,7 @@ namespace FE::Rtti
     } // namespace TypeRegistry
 
 
+    //! @brief Registers types during static initialization. Used by generated code.
     struct TypeRegistrar final
     {
         using RegisterFunc = void (*)(ReflectionContext&);

@@ -4,14 +4,33 @@
 
 namespace FE::Threading
 {
+    //! @brief A spin lock that can be held by many readers or by a single writer.
+    //!
+    //! Use it for very short critical sections with rare writes. Compatible with `std::shared_lock` and `std::unique_lock`.
+    //!
+    //! See @guide{programming-guide/core/threading,Threading}.
     struct SharedSpinLock final
     {
+        //! @brief Acquire the lock for reading, spinning while it is held by a writer.
         void lock_shared() noexcept;
+
+        //! @brief Acquire the lock for reading if it is not held by a writer.
+        //!
+        //! @return True if the lock was acquired.
         bool try_lock_shared() noexcept;
+
+        //! @brief Release the lock acquired for reading.
         void unlock_shared() noexcept;
 
+        //! @brief Acquire the lock for writing, spinning while it is held by anyone else.
         void lock() noexcept;
+
+        //! @brief Acquire the lock for writing if it is free.
+        //!
+        //! @return True if the lock was acquired.
         bool try_lock() noexcept;
+
+        //! @brief Release the lock acquired for writing.
         void unlock() noexcept;
 
     private:

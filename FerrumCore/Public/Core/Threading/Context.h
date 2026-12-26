@@ -3,11 +3,13 @@
 
 namespace FE::Context
 {
+    //! @brief A handle to a suspended execution context.
     struct Handle final : public TypedHandle<Handle, uint64_t>
     {
     };
 
 
+    //! @brief The data passed to a context when the execution switches to it.
     struct TransferParams final
     {
         Handle m_contextHandle;

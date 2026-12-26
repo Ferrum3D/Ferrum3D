@@ -12,6 +12,7 @@
 
 namespace FE::Serialization
 {
+    //! @brief Specifies if a value is being written or read.
     enum class Direction : uint8_t
     {
         kSerialize,
@@ -19,14 +20,16 @@ namespace FE::Serialization
     };
 
 
+    //! @brief The format of serialized data.
     enum class Format : uint8_t
     {
-        kPackedBinary,
-        kTaggedBinary,
-        kJson,
+        kPackedBinary, //!< Compact, requires the same schema.
+        kTaggedBinary, //!< Tolerates changes of the schema.
+        kJson,         //!< Human-readable, tolerates changes of the schema.
     };
 
 
+    //! @brief The kind of a serialized number.
     enum class ScalarKind : uint8_t
     {
         kBool,
@@ -36,6 +39,7 @@ namespace FE::Serialization
     };
 
 
+    //! @brief The result of a serialization operation.
     enum class ResultCode : int32_t
     {
         kSuccess = 0,
@@ -55,6 +59,7 @@ namespace FE::Serialization
     };
 
 
+    //! @brief Describes the first error and its position in the data.
     struct Error final
     {
         ResultCode m_code = ResultCode::kSuccess;
@@ -64,6 +69,7 @@ namespace FE::Serialization
     };
 
 
+    //! @brief Customization point with the static functions that write and read values of a type.
     template<class T, class = void>
     struct Serializer;
 
@@ -83,22 +89,27 @@ namespace FE::Serialization
     } // namespace Internal
 
 
+    //! @brief Write a value using the Serializer of its type.
     template<class T>
     ResultCode SerializeValue(SerializationContext& context, const T& value);
 
 
+    //! @brief Read a value using the Serializer of its type.
     template<class T>
     ResultCode DeserializeValue(DeserializationContext& context, T& value);
 
 
+    //! @brief Get the hash of the serialized structure of a type.
     template<class T>
     uint64_t GetSchemaHash();
 
 
+    //! @brief Get the version of the serialized structure of a type.
     template<class T>
     uint32_t GetVersion();
 
 
+    //! @brief Base of the serialization formats.
     struct SerializationFormat
     {
         virtual ~SerializationFormat() = default;
@@ -180,6 +191,12 @@ namespace FE::Serialization
     };
 
 
+    //! @brief Writes values to a stream.
+    //!
+    //! Errors are sticky: after the first one all operations do nothing and return the same code, so it is enough to check the
+    //! result once.
+    //!
+    //! See @guide{programming-guide/core/serialization,Serialization}.
     struct SerializationContext final
     {
         SerializationContext(IO::IStream* stream, SerializationFormat& format)
@@ -194,31 +211,37 @@ namespace FE::Serialization
         SerializationContext& operator=(const SerializationContext&) = delete;
         SerializationContext& operator=(SerializationContext&&) = delete;
 
+        //! @brief Get the format of the data.
         [[nodiscard]] Format GetFormat() const
         {
             return m_format->m_format;
         }
 
+        //! @brief Check if the format is one of the binary ones.
         [[nodiscard]] bool IsBinary() const
         {
             return GetFormat() != Format::kJson;
         }
 
+        //! @brief Check that there were no errors.
         [[nodiscard]] bool IsValid() const
         {
             return m_format->IsValid();
         }
 
+        //! @brief Get the first error.
         [[nodiscard]] const Error& GetError() const
         {
             return m_format->m_error;
         }
 
+        //! @brief Get the code of the first error or ResultCode::kSuccess.
         [[nodiscard]] ResultCode GetResultCode() const
         {
             return m_format->m_error.m_code;
         }
 
+        //! @brief Write a complete document: the type, the version, the schema hash and the value.
         template<class T>
         ResultCode Store(const T& value)
         {
@@ -234,8 +257,10 @@ namespace FE::Serialization
             return m_format->EndDocument();
         }
 
+        //! @brief Write a complete document with a value of a reflected type.
         ResultCode Store(const Rtti::Type& type, const void* value);
 
+        //! @brief Write an arithmetic value.
         template<class T>
             requires std::is_arithmetic_v<T>
         ResultCode Number(const T& value)
@@ -243,6 +268,7 @@ namespace FE::Serialization
             return m_format->Record(m_format->StoreScalarImpl(GetScalarKind<T>(), &value, sizeof(T)));
         }
 
+        //! @brief Write the memory of a trivially copyable value as is.
         template<class T>
             requires std::is_trivially_copyable_v<T>
         ResultCode RawBytes(const T& value)
@@ -250,6 +276,7 @@ namespace FE::Serialization
             return m_format->Record(m_format->StoreBytesImpl(&value, sizeof(T)));
         }
 
+        //! @brief Write a UTF-8 string.
         ResultCode StoreString(const festd::string_view value)
         {
             return m_format->Record(m_format->StoreStringImpl(value));
@@ -261,9 +288,15 @@ namespace FE::Serialization
             return m_format->Record(m_format->StoreBytesImpl(bytes.data(), bytes.size()));
         }
 
+        //! @brief Start writing an object. Call Field of the result for every field, the object ends when it is destroyed.
         SerializationObject BeginObject();
+
+        //! @brief Start writing an array. Call Element of the result for every element, the array ends when it is destroyed.
         SerializationArray BeginArray(uint32_t size);
 
+        //! @brief Report an error from a custom serializer.
+        //!
+        //! @return The code of the first error.
         ResultCode ReportError(const ResultCode code)
         {
             return m_format->Record(code);
@@ -341,6 +374,12 @@ namespace FE::Serialization
     };
 
 
+    //! @brief Reads values from a stream.
+    //!
+    //! Errors are sticky: after the first one all operations do nothing and return the same code, so it is enough to check the
+    //! result once.
+    //!
+    //! See @guide{programming-guide/core/serialization,Serialization}.
     struct DeserializationContext final
     {
         DeserializationContext(IO::IStream* stream, SerializationFormat& format)
@@ -355,41 +394,49 @@ namespace FE::Serialization
         DeserializationContext& operator=(const DeserializationContext&) = delete;
         DeserializationContext& operator=(DeserializationContext&&) = delete;
 
+        //! @brief Get the format of the data.
         [[nodiscard]] Format GetFormat() const
         {
             return m_format->m_format;
         }
 
+        //! @brief Check if the format is one of the binary ones.
         [[nodiscard]] bool IsBinary() const
         {
             return GetFormat() != Format::kJson;
         }
 
+        //! @brief Check that there were no errors.
         [[nodiscard]] bool IsValid() const
         {
             return m_format->IsValid();
         }
 
+        //! @brief Get the first error.
         [[nodiscard]] const Error& GetError() const
         {
             return m_format->m_error;
         }
 
+        //! @brief Get the code of the first error or ResultCode::kSuccess.
         [[nodiscard]] ResultCode GetResultCode() const
         {
             return m_format->m_error.m_code;
         }
 
+        //! @brief Get the version stored in the document.
         [[nodiscard]] uint32_t GetSerializedVersion() const
         {
             return m_format->m_serializedVersion;
         }
 
+        //! @brief Get the schema hash stored in the document.
         [[nodiscard]] uint64_t GetSerializedSchemaHash() const
         {
             return m_format->m_serializedSchemaHash;
         }
 
+        //! @brief Read a complete document and check its type.
         template<class T>
         ResultCode Load(T& value)
         {
@@ -405,8 +452,10 @@ namespace FE::Serialization
             return m_format->EndDocument();
         }
 
+        //! @brief Read a complete document with a value of a reflected type.
         ResultCode Load(const Rtti::Type& type, void* value);
 
+        //! @brief Read an arithmetic value. Fails if the stored number does not fit in the type.
         template<class T>
         ResultCode Number(T& value)
         {
@@ -414,6 +463,7 @@ namespace FE::Serialization
             return m_format->Record(m_format->LoadScalarImpl(GetScalarKind<T>(), &value, sizeof(T)));
         }
 
+        //! @brief Read the memory of a trivially copyable value.
         template<class T>
         ResultCode RawBytes(T& value)
         {
@@ -421,11 +471,13 @@ namespace FE::Serialization
             return m_format->Record(m_format->LoadBytesImpl(&value, sizeof(T)));
         }
 
+        //! @brief Read the length of a string in bytes. Must be followed by LoadString.
         ResultCode LoadStringSize(uint32_t& size)
         {
             return m_format->Record(m_format->LoadStringSizeImpl(size));
         }
 
+        //! @brief Read the characters of a string. The buffer must have the size returned by LoadStringSize.
         ResultCode LoadString(const festd::span<char> buffer)
         {
             return m_format->Record(m_format->LoadStringImpl(buffer));
@@ -437,9 +489,17 @@ namespace FE::Serialization
             return m_format->Record(m_format->LoadBytesImpl(bytes.data(), bytes.size()));
         }
 
+        //! @brief Start reading an object. Call Field of the result for every field, the object ends when it is destroyed.
         DeserializationObject BeginObject();
+
+        //! @brief Start reading an array. Call Element of the result for every element, the array ends when it is destroyed.
+        //!
+        //! @param size The number of elements in the array.
         DeserializationArray BeginArray(uint32_t& size);
 
+        //! @brief Report an error from a custom serializer.
+        //!
+        //! @return The code of the first error.
         ResultCode ReportError(const ResultCode code)
         {
             return m_format->Record(code);
@@ -519,6 +579,7 @@ namespace FE::Serialization
     };
 
 
+    //! @brief Writes the fields of an object.
     struct SerializationObject final
     {
         SerializationObject(const SerializationObject&) = delete;
@@ -541,6 +602,7 @@ namespace FE::Serialization
             return m_context != nullptr;
         }
 
+        //! @brief Write a field.
         template<class T>
         SerializationObject& Field(const festd::ascii_view name, const T& value)
         {
@@ -549,6 +611,7 @@ namespace FE::Serialization
             return *this;
         }
 
+        //! @brief Write a field of a reflected type.
         SerializationObject& Field(const festd::ascii_view name, const Rtti::Type& type, const void* value)
         {
             if (m_context != nullptr)
@@ -568,6 +631,7 @@ namespace FE::Serialization
     };
 
 
+    //! @brief Reads the fields of an object.
     struct DeserializationObject final
     {
         DeserializationObject(const DeserializationObject&) = delete;
@@ -590,6 +654,7 @@ namespace FE::Serialization
             return m_context != nullptr;
         }
 
+        //! @brief Read a field. The value does not change if the field is missing in tagged binary or JSON data.
         template<class T>
         DeserializationObject& Field(const festd::ascii_view name, T& value)
         {
@@ -598,6 +663,7 @@ namespace FE::Serialization
             return *this;
         }
 
+        //! @brief Read a field of a reflected type.
         DeserializationObject& Field(const festd::ascii_view name, const Rtti::Type& type, void* value)
         {
             if (m_context != nullptr)
@@ -617,6 +683,7 @@ namespace FE::Serialization
     };
 
 
+    //! @brief Writes the elements of an array.
     struct SerializationArray final
     {
         SerializationArray(const SerializationArray&) = delete;
@@ -639,6 +706,7 @@ namespace FE::Serialization
             return m_context != nullptr;
         }
 
+        //! @brief Write an element. The elements must be written in order.
         template<class T>
         SerializationArray& Element(const uint32_t index, const T& value)
         {
@@ -659,6 +727,7 @@ namespace FE::Serialization
     };
 
 
+    //! @brief Reads the elements of an array.
     struct DeserializationArray final
     {
         DeserializationArray(const DeserializationArray&) = delete;
@@ -681,6 +750,7 @@ namespace FE::Serialization
             return m_context != nullptr;
         }
 
+        //! @brief Read an element. The elements must be read in order.
         template<class T>
         DeserializationArray& Element(const uint32_t index, T& value)
         {

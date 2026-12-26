@@ -4,6 +4,7 @@
 
 namespace FE::Parser
 {
+    //! @brief The result of parsing a value.
     enum class ResultCode : int32_t
     {
         kSuccess = 0,
@@ -43,6 +44,9 @@ namespace FE::Parser
     ResultCode TryParseDouble(festd::string_view s, double& result);
 
 
+    //! @brief Parse a value from a string. The whole string must be a valid value in the range of the type.
+    //!
+    //! @return The value or the error code.
     template<class T>
     festd::expected<T, ResultCode> TryParse(const festd::string_view s)
     {
@@ -87,6 +91,7 @@ namespace FE::Parser
     }
 
 
+    //! @brief Parse a value from a string that is known to be valid. Use TryParse for user input.
     template<class T>
     T Parse(const festd::string_view s)
     {

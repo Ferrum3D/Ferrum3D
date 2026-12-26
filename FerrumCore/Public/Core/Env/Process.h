@@ -28,6 +28,7 @@ namespace FE::Env
     };
 
 
+    //! @brief Describes a process to start.
     struct ProcessDesc final
     {
         //! Path of the executable image; it is not searched for in the PATH.
@@ -63,16 +64,19 @@ namespace FE::Env
         //! @brief Open a reference to an existing process to wait for it.
         static IO::ResultCode Open(ProcessID processID, Process& result);
 
+        //! @brief Get the identifier assigned to the process by the operating system.
         [[nodiscard]] ProcessID GetID() const
         {
             return m_id;
         }
 
+        //! @brief Check if the object refers to a process, which may have exited already.
         [[nodiscard]] bool IsOpen() const
         {
             return m_nativeHandle != 0;
         }
 
+        //! @brief Check if the process has not exited yet.
         [[nodiscard]] bool IsRunning() const;
 
         //! @brief Wait until the process exits or the timeout elapses.

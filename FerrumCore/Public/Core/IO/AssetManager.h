@@ -6,14 +6,16 @@ namespace FE::IO
 {
     struct ArtifactRecord;
 
+    //! @brief The state of an operation of a Streamer.
     enum class AssetLoadStatus : uint8_t
     {
-        kSucceeded,
-        kPending,
-        kFailed,
+        kSucceeded, //!< The asset is ready.
+        kPending,   //!< The work continues in background.
+        kFailed,    //!< The asset can't be used.
     };
 
 
+    //! @brief Specifies if a Streamer is allowed to postpone unloading of an asset.
     enum class AssetUnloadMode : uint8_t
     {
         //! Background work that uses the asset may finish first; the streamer is asked again every tick until it is done.
@@ -75,6 +77,7 @@ namespace FE::IO
     //! else is for the main thread.
     struct AssetManager final
     {
+        //! @brief Initialize the asset manager. Call it before loading assets.
         static void Init();
 
         //! @brief Cancel loading and unload every asset, including the ones that are still referenced.

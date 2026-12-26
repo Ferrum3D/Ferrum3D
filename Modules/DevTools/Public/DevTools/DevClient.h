@@ -9,8 +9,8 @@ namespace FE::Commands
     //! @brief Development layer of a game client: a command host for the running world, scripts, a console overlay, the
     //! Rendering window and optionally an MCP server for AI agents.
     //!
-    //! The ` key shows and hides the console and F2 the Rendering window. Only commands flagged kRuntime are available, because
-    //! the game runs its own systems on the world while the editor's edits assume a paused one.
+    //! The backtick key shows and hides the console and F2 the Rendering window. Only commands flagged kRuntime are available,
+    //! because the game runs its own systems on the world while the editor's edits assume a paused one.
     struct DevClientExtension final : public GameFramework::ApplicationExtension
     {
         explicit DevClientExtension(const ScriptHostDesc& desc = {});

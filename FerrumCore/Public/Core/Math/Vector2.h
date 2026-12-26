@@ -3,6 +3,7 @@
 
 namespace FE
 {
+    //! @brief A two-component vector.
     template<class T>
     struct Vector2Base final
     {
@@ -15,7 +16,10 @@ namespace FE
             };
         };
 
+        //! @brief Write the value to a serialization context.
         static Serialization::ResultCode Serialize(Serialization::SerializationContext& context, const Vector2Base& value);
+
+        //! @brief Read the value from a serialization context.
         static Serialization::ResultCode Deserialize(Serialization::DeserializationContext& context, Vector2Base& value);
 
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector2Base() = default;
@@ -38,6 +42,7 @@ namespace FE
         {
         }
 
+        //! @brief Get the pointer to the components.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE T* Data()
         {
             return m_values;
@@ -53,21 +58,25 @@ namespace FE
             return m_values[index];
         }
 
+        //! @brief Load the components from memory.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Vector2Base LoadUnaligned(const T* values)
         {
             return Vector2Base{ values[0], values[1] };
         }
 
+        //! @brief Load the components from aligned memory.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Vector2Base LoadAligned(const T* values)
         {
             return Vector2Base{ values[0], values[1] };
         }
 
+        //! @brief Get the unit vector of the X axis.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Vector2Base AxisX(const T length = 1)
         {
             return Vector2Base{ length, 0 };
         }
 
+        //! @brief Get the unit vector of the Y axis.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Vector2Base AxisY(const T length = 1)
         {
             return Vector2Base{ 0, length };
@@ -150,6 +159,7 @@ namespace FE
         }
 
 
+        //! @brief Divide the components of two vectors and round the results up.
         template<std::integral TLeft, std::integral TRight>
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE auto CeilDivide(const Vector2Base<TLeft> lhs, const Vector2Base<TRight> rhs)
             -> Vector2Base<decltype(CeilDivide(lhs.x, rhs.x))>
@@ -166,12 +176,14 @@ namespace FE
         }
 
 
+        //! @brief Calculate the dot product of two vectors.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE float Dot(const Vector2Base<float> lhs, const Vector2Base<float> rhs)
         {
             return lhs.x * rhs.x + lhs.y * rhs.y;
         }
 
 
+        //! @brief Get the absolute value of every component.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector2 Abs(const Vector2 vec)
         {
             return Vector2{ Abs(vec.x), Abs(vec.y) };
@@ -184,6 +196,7 @@ namespace FE
         }
 
 
+        //! @brief Get the lesser value of every component.
         template<class T>
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector2Base<T> Min(Vector2Base<T> lhs, Vector2Base<T> rhs)
         {
@@ -191,6 +204,7 @@ namespace FE
         }
 
 
+        //! @brief Get the greater value of every component.
         template<class T>
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector2Base<T> Max(Vector2Base<T> lhs, Vector2Base<T> rhs)
         {
@@ -198,6 +212,7 @@ namespace FE
         }
 
 
+        //! @brief Limit every component to the range [min, max].
         template<class T>
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector2Base<T> Clamp(Vector2Base<T> vec, Vector2Base<T> min, Vector2Base<T> max)
         {
@@ -205,18 +220,21 @@ namespace FE
         }
 
 
+        //! @brief Limit every component to the range [0, 1].
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector2 Saturate(const Vector2 vec)
         {
             return Vector2{ Saturate(vec.x), Saturate(vec.y) };
         }
 
 
+        //! @brief Round every component down to an integer.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector2 Floor(const Vector2 vec)
         {
             return Vector2{ Floor(vec.x), Floor(vec.y) };
         }
 
 
+        //! @brief Round every component up to an integer.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector2 Ceil(const Vector2 vec)
         {
             return Vector2{ Ceil(vec.x), Ceil(vec.y) };
@@ -229,66 +247,77 @@ namespace FE
         }
 
 
+        //! @brief Calculate 1 / x for every component.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector2 Reciprocal(const Vector2 vec)
         {
             return Vector2{ 1.0f / vec.x, 1.0f / vec.y };
         }
 
 
+        //! @brief Calculate a fast approximation of 1 / x for every component.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector2 ReciprocalEstimate(const Vector2 vec)
         {
             return Vector2{ 1.0f / vec.x, 1.0f / vec.y };
         }
 
 
+        //! @brief Calculate the square root of every component.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector2 Sqrt(const Vector2 vec)
         {
             return Vector2{ Sqrt(vec.x), Sqrt(vec.y) };
         }
 
 
+        //! @brief Calculate 1 / sqrt(x) for every component.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector2 ReciprocalSqrt(const Vector2 vec)
         {
             return Vector2{ 1.0f / Sqrt(vec.x), 1.0f / Sqrt(vec.y) };
         }
 
 
+        //! @brief Calculate a fast approximation of 1 / sqrt(x) for every component.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector2 ReciprocalSqrtEstimate(const Vector2 vec)
         {
             return Vector2{ 1.0f / Sqrt(vec.x), 1.0f / Sqrt(vec.y) };
         }
 
 
+        //! @brief Get the squared length of a vector. Faster than Length, use it to compare lengths.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE float LengthSquared(const Vector2 vec)
         {
             return Dot(vec, vec);
         }
 
 
+        //! @brief Get the length of a vector.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE float Length(const Vector2 vec)
         {
             return Sqrt(LengthSquared(vec));
         }
 
 
+        //! @brief Scale a vector to the length of 1. The vector must not be zero.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector2 Normalize(const Vector2 vec)
         {
             return vec / Length(vec);
         }
 
 
+        //! @brief Get the squared distance between two points.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE float DistanceSquared(const Vector2 lhs, const Vector2 rhs)
         {
             return LengthSquared(lhs - rhs);
         }
 
 
+        //! @brief Get the distance between two points.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE float Distance(const Vector2 lhs, const Vector2 rhs)
         {
             return Length(lhs - rhs);
         }
 
 
+        //! @brief Check if the difference between the components of two values is within an absolute epsilon.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE bool CmpEqual(const Vector2 lhs, const Vector2 rhs,
                                                             const float epsilon = Constants::kEpsilon)
         {

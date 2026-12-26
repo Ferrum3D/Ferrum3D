@@ -7,6 +7,7 @@
 
 namespace FE::IO
 {
+    //! @brief A dependency declared in an asset definition file.
     struct AssetFileDependency final
     {
         IO::AssetID m_assetId = IO::AssetID::kNull;
@@ -49,6 +50,16 @@ namespace FE::IO
     };
 
 
+    //! @brief Load an asset definition file.
+    //!
+    //! @param path   The path of the file.
+    //! @param result The loaded definition, not changed if loading failed.
+    //!
+    //! @return False if the file could not be read or parsed.
     bool LoadAssetDefinition(const IO::Path& path, AssetFile& result);
+
+    //! @brief Save an asset definition file as JSON. The file is replaced atomically.
+    //!
+    //! @return False if the file could not be written.
     bool SaveAssetDefinition(const IO::Path& path, const AssetFile& assetFile);
 } // namespace FE::IO

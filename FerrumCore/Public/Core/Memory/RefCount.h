@@ -8,6 +8,9 @@ namespace FE
 {
     namespace Memory
     {
+        //! @brief Base of objects with an intrusive thread-safe reference counter.
+        //!
+        //! The counter starts at zero. Store the objects in Rc instead of calling AddRef and Release.
         struct RefCountedObjectBase
         {
             FE_RTTI("B4FA5C63-69C0-4666-8A92-726F070D769B");
@@ -21,16 +24,23 @@ namespace FE
             RefCountedObjectBase(RefCountedObjectBase&&) = delete;
             RefCountedObjectBase& operator=(RefCountedObjectBase&&) = delete;
 
+            //! @brief Get the current number of references.
             [[nodiscard]] uint32_t GetRefCount() const
             {
                 return m_refCount.load(std::memory_order_relaxed);
             }
 
+            //! @brief Add a reference.
+            //!
+            //! @return The new number of references.
             uint32_t AddRef()
             {
                 return ++m_refCount;
             }
 
+            //! @brief Remove a reference and destroy the object if it was the last one.
+            //!
+            //! @return The new number of references.
             uint32_t Release()
             {
                 const uint32_t refCount = --m_refCount;
@@ -49,6 +59,10 @@ namespace FE
     } // namespace Memory
 
 
+    //! @brief A smart pointer to an object with an intrusive reference counter.
+    //!
+    //! Works with any type that has `AddRef` and `Release`, e.g. the ones derived from Memory::RefCountedObjectBase. Constructing
+    //! it from a raw pointer adds a reference, use Attach to take over an existing one.
     template<class T>
     struct Rc final
     {

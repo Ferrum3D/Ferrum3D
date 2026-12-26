@@ -23,6 +23,7 @@ namespace FE::Logger
     };
 
 
+    //! @brief Get the display name of a severity.
     constexpr const char* LogSeverityToString(const Severity severity)
     {
         switch (severity)
@@ -46,6 +47,7 @@ namespace FE::Logger
     }
 
 
+    //! @brief A set of severities.
     enum class SeverityFlags
     {
         kTrace = 1 << festd::to_underlying(Severity::kTrace),       //!< See Severity::kTrace.
@@ -65,9 +67,18 @@ namespace FE::Logger
     FE_ENUM_OPERATORS(SeverityFlags);
 
 
+    //! @brief Base of objects that receive log messages.
+    //!
+    //! A sink is registered in the constructor and unregistered in the destructor.
     struct SinkBase : public festd::intrusive_list_node
     {
         virtual ~SinkBase();
+
+        //! @brief Handle a message. Can be called from any thread.
+        //!
+        //! @param severity       The severity of the message.
+        //! @param sourceLocation The location of the call that logged the message.
+        //! @param message        The formatted message. It is only valid during the call.
         virtual void Log(Severity severity, SourceLocation sourceLocation, festd::string_view message) = 0;
 
     protected:
@@ -75,6 +86,7 @@ namespace FE::Logger
     };
 
 
+    //! @brief Send a formatted message to all sinks.
     void LogImpl(Severity severity, SourceLocation sourceLocation, festd::string_view message);
 
 
@@ -83,6 +95,7 @@ namespace FE::Logger
     void SetConsoleStream(IO::StandardDescriptor descriptor);
 
 
+    //! @brief A format string that captures the source location of the logging call.
     struct LogFormatString final
     {
         festd::string_view m_value;
@@ -102,6 +115,11 @@ namespace FE::Logger
     };
 
 
+    //! @brief Log a message with the given severity.
+    //!
+    //! @param severity The severity of the message.
+    //! @param fmt      The format string, see Fmt::Format.
+    //! @param args     The arguments to format.
     template<class... TArgs>
     void Log(const Severity severity, LogFormatString fmt, TArgs&&... args)
     {
@@ -111,36 +129,42 @@ namespace FE::Logger
     }
 
 
+    //! @brief Log a very detailed message, e.g. to follow the execution of a function.
     template<class... TArgs>
     void LogTrace(const LogFormatString fmt, TArgs&&... args)
     {
         Log(Severity::kTrace, fmt, std::forward<TArgs>(args)...);
     }
 
+    //! @brief Log a message that is useful for debugging.
     template<class... TArgs>
     void LogDebug(const LogFormatString fmt, TArgs&&... args)
     {
         Log(Severity::kDebug, fmt, std::forward<TArgs>(args)...);
     }
 
+    //! @brief Log a message about the normal operation of the program.
     template<class... TArgs>
     void LogInfo(const LogFormatString fmt, TArgs&&... args)
     {
         Log(Severity::kInfo, fmt, std::forward<TArgs>(args)...);
     }
 
+    //! @brief Log a problem that does not prevent the operation from completing.
     template<class... TArgs>
     void LogWarning(const LogFormatString fmt, TArgs&&... args)
     {
         Log(Severity::kWarning, fmt, std::forward<TArgs>(args)...);
     }
 
+    //! @brief Log a failed operation.
     template<class... TArgs>
     void LogError(const LogFormatString fmt, TArgs&&... args)
     {
         Log(Severity::kError, fmt, std::forward<TArgs>(args)...);
     }
 
+    //! @brief Log an error the program cannot recover from.
     template<class... TArgs>
     void LogCritical(const LogFormatString fmt, TArgs&&... args)
     {

@@ -4,9 +4,17 @@
 
 namespace FE::Serialization
 {
+    //! @brief Find out the format of a document without changing the position in the stream.
+    //!
+    //! @param stream               The stream positioned at the beginning of the document.
+    //! @param expectedPackedHeader The header a packed binary document of the expected type begins with.
     Format DetectDocumentFormat(IO::IStream& stream, uint64_t expectedPackedHeader);
 
 
+    //! @brief Read a document in any supported format.
+    //!
+    //! @param stream The stream positioned at the beginning of the document.
+    //! @param value  The object to read into.
     template<class T>
     ResultCode LoadDocument(IO::IStream& stream, T& value)
     {

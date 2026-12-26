@@ -19,7 +19,11 @@ namespace FE
         };
 
         FE_RTTI_Reflect("BF823B0D-6723-41C1-9A90-DA7AEEA6BD6D");
+
+        //! @brief Write the value to a serialization context.
         static Serialization::ResultCode Serialize(Serialization::SerializationContext& context, const Vector3& value);
+
+        //! @brief Read the value from a serialization context.
         static Serialization::ResultCode Deserialize(Serialization::DeserializationContext& context, Vector3& value);
 
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3() = default;
@@ -44,6 +48,7 @@ namespace FE
         {
         }
 
+        //! @brief Get the pointer to the components.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE float* FE_VECTORCALL Data()
         {
             return m_values;
@@ -59,11 +64,13 @@ namespace FE
             return m_values[index];
         }
 
+        //! @brief Load the components from memory.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Vector3 FE_VECTORCALL LoadUnaligned(const float* values)
         {
             return Vector3{ _mm_loadu_ps(values) };
         }
 
+        //! @brief Load the components from aligned memory.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Vector3 FE_VECTORCALL LoadAligned(const float* values)
         {
             FE_AssertDebug((reinterpret_cast<uintptr_t>(values) & 15) == 0);
@@ -83,31 +90,37 @@ namespace FE
             return Vector3{ _mm256_cvtpd_ps(doubles) };
         }
 
+        //! @brief Get the unit vector of the X axis.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Vector3 FE_VECTORCALL AxisX(const float length = 1.0f)
         {
             return Vector3{ _mm_blend_ps(_mm_setzero_ps(), _mm_set_ss(length), 0b111) };
         }
 
+        //! @brief Get the unit vector of the Y axis.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Vector3 FE_VECTORCALL AxisY(const float length = 1.0f)
         {
             return Vector3{ _mm_insert_ps(_mm_set_ss(length), _mm_set_ss(length), 0x1d) };
         }
 
+        //! @brief Get the unit vector of the Z axis.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Vector3 FE_VECTORCALL AxisZ(const float length = 1.0f)
         {
             return Vector3{ _mm_insert_ps(_mm_set_ss(length), _mm_set_ss(length), 0x2b) };
         }
 
+        //! @brief Get the forward direction of the world, (0, 0, 1).
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Vector3 FE_VECTORCALL WorldForward()
         {
             return Vector3{ 0.0f, 0.0f, 1.0f };
         }
 
+        //! @brief Get the up direction of the world, (0, 1, 0).
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Vector3 FE_VECTORCALL WorldUp()
         {
             return Vector3{ 0.0f, 1.0f, 0.0f };
         }
 
+        //! @brief Get the right direction of the world, (1, 0, 0).
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Vector3 FE_VECTORCALL WorldRight()
         {
             return Vector3{ 1.0f, 0.0f, 0.0f };
@@ -119,6 +132,7 @@ namespace FE
     inline const Vector3 Vector3::kZero{ kForceInit };
 
 
+    //! @brief A Vector3 without SIMD padding and alignment, for storage and GPU buffers.
     struct PackedVector3F final
     {
         union
@@ -131,7 +145,11 @@ namespace FE
         };
 
         FE_RTTI_Reflect("0C3E32A0-EFCC-45DB-8A4B-B4C4EFED2B0D");
+
+        //! @brief Write the value to a serialization context.
         static Serialization::ResultCode Serialize(Serialization::SerializationContext& context, const PackedVector3F& value);
+
+        //! @brief Read the value from a serialization context.
         static Serialization::ResultCode Deserialize(Serialization::DeserializationContext& context, PackedVector3F& value);
 
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE PackedVector3F() = default;
@@ -222,12 +240,14 @@ namespace FE
         } // namespace Internal
 
 
+        //! @brief Calculate the dot product of two vectors.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE float FE_VECTORCALL Dot(const Vector3 lhs, const Vector3 rhs)
         {
             return _mm_cvtss_f32(Internal::Dot3Impl(lhs.m_simdVector, rhs.m_simdVector));
         }
 
 
+        //! @brief Calculate the cross product of two vectors.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3 FE_VECTORCALL Cross(const Vector3 lhs, const Vector3 rhs)
         {
             const __m128 lyzx = _mm_shuffle_ps(lhs.m_simdVector, lhs.m_simdVector, _MM_SHUFFLE(3, 0, 2, 1));
@@ -237,12 +257,14 @@ namespace FE
         }
 
 
+        //! @brief Get the absolute value of every component.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3 FE_VECTORCALL Abs(const Vector3 lhs)
         {
             return Vector3{ _mm_and_ps(lhs.m_simdVector, Simd::SSE::Masks::kSignInverseXYZ) };
         }
 
 
+        //! @brief Get the lesser value of every component.
         template<>
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3 FE_VECTORCALL Min<Vector3>(const Vector3 lhs, const Vector3 rhs)
         {
@@ -250,6 +272,7 @@ namespace FE
         }
 
 
+        //! @brief Get the greater value of every component.
         template<>
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3 FE_VECTORCALL Max<Vector3>(const Vector3 lhs, const Vector3 rhs)
         {
@@ -257,6 +280,7 @@ namespace FE
         }
 
 
+        //! @brief Limit every component to the range [min, max].
         template<>
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3 FE_VECTORCALL Clamp<Vector3>(const Vector3 vec, const Vector3 min,
                                                                                    const Vector3 max)
@@ -265,18 +289,21 @@ namespace FE
         }
 
 
+        //! @brief Limit every component to the range [0, 1].
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3 FE_VECTORCALL Saturate(const Vector3 vec)
         {
             return Vector3{ _mm_min_ps(_mm_max_ps(vec.m_simdVector, _mm_set1_ps(0.0f)), _mm_set1_ps(1.0f)) };
         }
 
 
+        //! @brief Round every component down to an integer.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3 FE_VECTORCALL Floor(const Vector3 vec)
         {
             return Vector3{ _mm_floor_ps(vec.m_simdVector) };
         }
 
 
+        //! @brief Round every component up to an integer.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3 FE_VECTORCALL Ceil(const Vector3 vec)
         {
             return Vector3{ _mm_ceil_ps(vec.m_simdVector) };
@@ -289,48 +316,56 @@ namespace FE
         }
 
 
+        //! @brief Calculate 1 / x for every component.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3 FE_VECTORCALL Reciprocal(const Vector3 vec)
         {
             return Vector3{ _mm_div_ps(_mm_set1_ps(1.0f), vec.m_simdVector) };
         }
 
 
+        //! @brief Calculate a fast approximation of 1 / x for every component.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3 FE_VECTORCALL ReciprocalEstimate(const Vector3 vec)
         {
             return Vector3{ _mm_rcp_ps(vec.m_simdVector) };
         }
 
 
+        //! @brief Calculate the square root of every component.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3 FE_VECTORCALL Sqrt(const Vector3 vec)
         {
             return Vector3{ _mm_sqrt_ps(vec.m_simdVector) };
         }
 
 
+        //! @brief Calculate 1 / sqrt(x) for every component.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3 FE_VECTORCALL ReciprocalSqrt(const Vector3 vec)
         {
             return Vector3{ _mm_div_ps(_mm_set1_ps(1.0f), _mm_sqrt_ps(vec.m_simdVector)) };
         }
 
 
+        //! @brief Calculate a fast approximation of 1 / sqrt(x) for every component.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3 FE_VECTORCALL ReciprocalSqrtEstimate(const Vector3 vec)
         {
             return Vector3{ _mm_rsqrt_ps(vec.m_simdVector) };
         }
 
 
+        //! @brief Get the squared length of a vector. Faster than Length, use it to compare lengths.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE float FE_VECTORCALL LengthSquared(const Vector3 vec)
         {
             return _mm_cvtss_f32(Internal::Dot3Impl(vec.m_simdVector, vec.m_simdVector));
         }
 
 
+        //! @brief Get the length of a vector.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE float FE_VECTORCALL Length(const Vector3 vec)
         {
             return _mm_cvtss_f32(_mm_sqrt_ss(Internal::Dot3Impl(vec.m_simdVector, vec.m_simdVector)));
         }
 
 
+        //! @brief Calculate 1 / length of a vector.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE float FE_VECTORCALL ReciprocalLength(const Vector3 vec)
         {
             const __m128 lengthSq = Internal::Dot3Impl(vec.m_simdVector, vec.m_simdVector);
@@ -338,6 +373,7 @@ namespace FE
         }
 
 
+        //! @brief Calculate a fast approximation of 1 / length of a vector.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE float FE_VECTORCALL ReciprocalLengthEstimate(const Vector3 vec)
         {
             const __m128 lengthSq = Internal::Dot3Impl(vec.m_simdVector, vec.m_simdVector);
@@ -345,6 +381,7 @@ namespace FE
         }
 
 
+        //! @brief Scale a vector to the length of 1. The vector must not be zero.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3 FE_VECTORCALL Normalize(const Vector3 vec)
         {
             const __m128 lengthSq = Internal::Dot3Impl(vec.m_simdVector, vec.m_simdVector);
@@ -353,6 +390,7 @@ namespace FE
         }
 
 
+        //! @brief Scale a vector to the length of 1 using a fast approximation. The vector must not be zero.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3 FE_VECTORCALL NormalizeEstimate(const Vector3 vec)
         {
             const __m128 lengthSq = Internal::Dot3Impl(vec.m_simdVector, vec.m_simdVector);
@@ -361,54 +399,63 @@ namespace FE
         }
 
 
+        //! @brief Get the squared distance between two points.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE float FE_VECTORCALL DistanceSquared(const Vector3 lhs, const Vector3 rhs)
         {
             return LengthSquared(lhs - rhs);
         }
 
 
+        //! @brief Get the distance between two points.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE float FE_VECTORCALL Distance(const Vector3 lhs, const Vector3 rhs)
         {
             return Length(lhs - rhs);
         }
 
 
+        //! @brief Get a mask with a bit set for every component of `lhs` that is equal to the one of `rhs`.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE uint32_t FE_VECTORCALL CmpEqualMask(const Vector3 lhs, const Vector3 rhs)
         {
             return _mm_movemask_ps(_mm_cmpeq_ps(lhs.m_simdVector, rhs.m_simdVector)) & 0b111;
         }
 
 
+        //! @brief Get a mask with a bit set for every component of `lhs` that is not equal to the one of `rhs`.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE uint32_t FE_VECTORCALL CmpNotEqualMask(const Vector3 lhs, const Vector3 rhs)
         {
             return _mm_movemask_ps(_mm_cmpneq_ps(lhs.m_simdVector, rhs.m_simdVector)) & 0b111;
         }
 
 
+        //! @brief Get a mask with a bit set for every component of `lhs` that is less than the one of `rhs`.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE uint32_t FE_VECTORCALL CmpLessMask(const Vector3 lhs, const Vector3 rhs)
         {
             return _mm_movemask_ps(_mm_cmplt_ps(lhs.m_simdVector, rhs.m_simdVector)) & 0b111;
         }
 
 
+        //! @brief Get a mask with a bit set for every component of `lhs` that is greater than the one of `rhs`.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE uint32_t FE_VECTORCALL CmpGreaterMask(const Vector3 lhs, const Vector3 rhs)
         {
             return _mm_movemask_ps(_mm_cmpgt_ps(lhs.m_simdVector, rhs.m_simdVector)) & 0b111;
         }
 
 
+        //! @brief Get a mask with a bit set for every component of `lhs` that is less than or equal to the one of `rhs`.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE uint32_t FE_VECTORCALL CmpLessEqualMask(const Vector3 lhs, const Vector3 rhs)
         {
             return _mm_movemask_ps(_mm_cmple_ps(lhs.m_simdVector, rhs.m_simdVector)) & 0b111;
         }
 
 
+        //! @brief Get a mask with a bit set for every component of `lhs` that is greater than or equal to the one of `rhs`.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE uint32_t FE_VECTORCALL CmpGreaterEqualMask(const Vector3 lhs, const Vector3 rhs)
         {
             return _mm_movemask_ps(_mm_cmpge_ps(lhs.m_simdVector, rhs.m_simdVector)) & 0b111;
         }
 
 
+        //! @brief Check if the difference between the components of two values is within an absolute epsilon.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE bool FE_VECTORCALL CmpEqual(const Vector3 lhs, const Vector3 rhs,
                                                                           const float epsilon = Constants::kEpsilon)
         {

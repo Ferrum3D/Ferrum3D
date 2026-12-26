@@ -2,7 +2,9 @@
 #include <Core/Base/PlatformTraits.h>
 
 #if FE_PLATFORM_WINDOWS
+//! @brief Prevents Windows headers from defining `min` and `max` macros.
 #    define NOMINMAX
+//! @brief Excludes rarely used parts of Windows headers.
 #    define WIN32_LEAN_AND_MEAN
 #    include <Windows.h>
 

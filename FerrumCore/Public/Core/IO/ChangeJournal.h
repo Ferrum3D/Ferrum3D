@@ -19,6 +19,7 @@ namespace FE::IO
     };
 
 
+    //! @brief The result of reading the change journal.
     enum class ChangeJournalReadResult : uint8_t
     {
         kSuccess,

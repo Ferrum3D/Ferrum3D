@@ -4,6 +4,7 @@
 
 namespace FE::Platform
 {
+    //! @brief Describes the processor and the instruction sets it supports.
     struct CpuInfo final
     {
         uint32_t m_processorGroups = 0;
@@ -23,15 +24,19 @@ namespace FE::Platform
             bool m_f16c : 1;
         } m_flags = {};
 
+        //! @brief Check if the processor supports the instruction sets required by the engine: AVX2 and F16C.
         [[nodiscard]] bool MeetsMinimalRequirements() const
         {
             return m_flags.m_avx2 && m_flags.m_f16c;
         }
     };
 
+    //! @brief Get the information about the processor of the current machine.
     CpuInfo GetCpuInfo();
 
+    //! @brief Check if a debugger is attached to the process.
     bool IsDebuggerPresent();
 
+    //! @brief Show an error that prevents the application from starting in a message box and break into the debugger.
     void FatalInitError(const char* message);
 } // namespace FE::Platform

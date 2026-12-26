@@ -21,6 +21,7 @@ namespace FE::Env
     //! @brief A shared string with fast equality comparison that is never deallocated.
     struct Name final
     {
+        //! @brief The stored string of a name with its hash and size.
         struct Record final
         {
             uint64_t m_hash; // 64-bit hash of the string.
@@ -43,8 +44,12 @@ namespace FE::Env
         {
         }
 
+        //! @brief Find a name without adding it to the name table.
+        //!
+        //! @return True if a name with this text was created before.
         [[nodiscard]] static bool TryGetExisting(std::string_view str, Name& result);
 
+        //! @brief Create a name from a value returned by GetHandle in the same process.
         [[nodiscard]] static Name CreateFromHandle(const uint32_t handle)
         {
             Name name;
@@ -52,34 +57,41 @@ namespace FE::Env
             return name;
         }
 
+        //! @brief Get the record of the string in the name table.
         [[nodiscard]] const Record* GetRecord() const;
 
+        //! @brief Get the index that identifies the name in the current process. Do not store it on disk.
         [[nodiscard]] uint32_t GetHandle() const
         {
             return m_handle;
         }
 
+        //! @brief Get the hash of the string. It is stored with the string and does not have to be calculated.
         [[nodiscard]] uint64_t GetHash() const
         {
             constexpr uint64_t kEmptyStringHash = CompileTimeHash("", 0);
             return IsValid() ? GetRecord()->m_hash : kEmptyStringHash;
         }
 
+        //! @brief Check if the name was initialized with a string.
         [[nodiscard]] bool IsValid() const
         {
             return m_handle != kInvalidIndex;
         }
 
+        //! @brief Get the length of the string in bytes.
         [[nodiscard]] uint32_t size() const
         {
             return IsValid() ? GetRecord()->m_size : 0;
         }
 
+        //! @brief Get the null-terminated string. It stays valid until the process exits.
         [[nodiscard]] const char* c_str() const
         {
             return IsValid() ? GetRecord()->m_data : nullptr;
         }
 
+        //! @brief Compare the characters of the name with a null-terminated string.
         [[nodiscard]] int32_t compare(const char* s) const
         {
             const Record* record = GetRecord();
@@ -179,17 +191,27 @@ namespace FE::Env
     FE_ENUM_OPERATORS(DomainFlags);
 
 
+    //! @brief Describes the application that uses the engine.
     struct ApplicationInfo final
     {
         const char* m_name = nullptr;
         DomainFlags m_domains = DomainFlags::kRuntime;
     };
 
+    //! @brief Initialize the environment. Call it once at the entry point before using anything that depends on the application.
+    //!
+    //! @param info The description of the application.
+    //! @param argc The number of command line arguments passed to `main`.
+    //! @param argv The arguments passed to `main`. They are not copied and must stay valid.
     void Init(const ApplicationInfo& info, int32_t argc, const char** argv);
+
+    //! @brief Release the resources acquired by Init. Call it before returning from `main`.
     void Shutdown();
 
+    //! @brief Get the application description passed to Init.
     const ApplicationInfo& GetApplicationInfo();
 
+    //! @brief Get an allocator for objects that live until the process exits.
     std::pmr::memory_resource* GetStaticAllocator(Memory::StaticAllocatorType type);
 } // namespace FE::Env
 

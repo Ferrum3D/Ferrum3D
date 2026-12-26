@@ -4,6 +4,7 @@
 
 namespace FE::IO
 {
+    //! @brief A reference to an asset found in a value.
     struct AssetReferenceInfo final
     {
         AssetID m_assetId = AssetID::kNull;

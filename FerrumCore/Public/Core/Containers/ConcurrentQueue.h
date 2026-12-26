@@ -4,8 +4,12 @@
 
 namespace FE
 {
+    //! @brief An intrusive first-in, first-out queue protected by a spin lock.
+    //!
+    //! Derive the elements from Node. The queue does not own the nodes, they must stay alive until they are dequeued.
     struct ConcurrentQueue final
     {
+        //! @brief Base of the queue elements.
         struct Node
         {
             Node* m_next;
@@ -13,6 +17,7 @@ namespace FE
 
         ConcurrentQueue() = default;
 
+        //! @brief Add a node to the end of the queue.
         void Enqueue(Node* node)
         {
             std::lock_guard lock{ m_lock };
@@ -24,6 +29,7 @@ namespace FE
             m_tail = node;
         }
 
+        //! @brief Add a node to the front of the queue, so that it is the next one to be dequeued.
         void PushFront(Node* node)
         {
             std::lock_guard lock{ m_lock };
@@ -33,6 +39,9 @@ namespace FE
             m_head = node;
         }
 
+        //! @brief Remove the first node.
+        //!
+        //! @return The removed node or nullptr if the queue is empty.
         [[nodiscard]] Node* TryDequeue()
         {
             std::unique_lock lock{ m_lock };
@@ -49,6 +58,7 @@ namespace FE
             return nullptr;
         }
 
+        //! @brief Check if the queue is empty. The result can be outdated by the time the function returns.
         [[nodiscard]] bool Empty() const
         {
             std::unique_lock lock{ m_lock };
@@ -63,13 +73,18 @@ namespace FE
     };
 
 
+    //! @brief An intrusive lock-free queue whose contents are taken all at once.
+    //!
+    //! Any number of threads can add nodes. Derive the elements from Node. The queue does not own the nodes.
     struct ConcurrentOnceConsumedQueue final
     {
+        //! @brief Base of the queue elements.
         struct Node
         {
             Node* m_next;
         };
 
+        //! @brief Add a node to the queue.
         void Enqueue(Node* node)
         {
             Node* currentTop = m_top.load(std::memory_order_acquire);
@@ -81,11 +96,15 @@ namespace FE
             }
         }
 
+        //! @brief Take all nodes from the queue.
+        //!
+        //! @return The linked list of the nodes in the reverse order of their addition or nullptr if the queue is empty.
         [[nodiscard]] Node* DequeueAll()
         {
             return m_top.exchange(nullptr, std::memory_order_acquire);
         }
 
+        //! @brief Check if the queue is empty. The result can be outdated by the time the function returns.
         [[nodiscard]] bool Empty() const
         {
             return !m_top.load(std::memory_order_acquire);

@@ -3,6 +3,10 @@
 
 namespace FE::Memory
 {
+    //! @brief Allocates blocks of the same size.
+    //!
+    //! Free blocks are kept in a list, so allocation and deallocation are fast and do not fragment memory. Pages come from
+    //! virtual memory and are only released by Deinitialize. Not thread-safe, see LockedPoolAllocator.
     struct PoolAllocator : public std::pmr::memory_resource
     {
         PoolAllocator() = default;
@@ -23,6 +27,12 @@ namespace FE::Memory
         PoolAllocator(PoolAllocator&&) = delete;
         PoolAllocator& operator=(PoolAllocator&&) = delete;
 
+        //! @brief Initialize the pool.
+        //!
+        //! @param name             The name of the pool for debugging.
+        //! @param elementByteSize  The size of a block in bytes.
+        //! @param elementAlignment The alignment of a block in bytes.
+        //! @param pageByteSize     The size of a page in bytes, must be a multiple of the virtual memory granularity.
         void Initialize(const char* name, const uint32_t elementByteSize, const uint32_t elementAlignment = kDefaultAlignment,
                         const uint32_t pageByteSize = 64 * 1024)
         {
@@ -46,6 +56,9 @@ namespace FE::Memory
             FE_Assert(pageByteSize > m_elementByteSize);
         }
 
+        //! @brief Free all pages.
+        //!
+        //! @param ignoreLeaks True to skip the check that all blocks were freed in debug builds.
         void Deinitialize(const bool ignoreLeaks = false)
         {
             FreePages(ignoreLeaks);
@@ -55,22 +68,26 @@ namespace FE::Memory
             m_freeList = nullptr;
         }
 
+        //! @brief Free all pages and change the parameters of the pool.
         void Reinitialize(const uint32_t elementByteSize, const uint32_t elementAlignment, const uint32_t pageByteSize)
         {
             Deinitialize();
             Initialize(m_name, elementByteSize, elementAlignment, pageByteSize);
         }
 
+        //! @brief Get the size of a block in bytes, rounded up to its alignment.
         [[nodiscard]] uint32_t GetElementByteSize() const
         {
             return m_elementByteSize;
         }
 
+        //! @brief Get the alignment of a block in bytes.
         [[nodiscard]] uint32_t GetElementAlignment() const
         {
             return m_elementAlignment;
         }
 
+        //! @brief Get the size of a page in bytes.
         [[nodiscard]] uint32_t GetPageByteSize() const
         {
             return m_pageByteSize;
@@ -135,6 +152,7 @@ namespace FE::Memory
     using SpinLockedPoolAllocator = SpinLockedMemoryResource<PoolAllocator>;
 
 
+    //! @brief A pool of objects of type T. Not thread-safe, see LockedPool.
     template<class T>
     struct Pool final : private PoolAllocator
     {
@@ -145,6 +163,10 @@ namespace FE::Memory
         {
         }
 
+        //! @brief Initialize a default-constructed pool.
+        //!
+        //! @param name         The name of the pool for debugging.
+        //! @param pageByteSize The size of a page in bytes.
         void Initialize(const char* name, const uint32_t pageByteSize = 64 * 1024)
         {
             PoolAllocator::Initialize(name, sizeof(T), alignof(T), pageByteSize);
@@ -152,16 +174,19 @@ namespace FE::Memory
 
         using PoolAllocator::Deinitialize;
 
+        //! @brief Get the underlying allocator.
         [[nodiscard]] PoolAllocator* GetAllocator()
         {
             return this;
         }
 
+        //! @brief Free all pages and change the size of a page. There must be no live objects.
         void Reinitialize(const uint32_t pageByteSize = 64 * 1024)
         {
             PoolAllocator::Reinitialize(sizeof(T), alignof(T), pageByteSize);
         }
 
+        //! @brief Create an object.
         template<class... TArgs>
             requires Constructible<T, TArgs...>
         T* New(TArgs&&... args)
@@ -169,6 +194,7 @@ namespace FE::Memory
             return Memory::New<T>(GetAllocator(), std::forward<TArgs>(args)...);
         }
 
+        //! @brief Create an object that takes the reference to this pool as the first constructor argument.
         template<class... TArgs>
             requires Constructible<T, Pool&, TArgs...>
         T* New(TArgs&&... args)
@@ -176,11 +202,13 @@ namespace FE::Memory
             return Memory::New<T>(GetAllocator(), *this, std::forward<TArgs>(args)...);
         }
 
+        //! @brief Destroy an object and return its memory to the pool.
         void Delete(const T* ptr)
         {
             Memory::Delete<T>(GetAllocator(), const_cast<T*>(ptr), sizeof(T));
         }
 
+        //! @brief Allocate memory for an object without calling its constructor.
         void* AllocateMemory()
         {
             return GetAllocator()->allocate(sizeof(T), alignof(T));
@@ -188,6 +216,12 @@ namespace FE::Memory
     };
 
 
+    //! @brief A pool of objects of type T synchronized with a lock.
+    //!
+    //! The lock is only held during allocation and deallocation, not while constructors and destructors run.
+    //!
+    //! @tparam T     The type of the objects.
+    //! @tparam TLock The type of the lock.
     template<class T, class TLock>
     struct LockedPool final
     {
@@ -198,26 +232,34 @@ namespace FE::Memory
         {
         }
 
+        //! @brief Initialize a default-constructed pool.
+        //!
+        //! @param name         The name of the pool for debugging.
+        //! @param pageByteSize The size of a page in bytes.
         void Initialize(const char* name, const uint32_t pageByteSize = 64 * 1024)
         {
             m_allocator.Initialize(name, sizeof(T), alignof(T), pageByteSize);
         }
 
+        //! @brief Free all pages. There must be no live objects.
         void Deinitialize()
         {
             m_allocator.Deinitialize();
         }
 
+        //! @brief Get the underlying allocator.
         [[nodiscard]] PoolAllocator* GetAllocator()
         {
             return &m_allocator;
         }
 
+        //! @brief Free all pages and change the size of a page. There must be no live objects.
         void Reinitialize(const uint32_t pageByteSize = 64 * 1024)
         {
             m_allocator.Reinitialize(sizeof(T), alignof(T), pageByteSize);
         }
 
+        //! @brief Create an object.
         template<class... TArgs>
             requires Constructible<T, TArgs...>
         T* New(TArgs&&... args)
@@ -225,6 +267,7 @@ namespace FE::Memory
             return Memory::New<T>(GetAllocator(), std::forward<TArgs>(args)...);
         }
 
+        //! @brief Create an object that takes the reference to this pool as the first constructor argument.
         template<class... TArgs>
             requires Constructible<T, LockedPool&, TArgs...>
         T* New(TArgs&&... args)
@@ -232,11 +275,13 @@ namespace FE::Memory
             return Memory::New<T>(GetAllocator(), *this, std::forward<TArgs>(args)...);
         }
 
+        //! @brief Destroy an object and return its memory to the pool.
         void Delete(const T* ptr)
         {
             Memory::Delete<T>(GetAllocator(), const_cast<T*>(ptr), sizeof(T));
         }
 
+        //! @brief Allocate memory for an object without calling its constructor.
         void* AllocateMemory()
         {
             return GetAllocator()->allocate(sizeof(T), alignof(T));

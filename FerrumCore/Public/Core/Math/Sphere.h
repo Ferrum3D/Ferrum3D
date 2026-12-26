@@ -4,6 +4,7 @@
 
 namespace FE
 {
+    //! @brief A sphere defined by its center and radius.
     struct Sphere final
     {
         union
@@ -13,7 +14,11 @@ namespace FE
         };
 
         FE_RTTI_Reflect("610C03BA-7484-4A59-B85E-67595ACC6BA4");
+
+        //! @brief Write the value to a serialization context.
         static Serialization::ResultCode Serialize(Serialization::SerializationContext& context, const Sphere& value);
+
+        //! @brief Read the value from a serialization context.
         static Serialization::ResultCode Deserialize(Serialization::DeserializationContext& context, Sphere& value);
 
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Sphere() = default;
@@ -28,11 +33,13 @@ namespace FE
         {
         }
 
+        //! @brief Get the center of the sphere.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3 Center() const
         {
             return Vector3{ m_centerRadius.m_simdVector };
         }
 
+        //! @brief Get the radius of the sphere.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE float Radius() const
         {
             return m_centerRadius.w;
@@ -46,6 +53,7 @@ namespace FE
 
     namespace Math
     {
+        //! @brief Check if two spheres intersect or touch each other.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE bool FE_VECTORCALL Overlaps(const Sphere& lhs, const Sphere& rhs)
         {
             const Vector3 diff = lhs.Center() - rhs.Center();

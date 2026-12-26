@@ -191,18 +191,21 @@ namespace FE::Bit
     }
 
 
+    //! @brief Get a mask with `size` bits set starting at `offset`. The size must be less than 32.
     FE_FORCE_INLINE constexpr uint32_t FieldMask(const uint32_t offset, const uint32_t size)
     {
         return ((1u << size) - 1u) << offset;
     }
 
 
+    //! @brief Read a bit field of `size` bits at `offset` from an integer.
     FE_FORCE_INLINE constexpr uint32_t FieldExtract(const uint32_t source, const uint32_t offset, const uint32_t size)
     {
         return (source >> offset) & ((1u << size) - 1u);
     }
 
 
+    //! @brief Replace a bit field of `size` bits at `offset` of an integer and return the result.
     FE_FORCE_INLINE constexpr uint32_t FieldInsert(const uint32_t source, const uint32_t insert, const uint32_t offset,
                                                    const uint32_t size)
     {
@@ -277,78 +280,91 @@ namespace FE::Math
     }
 
 
+    //! @brief Calculate the sine of an angle in radians.
     FE_FORCE_INLINE float Sin(const float x)
     {
         return sinf(x);
     }
 
 
+    //! @brief Calculate the cosine of an angle in radians.
     FE_FORCE_INLINE float Cos(const float x)
     {
         return cosf(x);
     }
 
 
+    //! @brief Calculate the tangent of an angle in radians.
     FE_FORCE_INLINE float Tan(const float x)
     {
         return tanf(x);
     }
 
 
+    //! @brief Calculate the arcsine in radians.
     FE_FORCE_INLINE float Asin(const float x)
     {
         return asinf(x);
     }
 
 
+    //! @brief Calculate the arccosine in radians.
     FE_FORCE_INLINE float Acos(const float x)
     {
         return acosf(x);
     }
 
 
+    //! @brief Calculate the angle in radians between the positive X axis and the point (x, y).
     FE_FORCE_INLINE float Atan2(const float y, const float x)
     {
         return atan2f(y, x);
     }
 
 
+    //! @brief Calculate the floating-point remainder of x / y.
     FE_FORCE_INLINE float Fmod(const float x, const float y)
     {
         return fmodf(x, y);
     }
 
 
+    //! @brief Calculate 1 / x.
     FE_FORCE_INLINE float Reciprocal(const float x)
     {
         return 1.0f / x;
     }
 
 
+    //! @brief Calculate a fast approximation of 1 / x.
     FE_FORCE_INLINE float ReciprocalEstimate(const float x)
     {
         return _mm_cvtss_f32(_mm_rcp_ss(_mm_set_ss(x)));
     }
 
 
+    //! @brief Calculate the square root.
     FE_FORCE_INLINE float Sqrt(const float x)
     {
         return sqrtf(x);
     }
 
 
+    //! @brief Calculate 1 / sqrt(x).
     FE_FORCE_INLINE float ReciprocalSqrt(const float x)
     {
         return 1.0f / sqrtf(x);
     }
 
 
+    //! @brief Calculate a fast approximation of 1 / sqrt(x).
     FE_FORCE_INLINE float ReciprocalSqrtEstimate(const float x)
     {
         return _mm_cvtss_f32(_mm_rsqrt_ss(_mm_set_ss(x)));
     }
 
 
+    //! @brief Get the absolute value.
     FE_FORCE_INLINE float Abs(const float x)
     {
         return abs(x);
@@ -367,12 +383,14 @@ namespace FE::Math
     }
 
 
+    //! @brief Round down to an integer.
     FE_FORCE_INLINE float Floor(const float x)
     {
         return floorf(x);
     }
 
 
+    //! @brief Round up to an integer.
     FE_FORCE_INLINE float Ceil(const float x)
     {
         return ceilf(x);
@@ -390,12 +408,14 @@ namespace FE::Math
     }
 
 
+    //! @brief Check if the difference between two values is within an absolute epsilon.
     FE_FORCE_INLINE bool FE_VECTORCALL CmpEqual(const float lhs, const float rhs, const float epsilon = Constants::kEpsilon)
     {
         return abs(lhs - rhs) < epsilon;
     }
 
 
+    //! @brief Get the greater of two values.
     template<class T>
     FE_FORCE_INLINE constexpr T Max(const T lhs, const T rhs)
     {
@@ -403,6 +423,7 @@ namespace FE::Math
     }
 
 
+    //! @brief Get the lesser of two values.
     template<class T>
     FE_FORCE_INLINE constexpr T Min(const T lhs, const T rhs)
     {
@@ -410,6 +431,7 @@ namespace FE::Math
     }
 
 
+    //! @brief Limit a value to the range [min, max].
     template<class T>
     FE_FORCE_INLINE constexpr T Clamp(const T value, const T min, const T max)
     {
@@ -417,18 +439,21 @@ namespace FE::Math
     }
 
 
+    //! @brief Limit a value to the range [0, 1].
     FE_FORCE_INLINE constexpr float Saturate(const float value)
     {
         return Clamp(value, 0.0f, 1.0f);
     }
 
 
+    //! @brief Pack four characters into an integer, the first one is in the least significant byte.
     FE_FORCE_INLINE constexpr uint32_t MakeFourCC(const uint32_t a, const uint32_t b, const uint32_t c, const uint32_t d)
     {
         return a | (b << 8u) | (c << 16u) | (d << 24u);
     }
 
 
+    //! @brief Check if an integer is a power of two.
     FE_FORCE_INLINE constexpr bool IsPowerOfTwo(const uint32_t x)
     {
         return x != 0 && (x & (x - 1)) == 0;
@@ -452,6 +477,7 @@ namespace FE::Math
     }
 
 
+    //! @brief Divide two integers and round the result up.
     template<std::integral T1, std::integral T2>
     FE_FORCE_INLINE constexpr auto CeilDivide(const T1 x, const T2 y) -> decltype(x / y)
     {
@@ -459,6 +485,7 @@ namespace FE::Math
     }
 
 
+    //! @brief Get the index of the most significant set bit. Returns `Constants::kMaxU32` for zero.
     FE_FORCE_INLINE constexpr uint32_t FloorLog2(const uint32_t x)
     {
         uint32_t result;
@@ -469,6 +496,7 @@ namespace FE::Math
     }
 
 
+    //! @brief Sort an array of up to four elements with a fixed sequence of comparisons.
     template<class T, uint32_t TArraySize>
     FE_FORCE_INLINE FE_NO_SECURITY_COOKIE void SmallSort(T (&x)[TArraySize])
     {

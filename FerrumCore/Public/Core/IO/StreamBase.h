@@ -4,6 +4,7 @@
 
 namespace FE::IO
 {
+    //! @brief Base of stream implementations.
     struct StreamBase : public IStream
     {
         FE_RTTI("2F74FF8D-4D81-44BE-962A-9D30669E03C8");
@@ -51,6 +52,7 @@ namespace FE::IO
     };
 
 
+    //! @brief Base of streams with a write buffer.
     struct BufferedStream : public StreamBase
     {
         FE_RTTI("CCAD9E96-A9C7-4543-9414-1A0E00E8D5B6");
@@ -78,6 +80,7 @@ namespace FE::IO
             }
         }
 
+        //! @brief Set the size of the buffer in bytes. Must be called before the buffer is allocated.
         void SetBufferSize(const size_t byteSize)
         {
             if (m_buffer != nullptr && m_bufferCapacity != byteSize)
@@ -91,12 +94,14 @@ namespace FE::IO
             m_bufferCapacity = byteSize;
         }
 
+        //! @brief Allocate the buffer if it was not allocated yet.
         void EnsureBufferAllocated()
         {
             if (m_buffer == nullptr && m_bufferCapacity > 0)
                 m_buffer = Memory::AllocateArray<std::byte>(m_bufferAllocator, m_bufferCapacity, Memory::kDefaultAlignment);
         }
 
+        //! @brief Set the allocator of the buffer. Must be called before the buffer is allocated.
         void SetBufferAllocator(std::pmr::memory_resource* pBufferAllocator)
         {
             FE_Assert(m_buffer == nullptr, "Buffer already allocated");

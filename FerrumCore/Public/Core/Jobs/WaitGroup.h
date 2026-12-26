@@ -8,20 +8,29 @@ namespace FE
 {
     struct WaitGroupWaitEntry;
 
+    //! @brief A counter that jobs can wait for.
+    //!
+    //! The group is signaled when its counter reaches zero. Waiting suspends the current fiber, so the worker thread executes
+    //! other jobs in the meantime. The object is reference counted, store it in `Rc<WaitGroup>`.
+    //!
+    //! See @guide{programming-guide/core/jobs,Jobs}.
     struct WaitGroup final
     {
         WaitGroup() = default;
 
+        //! @brief Get the current number of references.
         [[nodiscard]] uint32_t GetRefCount() const
         {
             return m_refCount.load(std::memory_order_relaxed);
         }
 
+        //! @brief Add a reference. Prefer `Rc<WaitGroup>` to manual reference counting.
         uint32_t AddRef()
         {
             return ++m_refCount;
         }
 
+        //! @brief Remove a reference and destroy the object if it was the last one.
         uint32_t Release()
         {
             const uint32_t refCount = --m_refCount;
@@ -31,8 +40,12 @@ namespace FE
             return refCount;
         }
 
+        //! @brief Create a wait group.
+        //!
+        //! @param counter The number of signals to wait for.
         static WaitGroup* Create(uint32_t counter = 1);
 
+        //! @brief Wait until all groups are signaled. Must be called from a job.
         static void WaitAll(festd::span<WaitGroup* const> waitGroups);
         static void WaitAll(festd::span<const Rc<WaitGroup>> waitGroups);
 
@@ -46,10 +59,19 @@ namespace FE
             WaitAll(festd::span(waitGroups));
         }
 
+        //! @brief Increase the number of signals to wait for. Call it before the group is signaled.
         void Add(int32_t value);
+
+        //! @brief Set the counter to zero and resume everything that waits for the group.
         void SignalAll();
+
+        //! @brief Decrement the counter. Resumes everything that waits for the group when it reaches zero.
         void Signal();
+
+        //! @brief Check if the counter is zero.
         bool IsSignaled() const;
+
+        //! @brief Suspend the current fiber until the group is signaled. Must be called from a job.
         void Wait();
 
     private:

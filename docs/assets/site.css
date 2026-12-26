@@ -1,0 +1,19 @@
+/* The theme falls back to Helvetica, which Windows can replace with a bold face. */
+:root {
+  --md-text-font: "Segoe UI", system-ui;
+  --md-code-font: "Cascadia Mono", Consolas;
+}
+
+/* Keep names, options and keys in the first column of tables on one line. */
+.md-typeset table:not([class]) td:first-child code {
+  white-space: nowrap;
+}
+
+/* Links from inline code to the API reference keep the look of code. */
+a.api-link code {
+  color: var(--md-typeset-a-color);
+}
+
+.md-grid {
+  max-width: 1500px;
+}

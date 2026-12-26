@@ -14,6 +14,7 @@ namespace FE
     //! Stable, caller-owned entry. Mutation and traversal must be separate phases.
     struct OctreeEntry final
     {
+        //! @brief Get the bounds passed to Octree::InsertOrUpdate.
         [[nodiscard]] Aabb GetBounds() const;
 
         OctreeNode* m_node = nullptr;
@@ -35,6 +36,7 @@ namespace FE
     };
 
 
+    //! @brief A node of the tree. An internal detail of Octree exposed for visualization.
     struct OctreeNode final
     {
         static constexpr uint32_t kMaxEntryCount = 64;
@@ -42,6 +44,7 @@ namespace FE
         static constexpr uint32_t kMaxDepth = 12;
         static constexpr uint32_t kChildCount = 8;
 
+        //! @brief Get the bounds of the node.
         [[nodiscard]] const Aabb& GetBounds() const
         {
             return m_bounds;
@@ -64,6 +67,10 @@ namespace FE
     using OctreeParallelCallback = festd::fixed_function<48, void(uint32_t taskIndex, festd::span<OctreeEntry* const>)>;
 
 
+    //! @brief A spatial index of axis-aligned bounding boxes.
+    //!
+    //! The entries are owned by the caller. Changes and traversal must not overlap in time, while any number of traversals can
+    //! run in parallel.
     struct Octree final
     {
         static constexpr uint32_t kMaxTraversalTasks = 64;
@@ -73,7 +80,10 @@ namespace FE
         Octree(const Octree&) = delete;
         Octree& operator=(const Octree&) = delete;
 
+        //! @brief Add an entry or change the bounds of an existing one.
         void InsertOrUpdate(OctreeEntry& entry, const Aabb& bounds);
+
+        //! @brief Remove an entry from the tree.
         void Remove(OctreeEntry& entry);
 
         //! Callbacks receive only intersecting entries. Root overflow is tested even outside the nominal tree bounds.
@@ -82,6 +92,7 @@ namespace FE
         //! Synchronous fork/join on the job system. Each task index exclusively owns its callback output.
         void TraverseParallel(const Frustum& bounds, const OctreeParallelCallback& callback) const;
 
+        //! @brief Get the bounds the tree was created with. Entries can be placed outside of them.
         [[nodiscard]] const Aabb& GetBounds() const
         {
             return m_root.m_bounds;

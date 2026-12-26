@@ -4,6 +4,13 @@
 
 namespace FE::Memory
 {
+    //! @brief A fast allocator that frees memory all at once.
+    //!
+    //! Allocation advances an offset in the current page. Deallocation does nothing: the memory is reused after Clear or after
+    //! restoring a marker. Allocations that do not fit in a page fail and return nullptr. Not thread-safe, see
+    //! SpinLockedLinearAllocator.
+    //!
+    //! See @guide{programming-guide/core/memory,Memory}.
     class LinearAllocator : public std::pmr::memory_resource
     {
         struct Page final
@@ -12,6 +19,7 @@ namespace FE::Memory
         };
 
     public:
+        //! @brief A saved position of the allocator.
         struct Marker final
         {
             friend class LinearAllocator;
@@ -21,6 +29,7 @@ namespace FE::Memory
             size_t m_offset = sizeof(Page);
         };
 
+        //! @brief Frees everything that was allocated during its lifetime when destroyed.
         struct Scope final
         {
             explicit Scope(LinearAllocator& allocator)
@@ -71,31 +80,40 @@ namespace FE::Memory
         LinearAllocator(LinearAllocator&& other) noexcept;
         LinearAllocator& operator=(LinearAllocator&& other) noexcept;
 
+        //! @brief Free the pages that do not contain live allocations.
         void FreeUnusedMemory();
 
+        //! @brief Allocate memory from the current page.
+        //!
+        //! @return The allocated memory or nullptr if it does not fit in an empty page.
         void* do_allocate(size_t byteSize, size_t byteAlignment) override;
 
+        //! @brief Check if there are no live allocations.
         [[nodiscard]] bool IsEmpty() const
         {
             return m_currentMarker.m_page == nullptr
                 || m_currentMarker.m_offset == sizeof(Page) && m_currentMarker.m_page == m_firstPage;
         }
 
+        //! @brief Save the current position to pass it to Restore later.
         [[nodiscard]] Marker GetMarker() const
         {
             return m_currentMarker;
         }
 
+        //! @brief Free everything that was allocated after the marker was saved. Keeps the pages.
         void Restore(const Marker& marker)
         {
             m_currentMarker = marker;
         }
 
+        //! @brief Free all allocations and keep the pages for reuse.
         void Clear()
         {
             m_currentMarker = {};
         }
 
+        //! @brief Free all allocations and pages.
         void FreeMemory()
         {
             Clear();

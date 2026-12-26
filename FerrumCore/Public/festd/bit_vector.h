@@ -672,6 +672,7 @@ namespace FE
         }
 
 
+        //! @brief Count the set bits of a bit set or its view.
         template<class TBase>
         uint32_t PopCount(const Internal::BitSetImpl<Internal::BasicBitSetView<TBase>>& bits)
         {

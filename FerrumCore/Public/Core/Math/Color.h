@@ -3,6 +3,7 @@
 
 namespace FE
 {
+    //! @brief A linear RGBA color with floating-point components.
     struct Color4F final
     {
         union
@@ -16,7 +17,11 @@ namespace FE
         };
 
         FE_RTTI_Reflect("2C29543C-5DBB-4BE8-AFAA-1850CC9101BD");
+
+        //! @brief Write the value to a serialization context.
         static Serialization::ResultCode Serialize(Serialization::SerializationContext& context, const Color4F& value);
+
+        //! @brief Read the value from a serialization context.
         static Serialization::ResultCode Deserialize(Serialization::DeserializationContext& context, Color4F& value);
 
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Color4F() = default;
@@ -46,6 +51,7 @@ namespace FE
         {
         }
 
+        //! @brief Get the pointer to the components.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE float* FE_VECTORCALL Data()
         {
             return m_values;
@@ -61,17 +67,20 @@ namespace FE
             return Vector4{ m_simdVector };
         }
 
+        //! @brief Load the components from memory.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Color4F FE_VECTORCALL LoadUnaligned(const float* values)
         {
             return Color4F{ _mm_loadu_ps(values) };
         }
 
+        //! @brief Load the components from memory aligned by 16 bytes.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Color4F FE_VECTORCALL LoadAligned(const float* values)
         {
             FE_AssertDebug((reinterpret_cast<uintptr_t>(values) & 15) == 0);
             return Color4F{ _mm_load_ps(values) };
         }
 
+        //! @brief Create a color from components in the range from 0 to 255.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Color4F FE_VECTORCALL FromBytes(const uint8_t r, const uint8_t g,
                                                                                      const uint8_t b, const uint8_t a)
         {
@@ -133,6 +142,7 @@ namespace FE
 
     namespace Math
     {
+        //! @brief Limit every component to the range [min, max].
         template<>
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Color4F FE_VECTORCALL Clamp<Color4F>(const Color4F vec, const Color4F min,
                                                                                    const Color4F max)
@@ -141,48 +151,56 @@ namespace FE
         }
 
 
+        //! @brief Limit every component to the range [0, 1].
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Color4F FE_VECTORCALL Saturate(const Color4F vec)
         {
             return Color4F{ _mm_max_ps(_mm_setzero_ps(), _mm_min_ps(vec.m_simdVector, _mm_set1_ps(1.0f))) };
         }
 
 
+        //! @brief Get a mask with a bit set for every component of `lhs` that is equal to the one of `rhs`.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE uint32_t FE_VECTORCALL CmpEqualMask(const Color4F lhs, const Color4F rhs)
         {
             return _mm_movemask_ps(_mm_cmpeq_ps(lhs.m_simdVector, rhs.m_simdVector));
         }
 
 
+        //! @brief Get a mask with a bit set for every component of `lhs` that is not equal to the one of `rhs`.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE uint32_t FE_VECTORCALL CmpNotEqualMask(const Color4F lhs, const Color4F rhs)
         {
             return _mm_movemask_ps(_mm_cmpneq_ps(lhs.m_simdVector, rhs.m_simdVector));
         }
 
 
+        //! @brief Get a mask with a bit set for every component of `lhs` that is less than the one of `rhs`.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE uint32_t FE_VECTORCALL CmpLessMask(const Color4F lhs, const Color4F rhs)
         {
             return _mm_movemask_ps(_mm_cmplt_ps(lhs.m_simdVector, rhs.m_simdVector));
         }
 
 
+        //! @brief Get a mask with a bit set for every component of `lhs` that is greater than the one of `rhs`.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE uint32_t FE_VECTORCALL CmpGreaterMask(const Color4F lhs, const Color4F rhs)
         {
             return _mm_movemask_ps(_mm_cmpgt_ps(lhs.m_simdVector, rhs.m_simdVector));
         }
 
 
+        //! @brief Get a mask with a bit set for every component of `lhs` that is less than or equal to the one of `rhs`.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE uint32_t FE_VECTORCALL CmpLessEqualMask(const Color4F lhs, const Color4F rhs)
         {
             return _mm_movemask_ps(_mm_cmple_ps(lhs.m_simdVector, rhs.m_simdVector));
         }
 
 
+        //! @brief Get a mask with a bit set for every component of `lhs` that is greater than or equal to the one of `rhs`.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE uint32_t FE_VECTORCALL CmpGreaterEqualMask(const Color4F lhs, const Color4F rhs)
         {
             return _mm_movemask_ps(_mm_cmpge_ps(lhs.m_simdVector, rhs.m_simdVector));
         }
 
 
+        //! @brief Check if the difference between the components of two values is within an absolute epsilon.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE bool FE_VECTORCALL CmpEqual(const Color4F lhs, const Color4F rhs,
                                                                           const float epsilon = Constants::kEpsilon)
         {

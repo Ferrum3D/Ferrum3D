@@ -23,6 +23,7 @@ namespace FE
 
     namespace Platform
     {
+        //! @brief Describes the current time zone.
         struct TimeZoneInfo final
         {
             //! @brief Difference in minutes between Universal Coordinated Time (UTC) and local time.
@@ -86,10 +87,12 @@ namespace FE
     } // namespace Platform
 
 
+    //! @brief Measures the time between two points in the program.
     struct HighResolutionTimer final
     {
         HighResolutionTimer() = default;
 
+        //! @brief Start the measurement.
         void Start()
         {
             m_isRunning = true;
@@ -97,6 +100,7 @@ namespace FE
             m_startTicks = Platform::GetTicks();
         }
 
+        //! @brief Finish the measurement. The elapsed time is only available after this call.
         void Stop()
         {
             m_endTicks = Platform::GetTicks();
@@ -106,28 +110,33 @@ namespace FE
             m_endTicks = Math::Max(m_endTicks, m_startTicks);
         }
 
+        //! @brief Get the elapsed time in ticks, see Platform::GetSecondsPerTick.
         [[nodiscard]] uint64_t GetElapsedTicks() const
         {
             FE_Assert(m_isValid);
             return m_endTicks - m_startTicks;
         }
 
+        //! @brief Get the elapsed time in seconds.
         [[nodiscard]] double GetElapsedSeconds() const
         {
             FE_Assert(m_isValid);
             return static_cast<double>(m_endTicks - m_startTicks) * Platform::GetSecondsPerTick();
         }
 
+        //! @brief Get the elapsed time in milliseconds.
         [[nodiscard]] double GetElapsedMilliseconds() const
         {
             return GetElapsedSeconds() * 1'000.0;
         }
 
+        //! @brief Get the elapsed time in microseconds.
         [[nodiscard]] double GetElapsedMicroseconds() const
         {
             return GetElapsedSeconds() * 1'000'000.0;
         }
 
+        //! @brief Get the elapsed time in nanoseconds.
         [[nodiscard]] double GetElapsedNanoseconds() const
         {
             return GetElapsedSeconds() * 1'000'000'000.0;

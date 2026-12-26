@@ -17,6 +17,7 @@ namespace FE::Rtti
         Any(Any&& other) noexcept;
         Any& operator=(Any&& other) noexcept;
 
+        //! @brief Replace the value with an object constructed from the arguments.
         template<class T, class... TArgs>
         T& Emplace(TArgs&&... args)
         {
@@ -26,21 +27,32 @@ namespace FE::Rtti
             return *::new (m_value) T(std::forward<TArgs>(args)...);
         }
 
+        //! @brief Replace the value with a default-constructed object of a reflected type.
+        //!
+        //! @return False if the type is not default constructible.
         bool Emplace(const Type& type);
+
+        //! @brief Replace the value with a copy of an object of a reflected type.
+        //!
+        //! @return False if the type is not copyable.
         bool Copy(const Type& type, const void* value);
 
+        //! @brief Destroy the value.
         void Reset();
 
+        //! @brief Check if there is a value.
         [[nodiscard]] bool HasValue() const
         {
             return m_value != nullptr;
         }
 
+        //! @brief Get the type of the value or nullptr if there is none.
         [[nodiscard]] const Type* GetType() const
         {
             return m_type;
         }
 
+        //! @brief Get the pointer to the value or nullptr if there is none.
         [[nodiscard]] void* GetValue()
         {
             return m_value;
@@ -51,6 +63,7 @@ namespace FE::Rtti
             return m_value;
         }
 
+        //! @brief Get the pointer to the value or nullptr if it is not of type `T`.
         template<class T>
         [[nodiscard]] T* TryGet()
         {
@@ -63,13 +76,17 @@ namespace FE::Rtti
             return Is<T>() ? static_cast<const T*>(m_value) : nullptr;
         }
 
+        //! @brief Check if the value is of type `T`.
         template<class T>
         [[nodiscard]] bool Is() const
         {
             return m_type != nullptr && m_type->m_id == Rtti::GetTypeID<T>();
         }
 
+        //! @brief Write the type identifier and the value to a serialization context.
         Serialization::ResultCode Serialize(Serialization::SerializationContext& context) const;
+
+        //! @brief Create the value of the stored type and read it from a serialization context.
         Serialization::ResultCode Deserialize(Serialization::DeserializationContext& context);
         static uint64_t RTTI_GetSerializationSchemaHash();
         static uint32_t RTTI_GetSerializationVersion();

@@ -4,6 +4,14 @@
 
 namespace FE::Str
 {
+    //! @brief Split a string by a delimiter.
+    //!
+    //! An empty token is added between two adjacent delimiters but not after a trailing one.
+    //!
+    //! @param s         The string to split.
+    //! @param tokens    The container to add views of the tokens to.
+    //! @param delimiter The codepoint that separates the tokens.
+    //! @param maxTokens The number of tokens after which the rest of the string is added as one more token.
     template<class TArray>
     void Split(const festd::string_view s, TArray& tokens, const int32_t delimiter = ' ', uint32_t maxTokens = Constants::kMaxU32)
     {
@@ -22,6 +30,7 @@ namespace FE::Str
     }
 
 
+    //! @brief Split a string by a delimiter and return the tokens as views of the source string.
     inline festd::pmr::vector<festd::string_view> Split(const festd::string_view s, const int32_t delimiter = ' ',
                                                         const uint32_t maxTokens = Constants::kMaxU32,
                                                         std::pmr::memory_resource* allocator = nullptr)
@@ -38,6 +47,7 @@ namespace FE::Str
     }
 
 
+    //! @brief Split a string into a fixed-capacity vector. The string must not contain more than `TSize` tokens.
     template<uint32_t TSize>
     festd::fixed_vector<festd::string_view, TSize> SplitFixed(const festd::string_view s, const int32_t delimiter = ' ')
     {
@@ -47,6 +57,7 @@ namespace FE::Str
     }
 
 
+    //! @brief Check if a string matches a pattern where `*` stands for any number of characters and `?` for a single one.
     inline bool Match(const festd::string_view s, const festd::string_view pattern)
     {
         auto sIter = s.begin();
@@ -98,6 +109,7 @@ namespace FE::Str
     }
 
 
+    //! @brief Check if a string matches at least one of the patterns. See Str::Match.
     inline bool MatchAny(const festd::string_view s, const festd::span<const festd::string_view> patterns)
     {
         for (const festd::string_view pattern : patterns)

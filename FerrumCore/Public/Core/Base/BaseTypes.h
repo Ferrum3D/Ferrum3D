@@ -62,6 +62,7 @@ namespace FE
     };
 
 
+    //! @brief Checks that `T` can be created with a `new` expression from the given arguments.
     template<class T, class... TArgs>
     concept Constructible = requires(TArgs&&... args) {
         { new T(std::forward<TArgs>(args)...) } -> std::same_as<T*>;
@@ -76,6 +77,7 @@ namespace FE
 
         SourceLocation() = default;
 
+        //! @brief Get the location of the caller. Use it as a default argument to capture the location of the call.
         static constexpr SourceLocation Current(const char* file = __builtin_FILE(), uint32_t line = __builtin_LINE()) noexcept
         {
             return { file, line };
@@ -90,6 +92,14 @@ namespace FE
     };
 
 
+    //! @brief A strongly typed handle that wraps an integer value.
+    //!
+    //! Derive an empty struct from it to create a new handle type that does not convert to other handles: `struct MyHandle final
+    //! : public TypedHandle<MyHandle, uint32_t> {}`.
+    //!
+    //! @tparam T        The derived handle type.
+    //! @tparam TValue   The type of the wrapped value.
+    //! @tparam TInvalid The value of an invalid handle.
     template<class T, class TValue, TValue TInvalidValue = Constants::kMaxValue<TValue>>
     struct TypedHandle
     {
@@ -97,11 +107,13 @@ namespace FE
 
         TValue m_value = TInvalidValue;
 
+        //! @brief Make the handle invalid.
         void Reset()
         {
             m_value = TInvalidValue;
         }
 
+        //! @brief Check if the handle has a value other than the invalid one. Does not check that the referenced object is alive.
         [[nodiscard]] bool IsValid() const
         {
             return m_value != TInvalidValue;

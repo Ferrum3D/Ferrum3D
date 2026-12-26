@@ -28,6 +28,7 @@ namespace FE
             }
         }
 
+        //! @brief Check if a box can be visible. May return true for boxes outside of the frustum near its edges.
         [[nodiscard]] bool Overlaps(const Aabb& bounds) const
         {
             for (const Vector4& plane : m_planes)

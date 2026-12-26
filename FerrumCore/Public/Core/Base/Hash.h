@@ -87,6 +87,7 @@ namespace FE
     } // namespace Internal
 
 
+    //! @brief Compute a 64-bit hash of a string; can be evaluated at compile time.
     [[nodiscard]] constexpr uint64_t CompileTimeHash(const char* p, const size_t len) noexcept
     {
         uint64_t seed = Internal::HashSecret[0], a = 0, b = 0;
@@ -139,12 +140,14 @@ namespace FE
     }
 
 
+    //! @brief Compute a 64-bit hash of a block of memory.
     [[nodiscard]] inline uint64_t DefaultHash(const void* data, const size_t len) noexcept
     {
         return wyhash(data, len, Internal::HashSecret[0], Internal::HashSecret);
     }
 
 
+    //! @brief Hash a block of memory with the default hash function (wyhash) and a custom seed.
     [[nodiscard]] inline uint64_t DefaultHashWithSeed(const uint64_t seed, const void* data, const size_t len) noexcept
     {
         return wyhash(data, len, seed, Internal::HashSecret);
@@ -165,12 +168,14 @@ namespace FE
     inline constexpr uint64_t TypeNameHash = CompileTimeHash(TypeName<T>.data(), TypeName<T>.length());
 
 
+    //! @brief Combine two hashes into one. The result depends on the order of the arguments.
     constexpr uint64_t HashCombine(const uint64_t lhs, const uint64_t rhs)
     {
         return lhs ^ (rhs + 0x9e3779b9 + (lhs << 6) + (lhs >> 2));
     }
 
 
+    //! @brief Hash one or more values with `eastl::hash` and combine the results.
     template<class T>
     uint64_t HashAll(const T& value)
     {
@@ -185,6 +190,9 @@ namespace FE
     }
 
 
+    //! @brief Computes a single hash of a sequence of values.
+    //!
+    //! Call Update for every value and Finalize to get the hash. The result depends on the order of the updates.
     struct Hasher final
     {
         explicit constexpr Hasher(const uint64_t seed = Internal::HashSecret[0])
@@ -200,23 +208,27 @@ namespace FE
         Hasher(Hasher&&) = delete;
         Hasher& operator=(Hasher&&) = delete;
 
+        //! @brief Add an already computed hash.
         constexpr Hasher& UpdateRaw(const uint64_t hash)
         {
             m_hash ^= hash + 0x9e3779b9 + (m_hash << 6) + (m_hash >> 2);
             return *this;
         }
 
+        //! @brief Add the contents of a block of memory.
         Hasher& Update(const void* data, const size_t byteSize)
         {
             return UpdateRaw(DefaultHash(data, byteSize));
         }
 
+        //! @brief Add the hash of a value calculated with `eastl::hash`.
         template<class T>
         Hasher& Update(const T& value)
         {
             return UpdateRaw(eastl::hash<T>()(value));
         }
 
+        //! @brief Get the hash and reset the hasher to its initial state.
         [[nodiscard]] constexpr uint64_t Finalize()
         {
             const uint64_t hash = m_hash;
@@ -230,6 +242,10 @@ namespace FE
     };
 
 
+//! @brief Declare nested `Eq` and `Hash` functors that compare and hash the bytes of an object.
+//!
+//! Place it inside of the type. The type must be trivially copyable and must not have padding, because the values of padding
+//! bytes are unspecified.
 #define FE_DECLARE_POD_HASH(className)                                                                                           \
     struct Eq final                                                                                                              \
     {                                                                                                                            \

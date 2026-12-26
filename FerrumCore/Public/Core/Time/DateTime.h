@@ -69,7 +69,9 @@ namespace FE
     template<class TTimeZone>
     class DateTime final : public Internal::DateTimeBase
     {
+        //! @cond
         friend TZ::Convert;
+        //! @endcond
 
         explicit DateTime(const SystemTimeInfo data)
             : DateTimeBase(data)
@@ -79,16 +81,19 @@ namespace FE
     public:
         DateTime() = default;
 
+        //! @brief Get the current date and time.
         [[nodiscard]] static DateTime Now()
         {
             return FromUnixTime(Platform::GetCurrentTimeUTC());
         }
 
+        //! @brief Get the number of seconds since the Unix epoch.
         [[nodiscard]] TimeValue ToUnixTime() const
         {
             return TTimeZone::ToUnixTime(m_data);
         }
 
+        //! @brief Create the object from the number of seconds since the Unix epoch.
         [[nodiscard]] static DateTime FromUnixTime(TimeValue time)
         {
             return DateTime{ TTimeZone::FromUnixTime(time) };
@@ -134,15 +139,18 @@ namespace FE
 
     namespace TZ
     {
+        //! @brief Coordinated universal time. Use it to store and compare time.
         struct UTC final
         {
             UTC() = delete;
 
+            //! @brief Convert the date and time to Unix time.
             [[nodiscard]] static TimeValue ToUnixTime(const SystemTimeInfo dateTime)
             {
                 return Platform::ConstructTime(dateTime);
             }
 
+            //! @brief Convert Unix time to the date and time.
             [[nodiscard]] static SystemTimeInfo FromUnixTime(const TimeValue time)
             {
                 return Platform::DeconstructTime(time);
@@ -150,10 +158,12 @@ namespace FE
         };
 
 
+        //! @brief The time zone of the current machine. Use it to display time.
         struct Local final
         {
             Local() = delete;
 
+            //! @brief Convert the local date and time to Unix time.
             [[nodiscard]] static TimeValue ToUnixTime(const SystemTimeInfo dateTime)
             {
                 SystemTimeInfo utc;
@@ -161,6 +171,7 @@ namespace FE
                 return Platform::ConstructTime(utc);
             }
 
+            //! @brief Convert Unix time to the local date and time.
             [[nodiscard]] static SystemTimeInfo FromUnixTime(const TimeValue time)
             {
                 SystemTimeInfo local;
@@ -170,10 +181,12 @@ namespace FE
         };
 
 
+        //! @brief Converts time between time zones.
         struct Convert final
         {
             Convert() = delete;
 
+            //! @brief Convert the date and time to another time zone, e.g. `TZ::Convert::To<TZ::Local>(time)`.
             template<class TDestTimeZone, class TSourceTimeZone>
             [[nodiscard]] static DateTime<TDestTimeZone> To(DateTime<TSourceTimeZone> dateTime)
             {

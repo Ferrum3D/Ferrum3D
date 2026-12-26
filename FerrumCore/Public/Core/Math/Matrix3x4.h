@@ -18,7 +18,11 @@ namespace FE
         };
 
         FE_RTTI_Reflect("818205F6-ECFE-424A-B455-DD4648F8ACD6");
+
+        //! @brief Write the value to a serialization context.
         static Serialization::ResultCode Serialize(Serialization::SerializationContext& context, const Matrix3x4& value);
+
+        //! @brief Read the value from a serialization context.
         static Serialization::ResultCode Deserialize(Serialization::DeserializationContext& context, Matrix3x4& value);
 
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Matrix3x4() = default;
@@ -45,6 +49,7 @@ namespace FE
             return result;
         }
 
+        //! @brief Convert to a 4x4 matrix.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Matrix4x4 FE_VECTORCALL ToMatrix4x4(const Matrix3x4& matrix)
         {
             Matrix4x4 result;
@@ -56,6 +61,7 @@ namespace FE
             return result;
         }
 
+        //! @brief Get the translation part of the transform.
         [[nodiscard]] FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3 FE_VECTORCALL GetTranslation() const
         {
             return Vector3{ m_rows[0].w, m_rows[1].w, m_rows[2].w };
@@ -93,6 +99,7 @@ namespace FE
 
     namespace Math
     {
+        //! @brief Transform a position with a matrix, including the translation.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3 FE_VECTORCALL TransformPoint(const Matrix3x4& matrix, const Vector3 point)
         {
             const Vector4 homogeneous(point, 1.0f);
@@ -102,6 +109,7 @@ namespace FE
         }
 
 
+        //! @brief Check if the difference between the components of two values is within an absolute epsilon.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE bool FE_VECTORCALL CmpEqual(const Matrix3x4& lhs, const Matrix3x4& rhs,
                                                                           const float epsilon = Constants::kEpsilon)
         {

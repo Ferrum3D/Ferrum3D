@@ -6,6 +6,7 @@
 
 namespace FE::IO
 {
+    //! @brief The state of a loaded asset.
     enum class AssetState : uint8_t
     {
         //! The files of the asset or of its hard dependencies are being read or finalized.
@@ -164,6 +165,7 @@ namespace FE::IO
             return Get() != nullptr;
         }
 
+        //! @brief Get the current object of the asset or nullptr if it is not ready.
         [[nodiscard]] const T* Get() const
         {
             return static_cast<const T*>(FindObject(Rtti::GetTypeID<T>()));
@@ -255,6 +257,7 @@ namespace FE::IO
             return Get() != nullptr;
         }
 
+        //! @brief Get the pinned object or nullptr if the pin is empty.
         [[nodiscard]] const T* Get() const
         {
             return static_cast<const T*>(m_pinned.m_object);
@@ -284,11 +287,13 @@ namespace FE::IO
         {
         }
 
+        //! @brief Get the state of the asset.
         [[nodiscard]] AssetState GetState() const
         {
             return AssetBase::GetState(m_expectedTypeId);
         }
 
+        //! @brief Get the description of the error if the asset failed to load.
         [[nodiscard]] festd::string_view GetError() const
         {
             return AssetBase::GetError(m_expectedTypeId);
@@ -370,21 +375,29 @@ namespace FE::Serialization
     template<class T, IO::DependencyKind TKind>
     struct Serializer<IO::Link<T, TKind>>
     {
+        //! @brief Write a value.
+        //!
+        //! @return The result code of the context.
         static ResultCode Serialize(SerializationContext& context, const IO::Link<T, TKind>& value)
         {
             return SerializeValue(context, value.m_id);
         }
 
+        //! @brief Read a value.
+        //!
+        //! @return The result code of the context.
         static ResultCode Deserialize(DeserializationContext& context, IO::Link<T, TKind>& value)
         {
             return DeserializeValue(context, value.m_id);
         }
 
+        //! @brief Get the hash that changes with the serialized structure of the type.
         static uint64_t GetSchemaHash()
         {
             return Serialization::GetSchemaHash<IO::AssetID>();
         }
 
+        //! @brief Get the version of the type.
         static uint32_t GetVersion()
         {
             return 0;
@@ -434,6 +447,7 @@ namespace FE::Rtti
     template<class T, IO::DependencyKind TKind>
     struct Shape<IO::Link<T, TKind>>
     {
+        //! @brief Set the shape of the reflected type.
         static void Bind(Type& type)
         {
             static constexpr HandleShape kShape{

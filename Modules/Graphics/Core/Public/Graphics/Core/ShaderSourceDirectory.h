@@ -9,7 +9,8 @@ namespace FE::Graphics::Core
     //! @brief Make shader sources in an absolute directory visible to shader compilation.
     //!
     //! Shaders and includes are requested by virtual paths, e.g. "Shaders/Passes/Tools/Blit/Blit.ps.hlsl". A file at
-    //! <directory>/<relative path> is visible as <virtualPrefix><relative path>. Registering the same pair again has no effect.
+    //! `<directory>/<relative path>` is visible as `<virtualPrefix><relative path>`. Registering the same pair again has no
+    //! effect.
     //! Development builds register the directories of the engine and project sources before creating pipelines.
     void AddShaderSourceDirectory(festd::string_view directory, festd::string_view virtualPrefix = {});
 

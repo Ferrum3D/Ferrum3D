@@ -7,6 +7,7 @@ namespace FE
 {
     namespace Memory
     {
+        //! @brief The properties of the virtual memory on the current platform.
         struct PlatformSpec final
         {
             size_t m_pageSize = 0;
@@ -14,17 +15,37 @@ namespace FE
         };
 
 
+        //! @brief Get the page size and the allocation granularity of virtual memory.
         [[nodiscard]] PlatformSpec GetPlatformSpec();
 
 
+        //! @brief Reserve and commit virtual memory.
+        //!
+        //! @param byteSize The size in bytes, must be a multiple of the allocation granularity.
         [[nodiscard]] void* AllocateVirtual(size_t byteSize);
+
+        //! @brief Reserve and commit virtual memory with a custom alignment.
+        //!
+        //! @param byteSize      The size in bytes, must be a multiple of the allocation granularity.
+        //! @param byteAlignment The alignment in bytes, must be a multiple of the allocation granularity.
         [[nodiscard]] void* AllocateVirtual(size_t byteSize, size_t byteAlignment);
+
+        //! @brief Reserve a range of addresses without backing it with physical memory.
+        //!
+        //! Use CommitVirtual before accessing the memory.
         [[nodiscard]] void* ReserveVirtual(size_t byteSize);
+
+        //! @brief Reserve a range of addresses with a custom alignment without backing it with physical memory.
         [[nodiscard]] void* ReserveVirtual(size_t byteSize, size_t byteAlignment);
+
+        //! @brief Make a part of a reserved range accessible.
         void CommitVirtual(void* ptr, size_t byteSize);
+
+        //! @brief Free a whole range returned by AllocateVirtual or ReserveVirtual.
         void FreeVirtual(void* ptr, size_t byteSize);
 
 
+        //! @brief The allowed access to virtual memory.
         enum class ProtectFlags : uint32_t
         {
             kNone = 0,
@@ -32,16 +53,33 @@ namespace FE
             kReadWrite = 2,
         };
 
+        //! @brief Change the allowed access to committed virtual memory.
         void ProtectVirtual(void* ptr, size_t byteSize, ProtectFlags protection);
 
 
+        //! @brief Allocate memory from the global heap of the engine.
+        //!
+        //! All allocations that do not use a specialized allocator go through this function, including the ones made by `festd`
+        //! containers.
         [[nodiscard]] void* DefaultAllocate(size_t byteSize);
+
+        //! @brief Allocate memory with a custom alignment from the global heap of the engine.
         [[nodiscard]] void* DefaultAllocate(size_t byteSize, size_t byteAlignment);
+
+        //! @brief Change the size of a block allocated from the global heap, moving it if necessary.
+        //!
+        //! @return The new address of the block. The old one must not be used anymore.
         [[nodiscard]] void* DefaultReallocate(void* ptr, size_t newSize);
+
+        //! @brief Free a block allocated from the global heap.
         void DefaultFree(void* ptr);
 
+        //! @brief Get the usable size of a block allocated from the global heap. It can be greater than the requested one.
         [[nodiscard]] size_t GetAllocatedSize(const void* ptr);
 
+        //! @brief Check that a pointer refers to a live block of the global heap.
+        //!
+        //! Only works in debug builds, does nothing in the other ones.
         void AssertPointerIsValid(const void* ptr);
 
 
@@ -136,12 +174,14 @@ namespace FE
         {
             using TBase::TBase;
 
+            //! @brief Allocate memory from the base resource with the lock held.
             void* do_allocate(const size_t byteSize, const size_t byteAlignment) override
             {
                 std::lock_guard lk{ m_lock };
                 return TBase::do_allocate(byteSize, byteAlignment);
             }
 
+            //! @brief Free memory of the base resource with the lock held.
             void do_deallocate(void* ptr, const size_t byteSize, const size_t byteAlignment) override
             {
                 std::lock_guard lk{ m_lock };
@@ -156,6 +196,9 @@ namespace FE
         using SpinLockedMemoryResource = LockedMemoryResource<TBase, Threading::SpinLock>;
 
 
+        //! @brief Allocates from a caller-provided block of memory.
+        //!
+        //! Returns nullptr when the block is full. Deallocation does nothing.
         struct FixedBlockAllocator : public std::pmr::memory_resource
         {
             FixedBlockAllocator(void* memory, const size_t size)
@@ -188,6 +231,9 @@ namespace FE
         };
 
 
+        //! @brief A FixedBlockAllocator with its own buffer, meant to be placed on the stack.
+        //!
+        //! @tparam TBufferSize The size of the buffer in bytes.
         template<uint32_t TBufferSize>
         struct StackTempAllocator : public FixedBlockAllocator
         {
@@ -197,6 +243,7 @@ namespace FE
                 memset(m_buffer, 0xdf, TBufferSize);
             }
 
+            //! @brief Get the size of the buffer in bytes.
             [[nodiscard]] constexpr uint32_t Size() const
             {
                 return TBufferSize;
@@ -207,13 +254,19 @@ namespace FE
         };
 
 
+        //! @brief A general purpose allocator over a caller-provided block of memory.
+        //!
+        //! Uses the two-level segregated fit algorithm: allocation and deallocation take constant time. Not thread-safe.
         struct TLSFAllocator final : public std::pmr::memory_resource
         {
             TLSFAllocator() = default;
             TLSFAllocator(void* memory, size_t size);
             ~TLSFAllocator() override;
 
+            //! @brief Start allocating from a block of memory. The block must outlive the allocator.
             void Initialize(void* memory, size_t size);
+
+            //! @brief Stop using the block of memory. All allocations must be freed before that.
             void Shutdown();
 
         private:
@@ -246,6 +299,7 @@ namespace FE
         }
 
 
+        //! @brief Deleter of `festd::unique_ptr`. Destroys the object and returns its memory to the global heap.
         template<class T>
         struct DefaultDeleter
         {
@@ -282,6 +336,7 @@ namespace FE
         };
 
 
+        //! @brief Standard allocator that uses the global heap of the engine.
         template<class T, class TSizeType = size_t>
         struct StdDefaultAllocator final
         {
@@ -296,11 +351,13 @@ namespace FE
             {
             }
 
+            //! @brief Allocate memory for `n` elements.
             [[nodiscard]] T* allocate(const size_t n) const
             {
                 return static_cast<T*>(DefaultAllocate(n * sizeof(T)));
             }
 
+            //! @brief Free memory returned by allocate.
             void deallocate(T* ptr, size_t) const
             {
                 DefaultFree(ptr);
@@ -320,6 +377,7 @@ namespace FE
         };
 
 
+        //! @brief Writes values to a caller-provided block of memory one after another. Does not add padding for alignment.
         struct BlockWriter final
         {
             BlockWriter(void* ptr, const size_t size)
@@ -334,6 +392,7 @@ namespace FE
             {
             }
 
+            //! @brief Start writing to another block.
             void Reset(void* ptr, const size_t size)
             {
                 m_ptr = static_cast<std::byte*>(ptr);
@@ -346,6 +405,9 @@ namespace FE
                 m_end = m_ptr + bytes.size();
             }
 
+            //! @brief Copy bytes to the block.
+            //!
+            //! @return False if there is not enough space.
             [[nodiscard]] bool WriteBytes(const void* data, const size_t size)
             {
                 if (m_ptr + size > m_end)
@@ -356,6 +418,9 @@ namespace FE
                 return true;
             }
 
+            //! @brief Copy a value to the block. There must be enough space.
+            //!
+            //! @return The reference to the copy.
             template<class T>
             T& Write(const T& value)
             {
@@ -366,6 +431,7 @@ namespace FE
                 return *p;
             }
 
+            //! @brief Construct a default value in the block. There must be enough space.
             template<class T>
             T& Write()
             {
@@ -376,6 +442,7 @@ namespace FE
                 return *p;
             }
 
+            //! @brief Skip a range of uninitialized bytes and return it. There must be enough space.
             festd::span<std::byte> AllocateSpan(const size_t size)
             {
                 FE_Assert(m_ptr + size <= m_end, "Insufficient space");
@@ -386,6 +453,7 @@ namespace FE
                 return { p, static_cast<uint32_t>(size) };
             }
 
+            //! @brief Get the number of bytes left.
             [[nodiscard]] size_t AvailableSpace() const
             {
                 return static_cast<size_t>(m_end - m_ptr);
@@ -396,6 +464,7 @@ namespace FE
         };
 
 
+        //! @brief Reads values from a block of memory one after another. The opposite of BlockWriter.
         struct BlockReader final
         {
             BlockReader(const void* ptr, const size_t size)
@@ -410,6 +479,7 @@ namespace FE
             {
             }
 
+            //! @brief Start reading from another block.
             void Reset(const void* ptr, const size_t size)
             {
                 m_ptr = static_cast<const std::byte*>(ptr);
@@ -422,6 +492,9 @@ namespace FE
                 m_end = m_ptr + bytes.size();
             }
 
+            //! @brief Copy bytes from the block.
+            //!
+            //! @return False if there are not enough bytes left.
             [[nodiscard]] bool ReadBytes(void* data, const size_t size)
             {
                 if (m_ptr + size > m_end)
@@ -432,6 +505,7 @@ namespace FE
                 return true;
             }
 
+            //! @brief Get a reference to the next value in the block. There must be enough bytes left.
             template<class T>
             [[nodiscard]] const T& Read()
             {
@@ -442,6 +516,7 @@ namespace FE
                 return *p;
             }
 
+            //! @brief Get the number of bytes left.
             [[nodiscard]] size_t AvailableSpace() const
             {
                 return static_cast<size_t>(m_end - m_ptr);
@@ -452,6 +527,9 @@ namespace FE
         };
 
 
+        //! @brief A pointer stored in 6 bytes with no alignment requirements.
+        //!
+        //! Relies on user-space addresses having the upper 16 bits set to zero.
         template<class T>
         struct ShortPtr final
         {
@@ -492,6 +570,7 @@ namespace FE
                 return Get();
             }
 
+            //! @brief Store a pointer.
             FE_FORCE_INLINE void Set(const T* ptr)
             {
                 FE_Assert((reinterpret_cast<uint64_t>(ptr) & 0xffff000000000000) == 0);
@@ -499,6 +578,7 @@ namespace FE
                 memcpy(m_ptr + 4, reinterpret_cast<char*>(&ptr) + 4, 2);
             }
 
+            //! @brief Get the stored pointer.
             FE_FORCE_INLINE T* Get()
             {
                 uint32_t lo;
@@ -517,6 +597,7 @@ namespace FE
                 return reinterpret_cast<T*>(static_cast<uint64_t>(lo) | ((static_cast<uint64_t>(hi) << 32)));
             }
 
+            //! @brief Set the pointer to null.
             FE_FORCE_INLINE void Reset()
             {
                 memset(m_ptr, 0, sizeof(m_ptr));
@@ -543,6 +624,7 @@ namespace FE
         template<class T>
         using unique_ptr = std::unique_ptr<T, Memory::DefaultDeleter<T>>;
 
+        //! @brief Create an object in the global heap of the engine and wrap it in `festd::unique_ptr`.
         template<class T, class... TArgs>
         [[nodiscard]] unique_ptr<T> make_unique(TArgs&&... args)
         {

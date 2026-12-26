@@ -7,6 +7,7 @@
 
 namespace FE::Rtti
 {
+    //! @brief Set the functions that serialize and validate the values of a type.
     template<class T>
     void BindTypeSerialization(Type& type)
     {
@@ -258,6 +259,7 @@ namespace FE::Rtti
     }
 
 
+    //! @brief Fills the descriptions of types. Used by generated code.
     struct ReflectionContext
     {
         virtual ~ReflectionContext() = default;
@@ -267,6 +269,7 @@ namespace FE::Rtti
         ReflectionContext& operator=(const ReflectionContext&) = delete;
         ReflectionContext& operator=(ReflectionContext&&) = delete;
 
+        //! @brief Fill the description of a class.
         template<class T>
         void ReflectClass(Type& type, const TypeID id, const festd::ascii_view qualifiedName,
                           const festd::span<const uint8_t> baseTypes, const festd::span<const Attribute> attributes,
@@ -291,6 +294,7 @@ namespace FE::Rtti
         }
 
 
+        //! @brief Fill the description of an enum.
         template<class T>
         void ReflectEnum(Type& type, const TypeID id, const festd::span<const uint8_t> underlyingType,
                          const festd::ascii_view qualifiedName, const festd::span<const Attribute> attributes,
@@ -318,6 +322,7 @@ namespace FE::Rtti
         }
 
 
+        //! @brief Fill the description of a built-in type.
         template<class T>
         void ReflectBuiltinType(Type& type, const TypeID id, const festd::ascii_view name)
         {
@@ -333,6 +338,7 @@ namespace FE::Rtti
         }
 
 
+        //! @brief Create the description of a field from a pointer to a member.
         template<class TClass, class TField>
         static FieldInfo CreateFieldInfo(const festd::ascii_view name, TField TClass::* field,
                                          const festd::span<const Attribute> attributes, const FieldFlags flags)

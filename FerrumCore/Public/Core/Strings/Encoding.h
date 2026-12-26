@@ -529,6 +529,7 @@ namespace FE::UTF16
     }
 
 
+    //! @brief Get the length of a null-terminated UTF-16 string in bytes.
     [[nodiscard]] inline uint32_t ByteLength(const char16_t* str)
     {
         if (str == nullptr)
@@ -630,6 +631,9 @@ namespace FE::Str
                                               uint32_t destinationSize);
 
 
+    //! @brief Converts a UTF-8 string to UTF-16 and stores the result, e.g. for Windows API calls.
+    //!
+    //! Short strings are stored in the object itself, longer ones use the allocator.
     struct Utf8ToUtf16 final : private Internal::ConversionHelperBase<char16_t, 128>
     {
         explicit Utf8ToUtf16(const char* source, const uint32_t sourceSize, std::pmr::memory_resource* allocator = nullptr)
@@ -644,21 +648,25 @@ namespace FE::Str
             Convert(source, ASCII::Length(source));
         }
 
+        //! @brief Get the length of the result in UTF-16 code units.
         [[nodiscard]] uint32_t size() const
         {
             return m_length - 1;
         }
 
+        //! @brief Get the null-terminated result.
         [[nodiscard]] const char16_t* data() const
         {
             return m_data;
         }
 
+        //! @brief Check if the result is empty.
         [[nodiscard]] bool empty() const
         {
             return m_length <= 1;
         }
 
+        //! @brief Get the null-terminated result as a wide string for Windows API calls.
         [[nodiscard]] const wchar_t* ToWideString() const
         {
             static_assert(sizeof(char16_t) == sizeof(wchar_t));
@@ -678,6 +686,9 @@ namespace FE::Str
     };
 
 
+    //! @brief Converts a UTF-16 string to UTF-8 and stores the result.
+    //!
+    //! Short strings are stored in the object itself, longer ones use the allocator.
     struct Utf16ToUtf8 final : private Internal::ConversionHelperBase<char, 256>
     {
         explicit Utf16ToUtf8(const char16_t* source, const uint32_t sourceSize, std::pmr::memory_resource* allocator = nullptr)
@@ -706,16 +717,19 @@ namespace FE::Str
             Convert(reinterpret_cast<const char16_t*>(source), UTF16::ByteLength(reinterpret_cast<const char16_t*>(source)) >> 1);
         }
 
+        //! @brief Get the length of the result in bytes.
         [[nodiscard]] uint32_t size() const
         {
             return m_length - 1;
         }
 
+        //! @brief Get the null-terminated result.
         [[nodiscard]] const char* data() const
         {
             return m_data;
         }
 
+        //! @brief Check if the result is empty.
         [[nodiscard]] bool empty() const
         {
             return m_length <= 1;

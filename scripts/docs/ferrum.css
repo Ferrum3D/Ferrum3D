@@ -1,0 +1,14 @@
+/* Brings the generated API reference closer to the guides, which use the slate and indigo palette of Material. */
+html {
+    --font-family-normal: system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-family-title: system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-family-monospace: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+}
+
+div.contents {
+    max-width: 1100px;
+}
+
+div.textblock, .memdoc p, .memdoc li {
+    line-height: 1.55;
+}

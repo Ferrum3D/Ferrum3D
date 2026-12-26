@@ -6,6 +6,10 @@
 
 namespace FE::Jobs
 {
+    //! @brief Base of manually allocated jobs.
+    //!
+    //! Derive from it to control where the job is stored. The node must stay alive until it is executed and can be dispatched
+    //! only once. Use the functions from `Jobs.h` or a Graph unless you need this.
     struct JobNode : public ConcurrentQueue::Node
     {
         JobNode() = default;
@@ -16,14 +20,17 @@ namespace FE::Jobs
         JobNode(JobNode&&) = delete;
         JobNode& operator=(JobNode&&) = delete;
 
+        //! @brief The function executed by the job system.
         virtual void Execute() = 0;
 
+        //! @brief Add a wait group that must be signaled before the job starts. Call it before dispatching the job.
         void AddPrerequisite(WaitGroup* waitGroup);
         void AddPrerequisite(const Rc<WaitGroup>& waitGroup)
         {
             AddPrerequisite(waitGroup.Get());
         }
 
+        //! @brief Add wait groups that must be signaled before the job starts. Call it before dispatching the job.
         void AddPrerequisites(festd::span<WaitGroup* const> waitGroups);
         void AddPrerequisites(festd::span<const Rc<WaitGroup>> waitGroups);
 
@@ -37,19 +44,27 @@ namespace FE::Jobs
             AddPrerequisites(festd::span(waitGroups));
         }
 
+        //! @brief Schedule the job.
+        //!
+        //! @param affinityMask        The threads that are allowed to execute the job.
+        //! @param completionWaitGroup The wait group to signal when the job completes.
+        //! @param priority            The priority of the job.
         void Dispatch(FiberAffinityMask affinityMask, WaitGroup* completionWaitGroup = nullptr,
                       Priority priority = Priority::kNormal);
 
+        //! @brief Schedule the job without restricting it to background threads.
         void DispatchForeground(WaitGroup* completionWaitGroup = nullptr, const Priority priority = Priority::kNormal)
         {
             Dispatch(FiberAffinityMask::kAll, completionWaitGroup, priority);
         }
 
+        //! @brief Schedule the job on background threads.
         void DispatchBackground(WaitGroup* completionWaitGroup = nullptr, const Priority priority = Priority::kNormal)
         {
             Dispatch(FiberAffinityMask::kAllBackground, completionWaitGroup, priority);
         }
 
+        //! @brief Get the wait group signaled when the job completes or nullptr.
         [[nodiscard]] WaitGroup* GetCompletionWaitGroup() const
         {
             return m_completionWaitGroup.Get();

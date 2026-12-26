@@ -6,6 +6,7 @@
 
 namespace FE::Math::Pack
 {
+    //! @brief Convert a 32-bit floating-point value to a 16-bit one.
     FE_FORCE_INLINE FE_NO_SECURITY_COOKIE uint16_t R32FloatToR16Float(const float source)
     {
         const __m128i v = _mm_cvtps_ph(_mm_set_ss(source), _MM_FROUND_TO_NEAREST_INT);
@@ -13,6 +14,7 @@ namespace FE::Math::Pack
     }
 
 
+    //! @brief Convert a 16-bit floating-point value to a 32-bit one.
     FE_FORCE_INLINE FE_NO_SECURITY_COOKIE float R16FloatToR32Float(const uint16_t source)
     {
         const __m128i v = _mm_cvtsi32_si128(source);
@@ -20,6 +22,7 @@ namespace FE::Math::Pack
     }
 
 
+    //! @brief Pack a vector into four 16-bit floating-point components.
     FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector2UInt FE_VECTORCALL RGBA32FloatToRGBA16Float(const Vector4 source)
     {
         const __m128i v = _mm_cvtps_ph(source.m_simdVector, _MM_FROUND_TO_NEAREST_INT);
@@ -28,6 +31,7 @@ namespace FE::Math::Pack
     }
 
 
+    //! @brief Pack a vector into two 16-bit floating-point components.
     FE_FORCE_INLINE FE_NO_SECURITY_COOKIE uint32_t FE_VECTORCALL RG32FloatToRG16Float(const Vector2 source)
     {
         const __m128 floatVector = _mm_setr_ps(source.x, source.y, 0.0f, 0.0f);
@@ -36,6 +40,7 @@ namespace FE::Math::Pack
     }
 
 
+    //! @brief Unpack four 8-bit normalized components.
     FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector4 FE_VECTORCALL RGBA8UnormToRGBA32Float(const uint32_t source)
     {
         const uint8_t r = (source >> 0) & 0xff;
@@ -49,6 +54,7 @@ namespace FE::Math::Pack
     }
 
 
+    //! @brief Pack a vector into four 8-bit normalized components.
     FE_FORCE_INLINE FE_NO_SECURITY_COOKIE uint32_t FE_VECTORCALL RGBA32FloatToRGBA8Unorm(const Vector4 source)
     {
         const __m128 t = _mm_mul_ps(source.m_simdVector, _mm_set1_ps(255.0f));
@@ -57,6 +63,7 @@ namespace FE::Math::Pack
     }
 
 
+    //! @brief Pack a vector into three 10-bit and one 2-bit normalized components.
     FE_FORCE_INLINE FE_NO_SECURITY_COOKIE uint32_t RGBA32FloatToA2R10G10B10Unorm(const Vector4 source)
     {
         const __m128 kScale = _mm_setr_ps(1023.0f, //
@@ -87,6 +94,7 @@ namespace FE::Math::Pack
     }
 
 
+    //! @brief Pack a unit vector into two 16-bit components using octahedral mapping.
     FE_FORCE_INLINE uint32_t NormalToOctahedral16Snorm(const Vector3 normal)
     {
         const Vector3 n = normal / (std::abs(normal.x) + std::abs(normal.y) + std::abs(normal.z));
@@ -98,6 +106,7 @@ namespace FE::Math::Pack
     }
 
 
+    //! @brief Unpack a unit vector packed with NormalToOctahedral16Snorm.
     FE_FORCE_INLINE Vector3 Octahedral16SnormToNormal(const uint32_t word)
     {
         const int32_t sx = static_cast<int32_t>(word & 32767u) - static_cast<int32_t>(word & 32768u);
@@ -112,6 +121,10 @@ namespace FE::Math::Pack
     }
 
 
+    //! @brief Convert a value to an unsigned float with a 5-bit exponent.
+    //!
+    //! @param value        The value to convert.
+    //! @param mantissaBits The number of mantissa bits: 6 for 11-bit floats or 5 for 10-bit ones.
     FE_FORCE_INLINE uint32_t EncodeUnsignedFloat(float value, const uint32_t mantissaBits)
     {
         const float maximum = mantissaBits == 6 ? 65024.0f : 64512.0f;
@@ -123,6 +136,7 @@ namespace FE::Math::Pack
     }
 
 
+    //! @brief Pack a vector into two 11-bit and one 10-bit unsigned floating-point components.
     FE_FORCE_INLINE uint32_t RGB32FloatToR11G11B10Float(const Vector3 source)
     {
         const uint32_t red = EncodeUnsignedFloat(source.x, 6);
@@ -132,6 +146,7 @@ namespace FE::Math::Pack
     }
 
 
+    //! @brief Unpack a vector packed with RGB32FloatToR11G11B10Float.
     FE_FORCE_INLINE Vector3 R11G11B10FloatToRGB32Float(const uint32_t word)
     {
         return Vector3(R16FloatToR32Float(static_cast<uint16_t>((word & 2047) << 4)),

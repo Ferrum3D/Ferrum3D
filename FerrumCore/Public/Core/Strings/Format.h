@@ -50,11 +50,13 @@ namespace FE::Fmt
         static constexpr uint32_t kNoPrecision = Constants::kMaxU32;
         static constexpr uint32_t kNoArgument = Constants::kMaxU32;
 
+        //! @brief Check if the precision was specified.
         [[nodiscard]] bool HasPrecision() const
         {
             return m_precision != kNoPrecision;
         }
 
+        //! @brief Check if the width or the precision is taken from an argument.
         [[nodiscard]] bool HasDynamicArguments() const
         {
             return m_widthArgIndex != kNoArgument || m_precisionArgIndex != kNoArgument;
@@ -162,16 +164,19 @@ namespace FE::Fmt
     {
         ParseContext(festd::string_view fmt, uint32_t argCount);
 
+        //! @brief Get the current position in the format string.
         [[nodiscard]] const char* begin() const
         {
             return m_begin;
         }
 
+        //! @brief Get the end of the format string.
         [[nodiscard]] const char* end() const
         {
             return m_end;
         }
 
+        //! @brief Set the current position in the format string.
         void AdvanceTo(const char* position)
         {
             m_begin = position;
@@ -186,6 +191,7 @@ namespace FE::Fmt
         //! @brief Report an invalid format string. Formatting stops at the current replacement field.
         void ReportError(const char* message);
 
+        //! @brief Check if an error was reported.
         [[nodiscard]] bool HasError() const
         {
             return m_hasError;
@@ -218,6 +224,7 @@ namespace FE::Fmt
         {
         }
 
+        //! @brief Get the buffer to write the formatted text to.
         [[nodiscard]] OutputBuffer& Out() const
         {
             return *m_output;
@@ -320,7 +327,12 @@ namespace FE::Fmt
     template<>
     struct ValueFormatter<festd::string_view>
     {
+        //! @brief Parse the format specification.
+        //!
+        //! @return The position of the closing `}`.
         const char* Parse(ParseContext& ctx);
+
+        //! @brief Write the formatted value to FormatContext::Out.
         void Format(festd::string_view value, FormatContext& ctx) const;
 
         FormatSpec m_spec;
@@ -732,6 +744,10 @@ namespace FE::Fmt
     }
 
 
+    //! @brief Format arguments and return the result as a dynamically allocated string.
+    //!
+    //! Replacement fields have the form `{[index][:specification]}`, e.g. `Fmt::Format("{} {:08x}", name, hash)`. Use FixedFormat
+    //! or FormatTo to avoid the allocation.
     template<class... TArgs>
     festd::string Format(const festd::string_view fmt, const TArgs&... args)
     {
@@ -741,6 +757,9 @@ namespace FE::Fmt
     }
 
 
+    //! @brief Format arguments and return the result as a string with a fixed capacity.
+    //!
+    //! @tparam TSize The capacity of the string in bytes.
     template<uint32_t TSize, class... TArgs>
     festd::basic_fixed_string<TSize> FixedFormatSized(const festd::string_view fmt, const TArgs&... args)
     {
@@ -750,6 +769,7 @@ namespace FE::Fmt
     }
 
 
+    //! @brief Format arguments and return the result as a string with the default fixed capacity. Does not allocate memory.
     template<class... TArgs>
     festd::fixed_string FixedFormat(const festd::string_view fmt, const TArgs&... args)
     {
@@ -759,6 +779,9 @@ namespace FE::Fmt
     }
 
 
+    //! @brief Format arguments and create an Env::Name from the result.
+    //!
+    //! Names are never freed, do not use it for an unbounded number of different strings.
     template<class... TArgs>
     Env::Name FormatName(const festd::string_view fmt, const TArgs&... args)
     {

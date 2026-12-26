@@ -5,6 +5,9 @@
 
 namespace FE
 {
+    //! @brief A translation, a rotation and a uniform scale.
+    //!
+    //! Points are scaled first, then rotated and translated.
     struct Transform
     {
         Vector4 m_translationScale;
@@ -21,21 +24,25 @@ namespace FE
         {
         }
 
+        //! @brief Get the translation.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3 FE_VECTORCALL Translation() const
         {
             return Vector3{ m_translationScale.m_simdVector };
         }
 
+        //! @brief Get the scale.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE float FE_VECTORCALL Scale() const
         {
             return m_translationScale.w;
         }
 
+        //! @brief Get the rotation.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Quaternion FE_VECTORCALL Rotation() const
         {
             return m_rotation;
         }
 
+        //! @brief Get the transform that does not change points.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Transform FE_VECTORCALL Identity()
         {
             Transform transform;
@@ -44,6 +51,7 @@ namespace FE
             return transform;
         }
 
+        //! @brief Create a transform from its components.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Transform FE_VECTORCALL Create(const Vector3 translation,
                                                                                     const Quaternion rotation, const float scale)
         {
@@ -53,6 +61,7 @@ namespace FE
             return transform;
         }
 
+        //! @brief Convert a matrix to a transform. The matrix must have a uniform scale and no shear.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Transform FE_VECTORCALL FromMatrix(const Matrix4x4& matrix)
         {
             Vector3 translation;
@@ -70,6 +79,7 @@ namespace FE
             return transform;
         }
 
+        //! @brief Convert a transform to a matrix.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Matrix4x4 FE_VECTORCALL ToMatrix(const Transform& transform)
         {
             const Vector4 scale = Vector4::BroadcastW(transform.m_translationScale);
@@ -83,6 +93,7 @@ namespace FE
             return matrix;
         }
 
+        //! @brief Create a transform that only translates.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Transform FE_VECTORCALL Translation(const Vector3 translation)
         {
             Transform transform;
@@ -91,6 +102,7 @@ namespace FE
             return transform;
         }
 
+        //! @brief Create a transform that only rotates.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Transform FE_VECTORCALL Rotation(const Quaternion rotation)
         {
             Transform transform;
@@ -99,6 +111,7 @@ namespace FE
             return transform;
         }
 
+        //! @brief Create a transform that only scales.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Transform FE_VECTORCALL Scale(const float scale)
         {
             Transform transform;
@@ -117,6 +130,7 @@ namespace FE
 
     namespace Math
     {
+        //! @brief Get the transform that reverts the effect of another one.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Transform FE_VECTORCALL Invert(const Transform& source)
         {
             Transform transform;

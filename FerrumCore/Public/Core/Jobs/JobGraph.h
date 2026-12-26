@@ -7,6 +7,12 @@
 
 namespace FE::Jobs
 {
+    //! @brief A set of jobs that are allocated together and share a completion.
+    //!
+    //! Jobs start running as soon as they are dispatched and their prerequisites are signaled. Call Wait or Detach before the
+    //! graph is destroyed.
+    //!
+    //! See @guide{programming-guide/core/jobs,Jobs}.
     struct Graph final
     {
         explicit Graph(Env::Name name, FiberAffinityMask affinity = FiberAffinityMask::kAll,
@@ -19,17 +25,31 @@ namespace FE::Jobs
         Graph(Graph&& other) noexcept;
         Graph& operator=(Graph&& other) noexcept;
 
+        //! @brief Allocate memory that is released together with the graph, e.g. for data shared by its jobs.
         void* Allocate(const size_t byteSize, const size_t byteAlignment)
         {
             return m_allocator.do_allocate(byteSize, byteAlignment);
         }
 
+        //! @brief Add a job without prerequisites.
+        //!
+        //! @param name    The name of the job for profiling.
+        //! @param functor The function to execute.
+        //!
+        //! @return The wait group signaled when the job completes. Pass it as a prerequisite of dependent jobs.
         template<class TFunctor>
         Rc<WaitGroup> Dispatch(const Env::Name name, TFunctor&& functor)
         {
             return Dispatch<TFunctor>(name, festd::span<WaitGroup* const>{}, std::forward<TFunctor>(functor));
         }
 
+        //! @brief Add a job that starts after all prerequisites are signaled.
+        //!
+        //! @param name          The name of the job for profiling.
+        //! @param prerequisites The wait groups to wait for.
+        //! @param functor       The function to execute.
+        //!
+        //! @return The wait group signaled when the job completes. Pass it as a prerequisite of dependent jobs.
         template<class TFunctor>
         Rc<WaitGroup> Dispatch(const Env::Name name, const std::initializer_list<WaitGroup*> prerequisites, TFunctor&& functor)
         {
@@ -68,6 +88,7 @@ namespace FE::Jobs
             return DispatchJobImpl(name, prerequisites, taskFunction, funcPtr);
         }
 
+        //! @brief Set a function to call after all jobs of the graph complete. Can be set only once.
         template<class TFunctor>
         void InvokeOnCompletion(TFunctor&& functor)
         {
@@ -96,6 +117,7 @@ namespace FE::Jobs
         //! This function can only be called from a fiber.
         void Wait();
 
+        //! @brief Check if no jobs were added to the graph.
         [[nodiscard]] bool IsEmpty() const
         {
             return m_jobCount == 0;

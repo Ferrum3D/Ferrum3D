@@ -15,12 +15,19 @@ namespace FE
     } // namespace Internal
 
 
+    //! @brief A dynamic array stored in segments of a fixed size.
+    //!
+    //! Adding elements never moves the existing ones, so pointers to them stay valid until they are removed.
+    //!
+    //! @tparam T                The type of the elements.
+    //! @tparam TSegmentByteSize The size of a segment in bytes.
     template<class T, uint32_t TSegmentByteSize = Internal::CalculateDefaultSegmentByteSize(sizeof(T))>
     struct SegmentedVector final
     {
         static constexpr uint32_t kSegmentByteSize = TSegmentByteSize;
         static constexpr uint32_t kElementsPerSegment = kSegmentByteSize / sizeof(T);
 
+        //! @brief Random access iterator over the elements.
         template<bool TConst>
         struct Iterator final
         {
@@ -30,6 +37,8 @@ namespace FE
             using reference = std::conditional_t<TConst, const T&, T&>;
             using iterator_category = eastl::random_access_iterator_tag;
 
+            //! @brief Get the pointer to the current element. It can only be used to access this element, the next one may be in
+            //! another segment.
             pointer ptr() const
             {
                 return &m_segments[m_segmentIndex][m_elementIndex];
@@ -259,6 +268,9 @@ namespace FE
             return m_segments[segmentIndex][elementIndex];
         }
 
+        //! @brief Add an element without calling its constructor.
+        //!
+        //! @return The memory to construct the element in.
         void* push_back_uninitialized()
         {
             const uint32_t segmentIndex = m_size / kElementsPerSegment;
@@ -281,12 +293,14 @@ namespace FE
             return &m_segments[segmentIndex][elementIndex];
         }
 
+        //! @brief Add a default-constructed element to the end of the vector.
         T& push_back()
         {
             T* result = new (push_back_uninitialized()) T{};
             return *result;
         }
 
+        //! @brief Add an element to the end of the vector.
         void push_back(const T& value)
         {
             new (push_back_uninitialized()) T(value);
@@ -297,6 +311,7 @@ namespace FE
             new (push_back_uninitialized()) T(std::move(value));
         }
 
+        //! @brief Remove the last element.
         void pop_back()
         {
             FE_Assert(m_size > 0, "Vector is empty");
@@ -306,6 +321,7 @@ namespace FE
                 m_segments[m_size / kElementsPerSegment][m_size % kElementsPerSegment].~T();
         }
 
+        //! @brief Construct an element at the end of the vector.
         template<class... TArgs>
         T& emplace_back(TArgs&&... args)
         {
@@ -313,6 +329,7 @@ namespace FE
             return *result;
         }
 
+        //! @brief Change the number of elements. New elements are copies of `value`.
         void resize(const uint32_t newSize, const T& value = T{})
         {
             if (newSize > m_size)
@@ -344,6 +361,7 @@ namespace FE
             }
         }
 
+        //! @brief Destroy all elements and keep the memory.
         void clear()
         {
             if constexpr (!std::is_trivially_destructible_v<T>)
@@ -368,11 +386,15 @@ namespace FE
             m_size = 0;
         }
 
+        //! @brief Destroy all elements and free the memory.
         void clear_and_shrink()
         {
             ResetImpl();
         }
 
+        //! @brief Make the vector empty without destroying the elements or freeing the memory.
+        //!
+        //! Only use it when the memory is released together with the allocator, e.g. with a linear one.
         void reset_lose_memory()
         {
             m_segments = nullptr;
@@ -380,6 +402,7 @@ namespace FE
             m_size = 0;
         }
 
+        //! @brief Copy all elements to a contiguous array that has space for size() elements.
         void copy_to(T* destination)
         {
             if (m_size == 0)
@@ -398,16 +421,19 @@ namespace FE
             }
         }
 
+        //! @brief Get the table of pointers to the segments.
         [[nodiscard]] T** segments() const
         {
             return m_segments;
         }
 
+        //! @brief Get the number of segments that contain elements.
         [[nodiscard]] uint32_t segment_count() const
         {
             return Math::CeilDivide(m_size, kElementsPerSegment);
         }
 
+        //! @brief Get the last element. The vector must not be empty.
         [[nodiscard]] T& back()
         {
             FE_Assert(m_size > 0, "Vector is empty");
@@ -428,6 +454,7 @@ namespace FE
             return m_segments[segmentIndex][elementIndex];
         }
 
+        //! @brief Get the first element. The vector must not be empty.
         [[nodiscard]] T& front()
         {
             FE_Assert(m_size > 0, "Vector is empty");
@@ -440,21 +467,25 @@ namespace FE
             return m_segments[0][0];
         }
 
+        //! @brief Get the number of elements.
         [[nodiscard]] uint32_t size() const
         {
             return m_size;
         }
 
+        //! @brief Check if there are no elements.
         [[nodiscard]] bool empty() const
         {
             return m_size == 0;
         }
 
+        //! @brief Get the iterator to the first element.
         [[nodiscard]] Iterator<false> begin()
         {
             return { m_segments, 0, 0 };
         }
 
+        //! @brief Get the iterator to the element following the last one.
         [[nodiscard]] Iterator<false> end()
         {
             return { m_segments, m_size / kElementsPerSegment, m_size % kElementsPerSegment };
@@ -470,11 +501,13 @@ namespace FE
             return { m_segments, m_size / kElementsPerSegment, m_size % kElementsPerSegment };
         }
 
+        //! @brief Get the reverse iterator to the last element.
         [[nodiscard]] auto rbegin()
         {
             return eastl::reverse_iterator{ end() };
         }
 
+        //! @brief Get the reverse iterator to the element preceding the first one.
         [[nodiscard]] auto rend()
         {
             return eastl::reverse_iterator{ begin() };

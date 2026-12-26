@@ -1,0 +1,115 @@
+# Settings that depend on the machine (OUTPUT_DIRECTORY and LAYOUT_FILE) are appended by build_docs.py.
+# Paths are relative to the repository root, where build_docs.py runs doxygen.
+
+PROJECT_NAME            = "Ferrum3D API"
+PROJECT_BRIEF           = "API reference"
+DOXYFILE_ENCODING       = UTF-8
+
+INPUT                   = FerrumCore/Public \
+                          Modules/Framework/Public \
+                          Modules/GameFramework/Public \
+                          Modules/Graphics/Core/Public \
+                          Modules/Graphics/Framework/Public \
+                          Modules/Scripting/Public \
+                          Modules/DevTools/Public \
+                          Modules/Editor/Public \
+                          Modules/FerrumCli/Public \
+                          Tools/AssetBuilder/Public \
+                          Tools/FerrumCliTools/Public
+INPUT_ENCODING          = UTF-8
+FILE_PATTERNS           = *.h
+RECURSIVE               = YES
+EXCLUDE_PATTERNS        = */Reflection.gen.h \
+                          */festd/Internal/* \
+                          */Core/Base/wyhash.h
+EXCLUDE_SYMBOLS         = *::Internal *::Internal::* *_Impl RTTI_* FE_MACRO_ARGUMENT_* FE_JOIN_IMPL FE_Assert_1 FE_Assert_2 FE_COMPARE_SWAP FE_RTTI_Reflect_0 FE_RTTI_Reflect_1 FE_RTTI_Reflect_2 FE_RTTI_REFLECT_SELECT FE_RTTI_IMPL_POLYMORPHIC
+STRIP_FROM_PATH         = .
+STRIP_FROM_INC_PATH     = FerrumCore/Public \
+                          Modules/Framework/Public \
+                          Modules/GameFramework/Public \
+                          Modules/Graphics/Core/Public \
+                          Modules/Graphics/Framework/Public \
+                          Modules/Scripting/Public \
+                          Modules/DevTools/Public \
+                          Modules/Editor/Public \
+                          Modules/FerrumCli/Public \
+                          Tools/AssetBuilder/Public \
+                          Tools/FerrumCliTools/Public
+
+# Engine headers use "//!" comments: a comment without an explicit @brief gets its first sentence as the brief description.
+QT_AUTOBRIEF            = YES
+MARKDOWN_SUPPORT        = YES
+AUTOLINK_SUPPORT        = YES
+TAB_SIZE                = 4
+NUM_PROC_THREADS        = 0
+
+# @guide{programming-guide/core/threading,Threading} links a page of the guides; build_docs.py checks that the page exists.
+ALIASES                 = "guide{2}=<a href=\"../\1.html\">\2</a>"
+
+# Undocumented entities are listed too, so the reference is complete; the coverage page reports what lacks a description.
+EXTRACT_ALL             = YES
+EXTRACT_STATIC          = YES
+EXTRACT_PRIVATE         = NO
+HIDE_UNDOC_RELATIONS    = NO
+SHOW_USED_FILES         = NO
+SHOW_NAMESPACES         = YES
+SORT_MEMBER_DOCS        = NO
+
+ENABLE_PREPROCESSING    = YES
+MACRO_EXPANSION         = YES
+EXPAND_ONLY_PREDEF      = YES
+SEARCH_INCLUDES         = NO
+PREDEFINED              = _WIN32=1 \
+                          _MSC_VER=1950 \
+                          FE_DEBUG=1 \
+                          FE_DEVELOPMENT=1 \
+                          FE_PLATFORM_WINDOWS=1 \
+                          FE_COMPILER_MSVC=1 \
+                          FE_FORCE_INLINE=inline \
+                          FE_ALWAYS_INLINE=inline \
+                          FE_FORCE_NOINLINE= \
+                          FE_VECTORCALL= \
+                          FE_NO_SECURITY_COOKIE= \
+                          FE_SKIP_SERIALIZING= \
+                          FE_DLL_EXPORT= \
+                          FE_DLL_IMPORT= \
+                          "FE_META(...)=" \
+                          "FE_ENUMNAME(name)=" \
+                          "FE_CODEGEN_ATTRIBUTE(value)=" \
+                          "FE_RTTI(uuid)=" \
+                          "FE_RTTI_Reflect(...)=" \
+                          "FE_RTTI_Serialize()=" \
+                          "FE_RTTI_SerializeFields()=" \
+                          "FE_ENUM_OPERATORS(name)=" \
+                          "FE_DECLARE_POD_HASH(name)=" \
+                          "FE_PUSH_MSVC_WARNING(...)=" \
+                          "FE_POP_MSVC_WARNING()=" \
+                          "FE_PUSH_CLANG_WARNING(...)=" \
+                          "FE_POP_CLANG_WARNING()="
+
+QUIET                   = YES
+WARNINGS                = YES
+WARN_IF_UNDOCUMENTED    = NO
+WARN_IF_INCOMPLETE_DOC  = NO
+WARN_IF_DOC_ERROR       = YES
+WARN_FORMAT             = "$file:$line: $text"
+
+GENERATE_HTML           = YES
+HTML_OUTPUT             = html
+HTML_EXTRA_STYLESHEET   = scripts/docs/ferrum.css
+HTML_COLORSTYLE         = TOGGLE
+HTML_DYNAMIC_MENUS      = YES
+GENERATE_TREEVIEW       = YES
+DISABLE_INDEX           = NO
+FULL_SIDEBAR            = NO
+VERBATIM_HEADERS        = NO
+SOURCE_BROWSER          = NO
+SEARCHENGINE            = YES
+HAVE_DOT                = NO
+CLASS_GRAPH             = TEXT
+GENERATE_LATEX          = NO
+
+# The hooks of the MkDocs site read the XML for symbol links, the module indexes and the coverage page.
+GENERATE_XML            = YES
+XML_OUTPUT              = xml
+XML_PROGRAMLISTING      = NO

@@ -3,6 +3,7 @@
 
 namespace FE
 {
+    //! @brief A three-component vector of signed integers, stored in a 16-byte SIMD register.
     struct Vector3Int final
     {
         union
@@ -16,7 +17,11 @@ namespace FE
         };
 
         FE_RTTI_Reflect("22E32E11-EC62-450C-9F6C-CD8BB764475A");
+
+        //! @brief Write the value to a serialization context.
         static Serialization::ResultCode Serialize(Serialization::SerializationContext& context, const Vector3Int& value);
+
+        //! @brief Read the value from a serialization context.
         static Serialization::ResultCode Deserialize(Serialization::DeserializationContext& context, Vector3Int& value);
 
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3Int() = default;
@@ -46,6 +51,7 @@ namespace FE
         {
         }
 
+        //! @brief Get the pointer to the components.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE int32_t* FE_VECTORCALL Data()
         {
             return m_values;
@@ -61,11 +67,13 @@ namespace FE
             return Vector3{ _mm_cvtepi32_ps(m_simdVector) };
         }
 
+        //! @brief Load the components from memory.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Vector3Int FE_VECTORCALL LoadUnaligned(const int32_t* values)
         {
             return Vector3Int{ _mm_loadu_si128(reinterpret_cast<const __m128i*>(values)) };
         }
 
+        //! @brief Load the components from aligned memory.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Vector3Int FE_VECTORCALL LoadAligned(const int32_t* values)
         {
             FE_AssertDebug((reinterpret_cast<uintptr_t>(values) & 15) == 0);
@@ -78,6 +86,7 @@ namespace FE
     inline const Vector3Int Vector3Int::kZero{ kForceInit };
 
 
+    //! @brief A Vector3Int without SIMD padding and alignment, for storage and GPU buffers.
     struct PackedVector3Int final
     {
         union
@@ -90,7 +99,11 @@ namespace FE
         };
 
         FE_RTTI_Reflect("1BAAE96E-9228-4519-B36F-2AC2ED84C91E");
+
+        //! @brief Write the value to a serialization context.
         static Serialization::ResultCode Serialize(Serialization::SerializationContext& context, const PackedVector3Int& value);
+
+        //! @brief Read the value from a serialization context.
         static Serialization::ResultCode Deserialize(Serialization::DeserializationContext& context, PackedVector3Int& value);
 
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE PackedVector3Int() = default;
@@ -166,6 +179,7 @@ namespace FE
         } // namespace Internal
 
 
+        //! @brief Get the lesser value of every component.
         template<>
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3Int FE_VECTORCALL Min<Vector3Int>(const Vector3Int lhs, const Vector3Int rhs)
         {
@@ -173,6 +187,7 @@ namespace FE
         }
 
 
+        //! @brief Get the greater value of every component.
         template<>
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3Int FE_VECTORCALL Max<Vector3Int>(const Vector3Int lhs, const Vector3Int rhs)
         {
@@ -180,6 +195,7 @@ namespace FE
         }
 
 
+        //! @brief Limit every component to the range [min, max].
         template<>
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3Int FE_VECTORCALL Clamp<Vector3Int>(const Vector3Int vec,
                                                                                          const Vector3Int min,
@@ -189,12 +205,14 @@ namespace FE
         }
 
 
+        //! @brief Get a mask with a bit set for every component of `lhs` that is equal to the one of `rhs`.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE uint32_t FE_VECTORCALL CmpEqualMask(const Vector3Int lhs, const Vector3Int rhs)
         {
             return Internal::MoveMask(_mm_cmpeq_epi32(lhs.m_simdVector, rhs.m_simdVector)) & 0b111;
         }
 
 
+        //! @brief Get a mask with a bit set for every component of `lhs` that is not equal to the one of `rhs`.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE uint32_t FE_VECTORCALL CmpNotEqualMask(const Vector3Int lhs, const Vector3Int rhs)
         {
             const __m128i eqMask = _mm_cmpeq_epi32(lhs.m_simdVector, rhs.m_simdVector);
@@ -202,18 +220,21 @@ namespace FE
         }
 
 
+        //! @brief Get a mask with a bit set for every component of `lhs` that is less than the one of `rhs`.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE uint32_t FE_VECTORCALL CmpLessMask(const Vector3Int lhs, const Vector3Int rhs)
         {
             return Internal::MoveMask(_mm_cmplt_epi32(lhs.m_simdVector, rhs.m_simdVector)) & 0b111;
         }
 
 
+        //! @brief Get a mask with a bit set for every component of `lhs` that is greater than the one of `rhs`.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE uint32_t FE_VECTORCALL CmpGreaterMask(const Vector3Int lhs, const Vector3Int rhs)
         {
             return Internal::MoveMask(_mm_cmpgt_epi32(lhs.m_simdVector, rhs.m_simdVector)) & 0b111;
         }
 
 
+        //! @brief Get a mask with a bit set for every component of `lhs` that is less than or equal to the one of `rhs`.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE uint32_t FE_VECTORCALL CmpLessEqualMask(const Vector3Int lhs, const Vector3Int rhs)
         {
             const __m128i gtMask = _mm_cmpgt_epi32(lhs.m_simdVector, rhs.m_simdVector);
@@ -221,6 +242,7 @@ namespace FE
         }
 
 
+        //! @brief Get a mask with a bit set for every component of `lhs` that is greater than or equal to the one of `rhs`.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE uint32_t FE_VECTORCALL CmpGreaterEqualMask(const Vector3Int lhs,
                                                                                          const Vector3Int rhs)
         {

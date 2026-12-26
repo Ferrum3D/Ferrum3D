@@ -39,6 +39,7 @@ namespace FE::IO
         //! @brief Get a pipe that reads or writes a standard stream; closing it leaves the stream open.
         [[nodiscard]] static Pipe OpenStandard(StandardDescriptor descriptor);
 
+        //! @brief Check if the object refers to an open pipe.
         [[nodiscard]] bool IsOpen() const;
 
         //! @brief Wait for data and read what is available, up to the buffer size.
@@ -60,6 +61,7 @@ namespace FE::IO
         //! @brief Make blocked and later reads and writes return kCanceled; any thread may call it.
         void Shutdown();
 
+        //! @brief Close the pipe. Does nothing if it is not open.
         void Close();
 
     private:
@@ -93,6 +95,7 @@ namespace FE::IO
         //! @return kFileExists if another server listens at the address.
         static ResultCode Create(festd::string_view address, OpenMode mode, PipeServer& result);
 
+        //! @brief Check if the server is open.
         [[nodiscard]] bool IsOpen() const;
 
         //! @brief Wait for the next client.
@@ -103,6 +106,7 @@ namespace FE::IO
         //! @brief Make a blocked call and later calls to Accept return kCanceled; any thread may call it.
         void Shutdown();
 
+        //! @brief Close the server. Does nothing if it is not open.
         void Close();
 
     private:

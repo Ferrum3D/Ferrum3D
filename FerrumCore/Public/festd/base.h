@@ -32,6 +32,7 @@ namespace FE::festd
     } // namespace Internal
 
 
+    //! @brief Checks if the expression `TOp<T>` is valid. Prefer concepts in new code.
     template<typename, template<typename> class, typename = std::void_t<>>
     struct detect : std::false_type
     {
@@ -68,6 +69,9 @@ namespace FE::festd
     using eastl::optional;
 
 
+    //! @brief Call a function when the returned object is destroyed.
+    //!
+    //! Store the result: `const auto cleanup = festd::defer([&] { ... });`.
     template<typename TFunc>
     [[nodiscard]] auto defer(TFunc&& f)
     {
@@ -146,6 +150,7 @@ namespace FE::festd
     }
 
 
+    //! @brief Copy the elements of a container to an output iterator.
     template<class TContainer, class TOutputIterator>
     void copy(TContainer& container, TOutputIterator output)
     {
@@ -153,6 +158,7 @@ namespace FE::festd
     }
 
 
+    //! @brief Copy the elements of a container that satisfy the predicate to an output iterator.
     template<class TContainer, class TOutputIterator, class TFunctor>
     void copy_if(TContainer& container, TOutputIterator output, TFunctor predicate)
     {
@@ -160,6 +166,7 @@ namespace FE::festd
     }
 
 
+    //! @brief Assign a value to every element of a container.
     template<class TContainer>
     void fill(TContainer& container, const ContainerType<TContainer>& value)
     {
@@ -184,6 +191,7 @@ namespace FE::festd
     }
 
 
+    //! @brief Find the first element of a sorted container that is not less than the value.
     template<class TContainer, class T>
     auto lower_bound(TContainer& container, const T& value) -> decltype(begin(container))
     {
@@ -196,6 +204,9 @@ namespace FE::festd
         return std::lower_bound(begin(container), end(container), value, compare);
     }
 
+    //! @brief Get the index of the first element of a sorted container that is not less than the value.
+    //!
+    //! @return The index or the size of the container if there is no such element.
     template<class TContainer, class T>
     uint32_t lower_bound_index(TContainer& container, const T& value)
     {
@@ -211,6 +222,7 @@ namespace FE::festd
     }
 
 
+    //! @brief Find the first element of a sorted container that is greater than the value.
     template<class TContainer, class T>
     auto upper_bound(TContainer& container, const T& value) -> decltype(begin(container))
     {
@@ -223,6 +235,9 @@ namespace FE::festd
         return std::upper_bound(begin(container), end(container), value, compare);
     }
 
+    //! @brief Get the index of the first element of a sorted container that is greater than the value.
+    //!
+    //! @return The index or the size of the container if there is no such element.
     template<class TContainer, class T>
     uint32_t upper_bound_index(TContainer& container, const T& value)
     {
@@ -238,6 +253,7 @@ namespace FE::festd
     }
 
 
+    //! @brief Find the first element equal to the value.
     template<class TContainer>
     auto find(TContainer& container, const ContainerType<TContainer>& value) -> decltype(begin(container))
     {
@@ -245,6 +261,7 @@ namespace FE::festd
     }
 
 
+    //! @brief Find the first element that satisfies the predicate.
     template<class TContainer, class TFunctor>
     auto find_if(TContainer& container, TFunctor predicate) -> decltype(begin(container))
     {
@@ -252,6 +269,7 @@ namespace FE::festd
     }
 
 
+    //! @brief Find the first element that does not satisfy the predicate.
     template<class TContainer, class TFunctor>
     auto find_if_not(TContainer& container, TFunctor predicate) -> decltype(begin(container))
     {
@@ -259,6 +277,7 @@ namespace FE::festd
     }
 
 
+    //! @brief Get the index of the first element of a range that satisfies the predicate or `kInvalidIndex`.
     template<class TIter, class TFunctor>
     uint32_t find_index_if(const TIter& begin, const TIter& end, TFunctor predicate)
     {
@@ -267,6 +286,7 @@ namespace FE::festd
     }
 
 
+    //! @brief Get the index of the first element of a container that satisfies the predicate or `kInvalidIndex`.
     template<class TContainer, class TFunctor>
     uint32_t find_index_if(const TContainer& container, TFunctor predicate)
     {
@@ -274,6 +294,7 @@ namespace FE::festd
     }
 
 
+    //! @brief Get the index of the first element of a range equal to the value or `kInvalidIndex`.
     template<class TIter>
     uint32_t find_index(const TIter& begin, const TIter& end, const IteratorType<TIter>& value)
     {
@@ -282,6 +303,7 @@ namespace FE::festd
     }
 
 
+    //! @brief Get the index of the first element of a container equal to the value or `kInvalidIndex`.
     template<class TContainer>
     uint32_t find_index(const TContainer& container, const ContainerType<TContainer>& value)
     {
@@ -289,6 +311,7 @@ namespace FE::festd
     }
 
 
+    //! @brief Fill a container with sequentially increasing values starting with `value`.
     template<class TContainer, class T>
     void iota(TContainer& container, const T& value)
     {

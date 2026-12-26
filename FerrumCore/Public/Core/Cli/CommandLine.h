@@ -14,8 +14,13 @@ namespace FE::Cli
     } // namespace Internal
 
 
+    //! @brief Get the arguments of the current process without the path of the executable.
     festd::span<const festd::string_view> GetArgs();
 
+    //! @brief Check if the command line of the current process contains exactly this argument, e.g. `--shader-packages`.
+    //!
+    //! This is meant for modules that read a flag without access to the parsed command line. Such a flag still has to be declared
+    //! by a command, since commands reject unknown options.
     bool Check(festd::string_view argument);
 
     //! @brief Value of an option in arguments without the executable path, given as "--name value" or "--name=value".
@@ -25,6 +30,7 @@ namespace FE::Cli
     festd::optional<festd::string_view> GetValue(festd::string_view argument);
 
 
+    //! @brief Attribute that sets the name of a command or an option on the command line.
     struct Name final : public Rtti::MetaAttributeBase
     {
         constexpr explicit Name(const festd::ascii_view value)
@@ -44,6 +50,7 @@ namespace FE::Cli
     //! @brief The parser or command that a subcommand belongs to, e.g. `Cli::Parent::Of<FerrumCli::CommandLine>()`.
     struct Parent final : public Rtti::MetaAttributeBase
     {
+        //! @brief Make a subcommand belong to the parser or command `T`.
         template<class TParent>
         [[nodiscard]] static constexpr Parent Of()
         {
@@ -66,6 +73,7 @@ namespace FE::Cli
     };
 
 
+    //! @brief Attribute that sets the text shown for a command or an option in the help message.
     struct Description final : public Rtti::MetaAttributeBase
     {
         constexpr explicit Description(const festd::ascii_view value)
@@ -81,6 +89,7 @@ namespace FE::Cli
     //! `Cli::Extends::Of<FerrumCli::Launch>()`.
     struct Extends final : public Rtti::MetaAttributeBase
     {
+        //! @brief Add the options of an extension to the command `T`.
         template<class TCommand>
         [[nodiscard]] static constexpr Extends Of()
         {
@@ -103,6 +112,7 @@ namespace FE::Cli
     };
 
 
+    //! @brief Attribute that sets the placeholder of an option's value in the help message.
     struct ValueName final : public Rtti::MetaAttributeBase
     {
         constexpr explicit ValueName(const festd::ascii_view value)
@@ -114,6 +124,7 @@ namespace FE::Cli
     };
 
 
+    //! @brief A command field that is set when its option is present on the command line.
     struct Flag final
     {
         explicit operator bool() const
@@ -127,6 +138,7 @@ namespace FE::Cli
     };
 
 
+    //! @brief A command field that stores the value following its option on the command line.
     struct Option final
     {
         explicit operator bool() const
@@ -134,6 +146,7 @@ namespace FE::Cli
             return m_hasValue;
         }
 
+        //! @brief Get the value of the option. The option must be present.
         [[nodiscard]] festd::string_view Get() const
         {
             FE_Assert(m_hasValue);
@@ -147,11 +160,15 @@ namespace FE::Cli
     };
 
 
+    //! @brief Base of everything that has options and subcommands: Parser and Subcommand.
     struct Command
     {
         FE_RTTI("01DDD116-D090-49E4-98B9-4100CFB50509");
         FE_RTTI_Reflect();
 
+        //! @brief Get the parsed subcommand.
+        //!
+        //! @return The subcommand or nullptr if another one or none was specified.
         template<class T>
         [[nodiscard]] const T* GetSubcommand() const
         {
@@ -171,6 +188,7 @@ namespace FE::Cli
             return nullptr;
         }
 
+        //! @brief Get the reflected type that declares the options of the command.
         [[nodiscard]] const Rtti::Type& GetCliType() const
         {
             FE_Assert(m_cliType != nullptr);
@@ -190,6 +208,10 @@ namespace FE::Cli
     };
 
 
+    //! @brief Base of reflected types that declare a command, e.g. `ferrum run`.
+    //!
+    //! Fields of type Option and Flag are the options of the command. Name its parser or parent command with the Parent
+    //! attribute.
     struct Subcommand : public Command
     {
         FE_RTTI("0F01E827-C9D9-43F0-8969-47BF6D035B82");
@@ -205,16 +227,19 @@ namespace FE::Cli
     };
 
 
+    //! @brief Base of reflected types that declare the root of a command line.
     struct Parser : public Command
     {
         FE_RTTI("C3C49654-FE98-4CE6-B759-06D7EF4EAA0F");
         FE_RTTI_Reflect();
 
+        //! @brief Check if the command line was parsed without errors.
         [[nodiscard]] bool IsValid() const
         {
             return m_error.empty();
         }
 
+        //! @brief Get the description of the parse error. Empty if there was no error.
         [[nodiscard]] festd::string_view GetError() const
         {
             return m_error;
@@ -226,6 +251,14 @@ namespace FE::Cli
     };
 
 
+    //! @brief Parse a command line.
+    //!
+    //! @param allocator   The allocator used for the subcommands and the error message.
+    //! @param commandLine The arguments without the path of the executable.
+    //!
+    //! @tparam TParser    The type derived from Parser.
+    //!
+    //! @return The filled parser. Check Parser::IsValid before using it.
     template<class TParser>
         requires std::derived_from<TParser, Parser>
     TParser Parse(std::pmr::memory_resource* allocator, const festd::span<const festd::string_view> commandLine)
@@ -236,6 +269,7 @@ namespace FE::Cli
     }
 
 
+    //! @brief Build the help message of a command from its reflected options and subcommands.
     festd::pmr::string BuildHelp(std::pmr::memory_resource* allocator, festd::string_view executableName, const Command& command);
 } // namespace FE::Cli
 

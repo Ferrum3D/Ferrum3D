@@ -4,10 +4,23 @@
 
 namespace FE::Threading
 {
+    //! @brief A lock that never blocks the thread and spins until it is acquired.
+    //!
+    //! Use it for critical sections of a few instructions that do not allocate, wait or do I/O. Compatible with `std::lock_guard`
+    //! and `std::unique_lock`.
+    //!
+    //! See @guide{programming-guide/core/threading,Threading}.
     struct SpinLock final
     {
+        //! @brief Acquire the lock, spinning while it is held.
         void lock() noexcept;
+
+        //! @brief Acquire the lock if it is free.
+        //!
+        //! @return True if the lock was acquired.
         bool try_lock() noexcept;
+
+        //! @brief Release the lock.
         void unlock() noexcept;
 
     private:

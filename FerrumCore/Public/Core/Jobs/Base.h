@@ -56,20 +56,21 @@ namespace FE::Jobs
     enum class FiberAffinityMask : uint64_t
     {
         kNone = 0,
-        kMainThread = 1,
-        kAllForeground = 0x00000000ffffffff,
-        kForegroundWorkers = 0x00000000fffffffe,
-        kAllBackground = 0xffffffff00000000,
+        kMainThread = 1,                         //!< Only the main thread.
+        kAllForeground = 0x00000000ffffffff,     //!< Foreground threads including the main thread.
+        kForegroundWorkers = 0x00000000fffffffe, //!< Foreground threads without the main thread.
+        kAllBackground = 0xffffffff00000000,     //!< Background threads.
         kAll = kMainThread | kAllForeground | kAllBackground,
     };
 
 
+    //! @brief Selects a group of worker threads.
     enum class ThreadPoolType : uint32_t
     {
-        kGeneric,
-        kForeground,
-        kBackground,
-        kForegroundWorkers,
+        kGeneric,           //!< All worker threads.
+        kForeground,        //!< Foreground threads including the main thread.
+        kBackground,        //!< Background threads.
+        kForegroundWorkers, //!< Foreground threads without the main thread.
         kCount,
     };
 } // namespace FE::Jobs

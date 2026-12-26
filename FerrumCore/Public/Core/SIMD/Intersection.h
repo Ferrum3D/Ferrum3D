@@ -5,6 +5,9 @@
 
 namespace FE::Simd::Intersection
 {
+    //! @brief Check if boxes can be visible, see Frustum::Overlaps.
+    //!
+    //! @return The mask of the lanes that passed the test.
     FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Soa::MaskX8 FE_VECTORCALL Overlaps(const Frustum& frustum, const Soa::AabbX8& bounds)
     {
         __m256 mask = _mm256_castsi256_ps(_mm256_set1_epi32(-1));
@@ -24,6 +27,9 @@ namespace FE::Simd::Intersection
     }
 
 
+    //! @brief Check if pairs of boxes intersect or touch each other.
+    //!
+    //! @return The mask of the lanes that passed the test.
     FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Soa::MaskX8 FE_VECTORCALL Overlaps(const Soa::AabbX8& lhs, const Soa::AabbX8& rhs)
     {
         const Soa::MaskX8 mask1 = Soa::AllLessEqual(lhs.min, rhs.max);
@@ -32,6 +38,9 @@ namespace FE::Simd::Intersection
     }
 
 
+    //! @brief Check if the boxes from `lhs` completely contain the boxes from `rhs`.
+    //!
+    //! @return The mask of the lanes that passed the test.
     FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Soa::MaskX8 FE_VECTORCALL Contains(const Soa::AabbX8& lhs, const Soa::AabbX8& rhs)
     {
         const Soa::MaskX8 mask1 = Soa::AllGreaterEqual(rhs.min, lhs.min);

@@ -4,6 +4,7 @@
 
 namespace FE::IO
 {
+    //! @brief A stream that stores the written data in memory.
     struct WriteOnlyMemoryStream final : public StreamBase
     {
         WriteOnlyMemoryStream() = default;
@@ -50,6 +51,7 @@ namespace FE::IO
 
         void Close() override {}
 
+        //! @brief Replace the contents of a vector with everything that was written to the stream.
         void DumpAll(festd::pmr::vector<std::byte>& output);
 
     private:
@@ -71,6 +73,7 @@ namespace FE::IO
     };
 
 
+    //! @brief A stream that reads from memory. The memory is not copied and must outlive the stream.
     struct ReadOnlyMemoryStream final : public StreamBase
     {
         ReadOnlyMemoryStream() = default;
@@ -84,6 +87,7 @@ namespace FE::IO
         {
         }
 
+        //! @brief Start reading from a block of memory.
         void OpenInPlace(const void* buffer, const size_t bufferByteSize)
         {
             FE_Assert(buffer != nullptr || bufferByteSize == 0);

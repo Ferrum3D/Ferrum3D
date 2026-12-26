@@ -1,0 +1,145 @@
+site_name: Ferrum3D
+site_description: User guide, programming guide and API reference of the Ferrum3D engine
+docs_dir: docs
+site_dir: cmake-build/docs/site
+use_directory_urls: false
+
+theme:
+  name: material
+  # System fonts, so that the pages load nothing from the network
+  font: false
+  icon:
+    logo: material/cube-outline
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - search.highlight
+    - content.code.copy
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+
+extra_css:
+  - assets/site.css
+
+plugins:
+  - search
+
+hooks:
+  - scripts/docs/mkdocs_hooks.py
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+
+validation:
+  nav:
+    omitted_files: warn
+    not_found: warn
+  links:
+    not_found: warn
+    anchors: warn
+    absolute_links: warn
+    unrecognized_links: ignore
+
+nav:
+  - Home: index.md
+  - User guide:
+      - user-guide/index.md
+      - Building the engine: user-guide/building.md
+      - Running games and the editor: user-guide/running.md
+      - Projects: user-guide/projects.md
+      - Building assets: user-guide/assets.md
+      - Editor: user-guide/editor.md
+      - Console and scripts: user-guide/scripting.md
+      - Key bindings: user-guide/key-bindings.md
+      - AI agents (MCP): user-guide/mcp.md
+      - Rendering tools: user-guide/rendering-tools.md
+      - GameSample: user-guide/game-sample.md
+      - Documentation: user-guide/documentation.md
+      - Troubleshooting: user-guide/troubleshooting.md
+  - Programming guide:
+      - programming-guide/index.md
+      - Conventions:
+          - Architecture: programming-guide/architecture.md
+          - Code style: programming-guide/code-style.md
+          - Codegen and build files: programming-guide/codegen.md
+          - Testing: programming-guide/testing.md
+      - Core:
+          - programming-guide/core/index.md
+          - Memory: programming-guide/core/memory.md
+          - Containers and strings: programming-guide/core/containers-and-strings.md
+          - Threading: programming-guide/core/threading.md
+          - Jobs and fibers: programming-guide/core/jobs.md
+          - Diagnostics: programming-guide/core/diagnostics.md
+          - Environment and modules: programming-guide/core/environment.md
+          - Files and streams: programming-guide/core/io.md
+          - Asset manager: programming-guide/core/asset-manager.md
+          - Reflection: programming-guide/core/reflection.md
+          - Serialization: programming-guide/core/serialization.md
+          - Math: programming-guide/core/math.md
+          - Time: programming-guide/core/time.md
+      - Framework:
+          - programming-guide/framework/index.md
+          - Components and lifecycle: programming-guide/framework/components.md
+          - Commands and epochs: programming-guide/framework/commands.md
+          - Queries and scheduling: programming-guide/framework/queries.md
+          - Collections, worlds and snapshots: programming-guide/framework/worlds.md
+          - Input: programming-guide/framework/input.md
+          - Entity runtime internals: programming-guide/framework/internals.md
+      - GameFramework:
+          - programming-guide/game-framework/index.md
+          - Transforms: programming-guide/game-framework/transforms.md
+          - Physics: programming-guide/game-framework/physics.md
+          - Graphics components: programming-guide/game-framework/graphics.md
+      - Graphics:
+          - Graphics core: programming-guide/graphics/core.md
+          - Renderer: programming-guide/graphics/renderer.md
+          - GPU-driven meshes: programming-guide/graphics/gpu-driven-rendering.md
+          - Lighting, shadows and transparency: programming-guide/graphics/lighting.md
+          - Materials and shaders: programming-guide/graphics/materials.md
+      - Tools:
+          - Scripting: programming-guide/scripting.md
+          - DevTools: programming-guide/devtools.md
+          - Editor: programming-guide/editor.md
+          - Command line: programming-guide/command-line.md
+          - Asset pipeline: programming-guide/assets.md
+  - API reference:
+      - api-reference/index.md
+      - Core: api-reference/core.md
+      - festd: api-reference/festd.md
+      - Framework: api-reference/framework.md
+      - GameFramework: api-reference/game-framework.md
+      - Graphics Core: api-reference/graphics-core.md
+      - Graphics: api-reference/graphics.md
+      - Scripting: api-reference/scripting.md
+      - DevTools: api-reference/devtools.md
+      - Editor: api-reference/editor.md
+      - FerrumCli: api-reference/cli.md
+      - FerrumCliTools: api-reference/cli-tools.md
+      - AssetBuilder: api-reference/asset-builder.md
+      - Coverage: api-reference/coverage.md

@@ -9,6 +9,7 @@ namespace FE
     //! @brief A universally unique identifier.
     struct Uuid final
     {
+        //! @brief Specifies the text representation of a UUID.
         enum class FormatFlags : uint32_t
         {
             //! @brief Compact UUID form: hexadecimal digits only, e.g. `0123456789abcdef0123456789abcdef`
@@ -54,6 +55,7 @@ namespace FE
             festd::copy(bytes.begin(), bytes.end(), m_bytes);
         }
 
+        //! @brief Get the pointer to the bytes.
         [[nodiscard]] uint8_t* data()
         {
             return m_bytes;
@@ -64,16 +66,19 @@ namespace FE
             return m_bytes;
         }
 
+        //! @brief Get the size in bytes, always 16.
         [[nodiscard]] size_t size() const
         {
             return sizeof(m_simdVector);
         }
 
+        //! @brief Check if all bytes are zero.
         [[nodiscard]] bool IsZero() const
         {
             return _mm_movemask_epi8(_mm_cmpeq_epi8(m_simdVector, _mm_setzero_si128())) == 0xffff;
         }
 
+        //! @brief Check if the UUID is not null.
         [[nodiscard]] bool IsValid() const
         {
             return !IsZero();
@@ -84,22 +89,33 @@ namespace FE
         //! @brief Generate a version-4 UUID using the platform random source. Returns null if the source fails.
         [[nodiscard]] static Uuid Random();
 
+        //! @brief Load the bytes from memory.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Uuid FE_VECTORCALL LoadUnaligned(const void* values)
         {
             return Uuid{ _mm_loadu_si128(static_cast<const __m128i*>(values)) };
         }
 
+        //! @brief Load the bytes from memory aligned by 16 bytes.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Uuid FE_VECTORCALL LoadAligned(const void* values)
         {
             FE_AssertDebug((reinterpret_cast<uintptr_t>(values) & 15) == 0);
             return Uuid{ _mm_load_si128(static_cast<const __m128i*>(values)) };
         }
 
+        //! @brief Parse a string with or without hyphens and braces. The format is detected from the length of the string.
+        //!
+        //! @return The parsed value or Uuid::kNull if the string is not a valid UUID.
         static Uuid FE_VECTORCALL Parse(festd::ascii_view string);
 
+        //! @brief Parse a string in a known format.
+        //!
+        //! @return The parsed value or Uuid::kNull if the string contains invalid digits.
         template<FormatFlags TFormat>
         static Uuid FE_VECTORCALL Parse(festd::ascii_view string);
 
+        //! @brief Compare two values.
+        //!
+        //! @return A negative number if `lhs` is ordered before `rhs`, a positive one if it is after and zero if they are equal.
         FE_FORCE_INLINE static int32_t FE_VECTORCALL Compare(const Uuid lhs, const Uuid rhs)
         {
             const __m128i kShuffle = _mm_setr_epi8(3, 2, 1, 0, 5, 4, 7, 6, 9, 8, 15, 14, 13, 12, 11, 10);

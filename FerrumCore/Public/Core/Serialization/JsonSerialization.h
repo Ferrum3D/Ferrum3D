@@ -3,6 +3,7 @@
 
 namespace FE::Serialization
 {
+    //! @brief A text format for files edited by people. Tolerates changes of the schema like the tagged binary one.
     struct JsonFormat final : public SerializationFormat
     {
         JsonFormat();

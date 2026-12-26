@@ -9,6 +9,7 @@
 #if FE_CODEGEN
 #    define FE_CODEGEN_ATTRIBUTE(value) __attribute__((annotate(value)))
 #else
+//! @brief Attach a string to a declaration that is only visible to the code generator.
 #    define FE_CODEGEN_ATTRIBUTE(value)
 #endif
 
@@ -17,10 +18,18 @@
 #elif FE_CODEGEN
 #    define FE_META(...) FE_CODEGEN_ATTRIBUTE(#__VA_ARGS__)
 #else
+//! @brief Attach attributes to a type or a field.
+//!
+//! The arguments are constant expressions of types derived from Rtti::MetaAttributeBase, combine several ones with `+`:
+//! `FE_META(Rtti::DisplayName("Mass") + Editor::Tooltip("In kilograms"))`. Run `scripts/codegen.py` after changing them.
+//!
+//! See @guide{programming-guide/core/reflection,Reflection}.
 #    define FE_META(...)
 #endif
 
+//! @brief Set the display name of an enum value.
 #define FE_ENUMNAME(name) FE_CODEGEN_ATTRIBUTE("EnumName:" name)
+//! @brief Exclude a field from generated serialization.
 #define FE_SKIP_SERIALIZING FE_CODEGEN_ATTRIBUTE("SkipSerializing")
 
 
@@ -29,6 +38,7 @@ namespace FE::Rtti
     using TypeID = Uuid;
 
 
+    //! @brief Base of the types used as attributes in FE_META.
     struct MetaAttributeBase
     {
 #if __INTELLISENSE__ || __JETBRAINS_IDE__ || _CLANGD
@@ -40,6 +50,7 @@ namespace FE::Rtti
     };
 
 
+    //! @brief Attribute that sets the name shown in the editor.
     struct DisplayName final : public MetaAttributeBase
     {
         constexpr explicit DisplayName(const festd::ascii_view name)
@@ -51,6 +62,7 @@ namespace FE::Rtti
     };
 
 
+    //! @brief Attribute that hides a type or a field in the editor.
     struct Hidden final : public MetaAttributeBase
     {
     };
@@ -206,6 +218,9 @@ public:                                                                         
 #define FE_RTTI_Reflect(...)                                                                                                     \
     FE_RTTI_REFLECT_SELECT(_0 __VA_OPT__(, ) __VA_ARGS__, FE_RTTI_Reflect_2, FE_RTTI_Reflect_1, FE_RTTI_Reflect_0)(__VA_ARGS__)
 
+    //! @brief Get the reflected type of `T`.
+    //!
+    //! The type must have generated reflection, use Rtti::ResolveType for other types.
     template<class T, std::enable_if_t<Internal::kIsRTTIDefined<T>, bool> = true>
     const Type& GetType()
     {
@@ -216,6 +231,7 @@ public:                                                                         
     const Type& GetType() = delete;
 
 
+    //! @brief Get the identifier of a reflected type or TypeID::kNull if the type is not reflected.
     template<class T>
     FE_FORCE_INLINE TypeID GetTypeID()
     {
@@ -233,6 +249,7 @@ public:                                                                         
     //! reference is created.
     struct TypeReference final
     {
+        //! @brief Create a reference to the type `T`.
         template<class T>
         [[nodiscard]] static constexpr TypeReference Of()
         {
@@ -241,11 +258,13 @@ public:                                                                         
             return result;
         }
 
+        //! @brief Get the identifier of the type.
         [[nodiscard]] TypeID Get() const
         {
             return m_getTypeID ? m_getTypeID() : TypeID::kNull;
         }
 
+        //! @brief Check if the reference is set.
         [[nodiscard]] constexpr bool IsValid() const
         {
             return m_getTypeID != nullptr;
@@ -310,6 +329,10 @@ namespace FE::Serialization
 } // namespace FE::Serialization
 
 
+//! @brief Generate serialization functions, the schema hash and the version for the reflected fields of a type.
+//!
+//! Place it in the type next to the reflection macro and run `scripts/codegen.py`. Fields marked with FE_SKIP_SERIALIZING are
+//! skipped.
 #define FE_RTTI_Serialize()                                                                                                      \
 public:                                                                                                                          \
     FE::Serialization::ResultCode Serialize(FE::Serialization::SerializationContext& context) const;                             \

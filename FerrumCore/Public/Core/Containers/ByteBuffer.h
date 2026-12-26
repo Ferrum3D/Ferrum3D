@@ -97,6 +97,7 @@ namespace FE
             }
         }
 
+        //! @brief Get the pointer to the first byte or nullptr if the buffer is empty.
         [[nodiscard]] std::byte* data()
         {
             return m_begin;
@@ -107,11 +108,13 @@ namespace FE
             return m_begin;
         }
 
+        //! @brief Get the size of the buffer in bytes.
         [[nodiscard]] uint32_t size() const
         {
             return static_cast<uint32_t>(m_end - m_begin);
         }
 
+        //! @brief Free the memory.
         void clear()
         {
             Deallocate();

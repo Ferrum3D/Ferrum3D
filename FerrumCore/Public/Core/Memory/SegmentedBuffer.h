@@ -11,6 +11,7 @@ namespace FE::Memory
     //! Use SegmentedBufferBuilder or SegmentedBufferManualBuilder to create a SegmentedBuffer.
     struct SegmentedBuffer final
     {
+        //! @brief Make the buffer empty without freeing memory.
         void Init()
         {
             m_allocator = nullptr;
@@ -18,6 +19,7 @@ namespace FE::Memory
             m_segmentCount = 0;
         }
 
+        //! @brief Free the memory and make the buffer empty.
         void Free()
         {
             if (m_segments != nullptr)
@@ -33,6 +35,7 @@ namespace FE::Memory
             Init();
         }
 
+        //! @brief The header of a segment. The data follows it.
         struct alignas(kDefaultAlignment) Segment final
         {
             uint32_t m_size = 0;             //!< The number of bytes written to this segment.
@@ -42,6 +45,10 @@ namespace FE::Memory
 
         static_assert(sizeof(Segment) == kDefaultAlignment);
 
+        //! @brief Create a buffer that takes ownership of the segments.
+        //!
+        //! @param allocator The allocator the segments were allocated with.
+        //! @param segments  The segments of the buffer.
         static SegmentedBuffer Create(std::pmr::memory_resource* allocator, const festd::span<Segment*> segments)
         {
             SegmentedBuffer buffer;
@@ -75,6 +82,7 @@ namespace FE::Memory
     };
 
 
+    //! @brief Builds a SegmentedBuffer out of segments with explicitly specified sizes.
     struct SegmentedBufferManualBuilder final
     {
         explicit SegmentedBufferManualBuilder(std::pmr::memory_resource* allocator)
@@ -91,6 +99,9 @@ namespace FE::Memory
         SegmentedBufferManualBuilder& operator=(const SegmentedBufferManualBuilder&) = delete;
         SegmentedBufferManualBuilder& operator=(SegmentedBufferManualBuilder&&) = delete;
 
+        //! @brief Add a segment.
+        //!
+        //! @return The memory of the segment, `size` bytes to be filled by the caller.
         std::byte* AllocateSegment(const uint32_t size)
         {
             const uint32_t allocationSize = size + sizeof(SegmentedBuffer::Segment);
@@ -101,11 +112,13 @@ namespace FE::Memory
             return reinterpret_cast<std::byte*>(segment + 1);
         }
 
+        //! @brief Get the segments added so far.
         [[nodiscard]] festd::span<SegmentedBuffer::Segment* const> GetSegments() const
         {
             return { m_segments.data(), m_segments.size() };
         }
 
+        //! @brief Create the buffer. Must be called, otherwise the segments are leaked.
         SegmentedBuffer Build()
         {
             const SegmentedBuffer buffer = SegmentedBuffer::Create(m_buffer.m_allocator, m_segments);
@@ -120,6 +133,7 @@ namespace FE::Memory
     };
 
 
+    //! @brief Builds a SegmentedBuffer by appending data and adding segments of a fixed capacity when necessary.
     struct SegmentedBufferBuilder final
     {
         explicit SegmentedBufferBuilder(std::pmr::memory_resource* allocator, const uint32_t segmentCapacity)
@@ -139,6 +153,9 @@ namespace FE::Memory
         SegmentedBufferBuilder& operator=(const SegmentedBufferBuilder&) = delete;
         SegmentedBufferBuilder& operator=(SegmentedBufferBuilder&&) = delete;
 
+        //! @brief Append bytes to the buffer. They are always stored in a single segment.
+        //!
+        //! @return The address of the copied data.
         void* WriteBytes(const void* data, const uint32_t size)
         {
             void* ptr = Allocate(size, 1);
@@ -146,6 +163,7 @@ namespace FE::Memory
             return ptr;
         }
 
+        //! @brief Append uninitialized memory to the buffer. The size must not exceed the capacity of a segment.
         void* Allocate(const size_t byteSize, const size_t byteAlignment)
         {
             const uint32_t size = static_cast<uint32_t>(byteSize);
@@ -169,6 +187,9 @@ namespace FE::Memory
             return nullptr;
         }
 
+        //! @brief Create the buffer. The memory can be reallocated to the size of the written data.
+        //!
+        //! @param allocator The allocator for the reallocated memory or nullptr to use the current one.
         SegmentedBuffer ShrinkAndBuild(std::pmr::memory_resource* allocator = nullptr)
         {
             if (!m_segments.empty())
@@ -190,6 +211,7 @@ namespace FE::Memory
             return Build();
         }
 
+        //! @brief Create the buffer. Must be called, otherwise the segments are leaked.
         SegmentedBuffer Build()
         {
             const SegmentedBuffer buffer = SegmentedBuffer::Create(m_buffer.m_allocator, m_segments);
@@ -220,6 +242,9 @@ namespace FE::Memory
     };
 
 
+    //! @brief Reads data from a SegmentedBuffer sequentially.
+    //!
+    //! Read the data with the same sizes and alignments it was written with, since a value is never split between segments.
     struct SegmentedBufferReader final
     {
         explicit SegmentedBufferReader(const SegmentedBuffer& buffer)
@@ -227,6 +252,9 @@ namespace FE::Memory
         {
         }
 
+        //! @brief Copy bytes and advance the position.
+        //!
+        //! @return False if there is no data left.
         [[nodiscard]] bool ReadBytes(void* data, const uint32_t size, const uint32_t alignment = 1)
         {
             if (!FindNextPosition(size, alignment, m_segmentIndex, m_segmentOffset))
@@ -238,6 +266,9 @@ namespace FE::Memory
             return true;
         }
 
+        //! @brief Advance the position.
+        //!
+        //! @return False if there is no data left.
         [[nodiscard]] bool SkipBytes(const uint32_t size, const uint32_t alignment = 1)
         {
             if (!FindNextPosition(size, alignment, m_segmentIndex, m_segmentOffset))
@@ -247,6 +278,9 @@ namespace FE::Memory
             return true;
         }
 
+        //! @brief Copy bytes without changing the position.
+        //!
+        //! @return False if there is no data left.
         [[nodiscard]] bool ReadBytesNoConsume(void* data, const uint32_t size, const uint32_t alignment = 1) const
         {
             uint32_t segmentIndex = m_segmentIndex;
@@ -259,12 +293,18 @@ namespace FE::Memory
             return true;
         }
 
+        //! @brief Read a value written without alignment and advance the position.
+        //!
+        //! @return False if there is no data left.
         template<class T>
         [[nodiscard]] bool Read(T& value)
         {
             return ReadBytes(&value, sizeof(T));
         }
 
+        //! @brief Read a value written without alignment and keep the position.
+        //!
+        //! @return False if there is no data left.
         template<class T>
         [[nodiscard]] bool ReadNoConsume(T& value) const
         {

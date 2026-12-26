@@ -5,6 +5,9 @@
 
 namespace FE::IO
 {
+    //! @brief A buffered synchronous file stream.
+    //!
+    //! Use the asynchronous API (IO::Async::Read) to load data in jobs.
     struct FileStream final : public BufferedStream
     {
         FE_RTTI("25BF9144-CF17-4085-B0D4-F269D5F7CCB7");
@@ -25,11 +28,21 @@ namespace FE::IO
             Close();
         }
 
+        //! @brief Open a standard stream of the process.
         [[nodiscard]] static Rc<FileStream> Open(StandardDescriptor standardDescriptor,
                                                  std::pmr::memory_resource* bufferAllocator = nullptr);
+
+        //! @brief Open a file.
+        //!
+        //! @param fileName        The path of the file.
+        //! @param openMode        The mode to open the file with.
+        //! @param bufferAllocator The allocator of the write buffer or nullptr to use the default one.
+        //!
+        //! @return The stream or the error code.
         [[nodiscard]] static festd::expected<Rc<FileStream>, ResultCode> Open(
             festd::string_view fileName, OpenMode openMode, std::pmr::memory_resource* bufferAllocator = nullptr);
 
+        //! @brief Open a standard stream using an existing object.
         void OpenInPlace(StandardDescriptor standardDescriptor);
 
         [[nodiscard]] bool SeekAllowed() const override;

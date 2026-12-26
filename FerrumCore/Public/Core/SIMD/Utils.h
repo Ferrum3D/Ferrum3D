@@ -5,6 +5,7 @@
 
 namespace FE::Simd
 {
+    //! @brief Calculate the dot product of two four-component vectors. The result is in the first lane.
     FE_FORCE_INLINE FE_NO_SECURITY_COOKIE __m128 FE_VECTORCALL DotProduct(const __m128 lhs, const __m128 rhs)
     {
         const __m128 mul = _mm_mul_ps(lhs, rhs);
@@ -30,6 +31,7 @@ namespace FE::Simd
         } // namespace Constants
 
 
+        //! @brief Replace a lane of a vector.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE __m256 FE_VECTORCALL InsertLane(const __m256 vector, const float value,
                                                                               const int32_t index)
         {
@@ -39,6 +41,7 @@ namespace FE::Simd
         }
 
 
+        //! @brief Get the value of a lane.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE float FE_VECTORCALL ExtractLane(const __m256 vector, const int32_t index)
         {
             const __m256 shuffled = _mm256_permutevar8x32_ps(vector, _mm256_set1_epi32(index));
@@ -80,6 +83,7 @@ namespace FE::Simd
         } // namespace Constants
 
 
+        //! @brief Select components of two vectors: from `rhs` where the bit of the mask is set and from `lhs` otherwise.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE __m128 FE_VECTORCALL Blend(const __m128 lhs, const __m128 rhs, const uint32_t mask)
         {
             const __m128i laneBits = _mm_setr_epi32(1, 2, 4, 8);

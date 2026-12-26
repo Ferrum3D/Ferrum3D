@@ -16,6 +16,7 @@ namespace FE::Editor
     };
 
 
+    //! @brief Draw the only visible field of a struct in a nested node. See Inline.
     struct NoInline final : public Rtti::MetaAttributeBase
     {
     };
@@ -113,6 +114,7 @@ namespace FE::Editor
     };
 
 
+    //! @brief The text shown when the cursor is over a value or a type in the editor.
     struct Tooltip final : public Rtti::MetaAttributeBase
     {
         constexpr explicit Tooltip(const festd::ascii_view text)

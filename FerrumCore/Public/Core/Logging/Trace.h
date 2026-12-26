@@ -13,6 +13,7 @@ namespace FE::Trace::Internal
 } // namespace FE::Trace::Internal
 
 
+//! @brief Check a condition in every build configuration and format the message with Fmt::Format on failure.
 #define FE_AssertMsg(expression, ...)                                                                                            \
     do                                                                                                                           \
     {                                                                                                                            \
@@ -26,6 +27,7 @@ namespace FE::Trace::Internal
 
 
 #if FE_DEBUG
+//! @brief Same as FE_AssertMsg in debug builds, does nothing in other builds.
 #    define FE_AssertMsgDebug(expression, ...) FE_AssertMsg(expression, __VA_ARGS__)
 #else
 #    define FE_AssertMsgDebug(expression, ...)                                                                                   \

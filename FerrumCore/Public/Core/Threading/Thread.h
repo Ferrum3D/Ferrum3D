@@ -7,6 +7,7 @@ namespace FE::Threading
     typedef void (*ThreadFunction)(uintptr_t);
 
 
+    //! @brief The priority of a thread relative to other threads of the process.
     enum class Priority : int32_t
     {
         kLowest = -2,
@@ -18,6 +19,7 @@ namespace FE::Threading
 
 
 #if FE_PLATFORM_WINDOWS
+    //! @brief The parameters a thread was created with, its operating system handle and identifier.
     struct NativeThreadData final
     {
         uint32_t m_id;
@@ -31,38 +33,58 @@ namespace FE::Threading
 #endif
 
 
+    //! @brief A handle to a thread created with CreateThread.
     struct ThreadHandle final : public TypedHandle<ThreadHandle, uint64_t, 0>
     {
     };
 
 
+    //! @brief Create a thread. Prefer jobs, dedicated threads are for code that blocks.
+    //!
+    //! @param name         The name shown in debuggers and profilers.
+    //! @param startRoutine The function to execute.
+    //! @param pUserData    The value passed to the function.
+    //! @param priority     The priority of the thread.
+    //! @param stackSize    The size of the stack in bytes or zero for the default size.
+    //!
+    //! @return The handle, release it with CloseThread.
     ThreadHandle CreateThread(festd::string_view name, ThreadFunction startRoutine, uintptr_t pUserData = 0,
                               Priority priority = Priority::kNormal, size_t stackSize = 0);
+
+    //! @brief Wait for a thread to exit and release its handle.
     void CloseThread(ThreadHandle& thread);
 
+    //! @brief Block the current thread for at least the given time. Never use it in jobs.
     void Sleep(uint32_t milliseconds);
 
+    //! @brief Get the operating system identifier of the current thread.
     uint64_t GetCurrentThreadID();
+
+    //! @brief Get the identifier of the main thread, i.e. the one that initialized Core.
     uint64_t GetMainThreadID();
 
+    //! @brief Check if the current thread is the main thread.
     inline bool IsMainThread()
     {
         return GetCurrentThreadID() == GetMainThreadID();
     }
 
 
+    //! @brief Get the operating system handle and identifier of a thread.
     inline const NativeThreadData& GetNativeThreadData(const ThreadHandle threadHandle)
     {
         return *reinterpret_cast<const NativeThreadData*>(threadHandle.m_value);
     }
 
 
+    //! @brief Get the operating system identifier of a thread.
     inline uint64_t GetThreadID(const ThreadHandle threadHandle)
     {
         return GetNativeThreadData(threadHandle).m_id;
     }
 
 
+    //! @brief A thread that executes a functor. Joins the thread in the destructor.
     struct Thread final
     {
         Thread() = default;
@@ -103,6 +125,12 @@ namespace FE::Threading
             Start(name, std::forward<TFunc>(func), priority, stackSize);
         }
 
+        //! @brief Start the thread.
+        //!
+        //! @param name      The name shown in debuggers and profilers.
+        //! @param func      The function to execute.
+        //! @param priority  The priority of the thread.
+        //! @param stackSize The size of the stack in bytes or zero for the default size.
         template<class TFunc>
         void Start(const festd::string_view name, TFunc&& func, const Priority priority = Priority::kNormal,
                    const size_t stackSize = 0)
@@ -115,6 +143,7 @@ namespace FE::Threading
             m_handle = CreateThread(name, &Thread::Trampoline<TFunc>, reinterpret_cast<uintptr_t>(this), priority, stackSize);
         }
 
+        //! @brief Wait for the thread to exit.
         void Join()
         {
             if (m_handle.IsValid())
@@ -129,6 +158,7 @@ namespace FE::Threading
             }
         }
 
+        //! @brief Check if the thread was started and not joined yet.
         [[nodiscard]] bool Joinable() const
         {
             return m_handle.IsValid();

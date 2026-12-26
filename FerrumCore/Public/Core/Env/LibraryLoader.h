@@ -5,23 +5,38 @@ namespace FE
 {
     namespace Platform
     {
+        //! @brief A handle to a loaded dynamic library.
         struct ModuleHandle : TypedHandle<ModuleHandle, uintptr_t, 0>
         {
         };
 
 
+        //! @brief Load a dynamic library.
+        //!
+        //! @return The handle of the library, invalid if it could not be loaded.
         ModuleHandle LoadModule(festd::string_view fullPath);
+
+        //! @brief Unload a dynamic library.
+        //!
+        //! @return True if the library was unloaded.
         bool UnloadModule(ModuleHandle moduleHandle);
 
+        //! @brief Find an exported symbol of a dynamic library.
+        //!
+        //! @return The address of the symbol or nullptr if there is none.
         void* FindModuleSymbol(ModuleHandle moduleHandle, const char* symbolName);
     } // namespace Platform
 
 
+    //! @brief Loads a dynamic library and unloads it in the destructor.
     struct LibraryLoader final
     {
         LibraryLoader() = default;
         LibraryLoader(festd::string_view libraryName);
 
+        //! @brief Load a library. Must not be called when a library is already loaded.
+        //!
+        //! @return False if the library could not be loaded.
         bool Load(const festd::string_view libraryName)
         {
             m_handle = Platform::LoadModule(libraryName);
@@ -44,6 +59,7 @@ namespace FE
             return *this;
         }
 
+        //! @brief Get the handle of the loaded library.
         Platform::ModuleHandle GetHandle() const
         {
             return m_handle;
@@ -54,6 +70,9 @@ namespace FE
             Release();
         }
 
+        //! @brief Find an exported function and cast it to the function pointer type `T`.
+        //!
+        //! @return The function or nullptr if there is none.
         template<class T>
         [[nodiscard]] T FindFunction(const char* functionName) const
         {

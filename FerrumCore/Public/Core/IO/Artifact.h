@@ -168,7 +168,7 @@ namespace FE::IO
         //! @brief True if the catalog has metadata for the asset; catalogs need not contain every asset an application knows.
         [[nodiscard]] static bool IsCataloged(AssetID assetID);
 
-        //! @brief Metadata location of an asset in a catalog: artifacts/metadata/<platform>/<2>/<2>/<asset-id>.meta.
+        //! @brief Metadata location of an asset in a catalog: `artifacts/metadata/<platform>/<2>/<2>/<asset-id>.meta`.
         [[nodiscard]] static Path GetMetaPath(festd::string_view catalogRoot, AssetID assetID);
 
         //! @brief Data location of an artifact in a catalog: artifacts/data/<2>/<2>/<artifact-id>.bin.

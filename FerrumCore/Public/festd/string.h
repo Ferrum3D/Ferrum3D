@@ -1361,6 +1361,7 @@ namespace FE::festd
 
 namespace FE
 {
+    //! @brief A string type that supports reserving memory and appending codepoints.
     template<class T>
     concept AppendableString = requires(T& t, const uint32_t size, const int32_t codepoint) {
         { t.reserve(size) } -> std::same_as<void>;
@@ -1394,6 +1395,7 @@ namespace FE
         }
 
 
+        //! @brief Convert a UTF-8 string to lowercase and return it as a string of type `TOutput`.
         template<AppendableString TOutput>
         TOutput ToLower(const festd::string_view input)
         {
@@ -1406,6 +1408,7 @@ namespace FE
         }
 
 
+        //! @brief Convert a UTF-8 string to uppercase and return it as a string of type `TOutput`.
         template<AppendableString TOutput>
         TOutput ToUpper(const festd::string_view input)
         {

@@ -73,11 +73,18 @@ namespace FE
 #define FE_Assert_1(expression) FE_Assert_Impl(expression, "Assertion Failed: " #expression)
 #define FE_Assert_2(expression, message) FE_Assert_Impl(expression, "Assertion Failed: " #expression " (" message ")")
 
+//! @brief Check a condition in every build configuration, with an optional string literal as the message.
+//!
+//! Usage: `FE_Assert(expression)` or `FE_Assert(expression, "message")`. The expression is always evaluated. Use FE_AssertMsg to
+//! format the message and FE_AssertDebug for checks that are too expensive for release builds.
 #define FE_Assert(...) FE_MACRO_SPECIALIZE(FE_Assert, __VA_ARGS__)
+//! @brief Same as FE_Assert. Use it to show that the expression has side effects the program relies on.
 #define FE_Verify(...) FE_MACRO_SPECIALIZE(FE_Assert, __VA_ARGS__)
 
 #if FE_DEBUG
+//! @brief Check a condition in debug builds only. The expression is not evaluated in other builds.
 #    define FE_AssertDebug(...) FE_Assert(__VA_ARGS__)
+//! @brief Check a condition in debug builds only. The expression is still evaluated in other builds.
 #    define FE_VerifyDebug(...) FE_Verify(__VA_ARGS__)
 #else
 #    define FE_AssertDebug(...)                                                                                                  \

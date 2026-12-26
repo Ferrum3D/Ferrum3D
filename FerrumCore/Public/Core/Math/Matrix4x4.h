@@ -22,6 +22,12 @@ namespace FE
         extern const float kIdentity4Values[16];
     } // namespace Internal
 
+    //! @brief A row-major 4x4 matrix.
+    //!
+    //! Vectors are rows multiplied from the left: `vector * matrix`, so `A * B` applies `A` first. The translation is stored in
+    //! the last row.
+    //!
+    //! See @guide{programming-guide/core/math,Math}.
     struct Matrix4x4 final
     {
         union
@@ -39,7 +45,11 @@ namespace FE
         };
 
         FE_RTTI_Reflect("E9BB71CE-A3B2-4E7D-AA6F-E1BAB71605BA");
+
+        //! @brief Write the value to a serialization context.
         static Serialization::ResultCode Serialize(Serialization::SerializationContext& context, const Matrix4x4& value);
+
+        //! @brief Read the value from a serialization context.
         static Serialization::ResultCode Deserialize(Serialization::DeserializationContext& context, Matrix4x4& value);
 
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Matrix4x4() = default;
@@ -49,6 +59,7 @@ namespace FE
         {
         }
 
+        //! @brief Get the pointer to 16 values stored row by row.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE float* FE_VECTORCALL RowMajorData()
         {
             return m_values;
@@ -64,6 +75,7 @@ namespace FE
             return m_rows[index];
         }
 
+        //! @brief Create a matrix from its rows.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Matrix4x4 FE_VECTORCALL FromRows(const Vector4 row0, const Vector4 row1,
                                                                                       const Vector4 row2, const Vector4 row3)
         {
@@ -75,6 +87,7 @@ namespace FE
             return result;
         }
 
+        //! @brief Create a matrix from its columns.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Matrix4x4 FE_VECTORCALL FromColumns(const Vector4 column0,
                                                                                          const Vector4 column1,
                                                                                          const Vector4 column2,
@@ -89,6 +102,7 @@ namespace FE
             return result;
         }
 
+        //! @brief Load 16 values stored row by row.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Matrix4x4 FE_VECTORCALL LoadUnaligned(const float* values)
         {
             Matrix4x4 result;
@@ -99,6 +113,7 @@ namespace FE
             return result;
         }
 
+        //! @brief Load 16 values stored row by row from aligned memory.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Matrix4x4 FE_VECTORCALL LoadAligned(const float* values)
         {
             FE_AssertDebug((reinterpret_cast<uintptr_t>(values) & 15) == 0);
@@ -111,6 +126,7 @@ namespace FE
             return result;
         }
 
+        //! @brief Create a rotation around the X axis. The angle is in radians.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Matrix4x4 FE_VECTORCALL RotationX(const float angle)
         {
             const float sin = Math::Sin(angle);
@@ -124,6 +140,7 @@ namespace FE
             return result;
         }
 
+        //! @brief Create a rotation around the Y axis. The angle is in radians.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Matrix4x4 FE_VECTORCALL RotationY(const float angle)
         {
             const float sin = Math::Sin(angle);
@@ -137,6 +154,7 @@ namespace FE
             return result;
         }
 
+        //! @brief Create a rotation around the Z axis. The angle is in radians.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Matrix4x4 FE_VECTORCALL RotationZ(const float angle)
         {
             const float sin = Math::Sin(angle);
@@ -150,6 +168,7 @@ namespace FE
             return result;
         }
 
+        //! @brief Create a rotation from a unit quaternion.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Matrix4x4 FE_VECTORCALL Rotation(const Quaternion quat)
         {
             //
@@ -198,6 +217,7 @@ namespace FE
             return result;
         }
 
+        //! @brief Create a non-uniform scale.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Matrix4x4 FE_VECTORCALL Scale(const Vector3 scale)
         {
             const __m128 zero = _mm_setzero_ps();
@@ -210,6 +230,7 @@ namespace FE
             return result;
         }
 
+        //! @brief Create a translation.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Matrix4x4 FE_VECTORCALL Translation(const Vector3 translation)
         {
             Matrix4x4 result;
@@ -220,6 +241,11 @@ namespace FE
             return result;
         }
 
+        //! @brief Create a view matrix of a camera. The camera looks along the positive Z axis of its space.
+        //!
+        //! @param position The position of the camera.
+        //! @param target   The point the camera looks at.
+        //! @param up       The up direction, must not be parallel to the view direction.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Matrix4x4 FE_VECTORCALL LookAt(const Vector3 position, const Vector3 target,
                                                                                     const Vector3 up)
         {
@@ -248,6 +274,12 @@ namespace FE
             return result;
         }
 
+        //! @brief Create a reverse-Z perspective projection: the near plane has the depth of 1 and the far plane of 0.
+        //!
+        //! @param fovY        The vertical field of view in radians.
+        //! @param aspectRatio The width of the viewport divided by its height.
+        //! @param near        The distance to the near plane.
+        //! @param far         The distance to the far plane.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static Matrix4x4 FE_VECTORCALL Projection(const float fovY, const float aspectRatio,
                                                                                         const float near, const float far)
         {
@@ -447,6 +479,7 @@ namespace FE
 
     namespace Math
     {
+        //! @brief Swap the rows and the columns of a matrix.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Matrix4x4 FE_VECTORCALL Transpose(const Matrix4x4& matrix)
         {
             Matrix4x4 result;
@@ -459,16 +492,29 @@ namespace FE
         }
 
 
+        //! @brief Invert an affine transform. The last column must be (0, 0, 0, 1).
         FE_NO_SECURITY_COOKIE Matrix4x4 FE_VECTORCALL InvertTransform(const Matrix4x4& matrix);
 
+        //! @brief Invert an arbitrary matrix. The matrix must not be singular.
         FE_NO_SECURITY_COOKIE Matrix4x4 FE_VECTORCALL Invert(const Matrix4x4& matrix);
 
+        //! @brief Split an affine transform into its components.
+        //!
+        //! @param matrix      The matrix to decompose.
+        //! @param translation The translation of the transform.
+        //! @param rotation    The rotation of the transform.
+        //! @param scale       The scale of the transform along each axis.
+        //! @param shear       The shear of the transform.
+        //!
+        //! @return False if the matrix can't be decomposed, e.g. if it has a zero scale.
         FE_NO_SECURITY_COOKIE bool FE_VECTORCALL DecomposeTransform(const Matrix4x4& matrix, Vector3& translation,
                                                                     Quaternion& rotation, Vector3& scale, Vector3& shear);
 
+        //! @brief Get the rotation of a transform without scale and shear.
         FE_NO_SECURITY_COOKIE Quaternion FE_VECTORCALL ExtractRotation(const Matrix4x4& matrix);
 
 
+        //! @brief Get a column of a matrix.
         template<uint32_t TColumnIndex>
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector4 FE_VECTORCALL ExtractColumn(const Matrix4x4& matrix)
         {
@@ -481,6 +527,7 @@ namespace FE
         }
 
 
+        //! @brief Set a column of a matrix.
         template<uint32_t TColumnIndex>
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE void FE_VECTORCALL ReplaceColumn(Matrix4x4& matrix, const Vector4 column)
         {
@@ -492,6 +539,7 @@ namespace FE
         }
 
 
+        //! @brief Check if the difference between the components of two values is within an absolute epsilon.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE bool FE_VECTORCALL CmpEqual(Matrix4x4 lhs, Matrix4x4 rhs,
                                                                           float epsilon = Constants::kEpsilon)
         {

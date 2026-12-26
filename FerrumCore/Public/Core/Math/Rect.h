@@ -4,6 +4,7 @@
 
 namespace FE
 {
+    //! @brief A rectangle defined by its minimum (left, top) and maximum (right, bottom) corners.
     template<class T>
     struct RectBase final
     {
@@ -28,7 +29,10 @@ namespace FE
             };
         };
 
+        //! @brief Write the value to a serialization context.
         static Serialization::ResultCode Serialize(Serialization::SerializationContext& context, const RectBase& value);
+
+        //! @brief Read the value from a serialization context.
         static Serialization::ResultCode Deserialize(Serialization::DeserializationContext& context, RectBase& value);
 
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE RectBase() = default;
@@ -81,12 +85,14 @@ namespace FE
         {
         }
 
+        //! @brief Create a rectangle from its left top corner and dimensions.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE static RectBase FE_VECTORCALL FromPosAndSize(const Vector2Base<T> pos,
                                                                                            const Vector2Base<T> size)
         {
             return RectBase{ pos, pos + size };
         }
 
+        //! @brief Get the pointer to the components: left, top, right, bottom.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE T* Data()
         {
             return m_values;
@@ -97,21 +103,25 @@ namespace FE
             return m_values;
         }
 
+        //! @brief Get the dimensions of the rectangle.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector2Base<T> Size() const
         {
             return max - min;
         }
 
+        //! @brief Get the width of the rectangle.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE T Width() const
         {
             return right - left;
         }
 
+        //! @brief Get the height of the rectangle.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE T Height() const
         {
             return bottom - top;
         }
 
+        //! @brief Check that the minimum corner is not greater than the maximum one.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE bool IsValid() const
         {
             return left <= right && top <= bottom;
@@ -152,6 +162,7 @@ namespace FE
 
     namespace Math
     {
+        //! @brief Get the common part of two rectangles. The rectangles must overlap.
         template<class T>
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE RectBase<T> Intersect(const RectBase<T> lhs, const RectBase<T> rhs)
         {
@@ -166,6 +177,7 @@ namespace FE
         }
 
 
+        //! @brief Get the smallest rectangle that contains both rectangles.
         template<class T>
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE RectBase<T> FE_VECTORCALL Union(const RectBase<T> lhs, const RectBase<T> rhs)
         {
@@ -176,6 +188,7 @@ namespace FE
         }
 
 
+        //! @brief Move a rectangle.
         template<class T>
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE RectBase<T> FE_VECTORCALL Offset(const RectBase<T> rect,
                                                                                const Vector2Base<T> offset)
@@ -187,6 +200,7 @@ namespace FE
         }
 
 
+        //! @brief Move the maximum corner of a rectangle by a vector. The minimum corner does not change.
         template<class T>
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE RectBase<T> FE_VECTORCALL Inflate(const RectBase<T> rect,
                                                                                 const Vector2Base<T> offset)
@@ -197,6 +211,7 @@ namespace FE
         }
 
 
+        //! @brief Get the area of a rectangle.
         template<class T>
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE T FE_VECTORCALL Area(const RectBase<T> rect)
         {
@@ -205,6 +220,7 @@ namespace FE
         }
 
 
+        //! @brief Check if the difference between the components of two values is within an absolute epsilon.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE bool FE_VECTORCALL CmpEqual(const RectF lhs, const RectF rhs,
                                                                           const float epsilon = Constants::kEpsilon)
         {
@@ -215,6 +231,7 @@ namespace FE
         }
 
 
+        //! @brief Check if all coordinates of a rectangle are close to zero.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE bool FE_VECTORCALL IsEmpty(const RectF rect,
                                                                          const float epsilon = Constants::kEpsilon)
         {

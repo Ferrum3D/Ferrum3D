@@ -14,6 +14,7 @@ namespace FE::Rtti
     };
 
 
+    //! @brief Checks that Rtti::Shape is specialized for a type.
     template<class T>
     concept HasShape = requires(Type& type) { Shape<T>::Bind(type); };
 

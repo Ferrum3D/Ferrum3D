@@ -3,6 +3,10 @@
 
 namespace FE
 {
+    //! @brief A dynamic array that only takes 16 bytes.
+    //!
+    //! The capacity is always a power of two and the size is limited to 24 bits. Use it for arrays stored in large numbers inside
+    //! of other objects. Prefer `festd::vector` otherwise.
     template<class T>
     struct Pow2Array final
     {
@@ -24,36 +28,68 @@ namespace FE
         Pow2Array& operator=(const Pow2Array& other);
         Pow2Array& operator=(Pow2Array&& other) noexcept;
 
+        //! @brief Set the allocator. The array must not have any allocated memory.
         void set_allocator(std::pmr::memory_resource* allocator);
 
+        //! @brief Get the number of elements.
         [[nodiscard]] uint32_t size() const;
+
+        //! @brief Get the number of elements that fit in the allocated memory.
         [[nodiscard]] uint32_t capacity() const;
+
+        //! @brief Check if there are no elements.
         [[nodiscard]] bool empty() const;
 
+        //! @brief Get the pointer to the first element.
         [[nodiscard]] T* data();
         [[nodiscard]] const T* data() const;
 
         [[nodiscard]] T& operator[](uint32_t index);
         [[nodiscard]] const T& operator[](uint32_t index) const;
 
+        //! @brief Add an element without calling its constructor.
+        //!
+        //! @return The memory to construct the element in.
         void* push_back_uninitialized();
+
+        //! @brief Add an element to the end of the array.
         void push_back(const T& value);
         void push_back(T&& value);
 
+        //! @brief Remove the last element.
         void pop_back();
 
+        //! @brief Destroy all elements and keep the memory.
         void clear();
+
+        //! @brief Reduce the capacity to the smallest power of two that fits the elements. Frees the memory if the array is
+        //! empty.
         void shrink_to_fit();
+
+        //! @brief Make the array empty without destroying the elements or freeing the memory.
+        //!
+        //! Only use it when the memory is released together with the allocator, e.g. with a linear one.
         void reset_loose_memory();
 
+        //! @brief Remove an element by replacing it with the last one. Does not preserve the order.
+        //!
+        //! @return The iterator to the element that took the place of the removed one.
         iterator erase_unsorted(const_iterator it);
 
+        //! @brief Change the number of elements. New elements are copies of `value`.
         void resize(uint32_t size, const T& value = T());
+
+        //! @brief Change the number of elements without calling constructors or destructors.
         void resize_uninitialized(uint32_t size);
+
+        //! @brief Allocate memory for at least the given number of elements.
         void reserve(uint32_t newCapacity);
 
+        //! @brief Get the iterator to the first element.
         [[nodiscard]] iterator begin();
         [[nodiscard]] const_iterator begin() const;
+
+        //! @brief Get the iterator to the element following the last one.
         [[nodiscard]] iterator end();
         [[nodiscard]] const_iterator end() const;
 

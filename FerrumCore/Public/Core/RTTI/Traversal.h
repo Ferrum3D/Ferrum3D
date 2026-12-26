@@ -7,6 +7,7 @@ namespace FE::Rtti
     //! One step from a value to a value nested in it.
     struct PathStep final
     {
+        //! @brief Specifies how a value was reached from its parent.
         enum class Kind : uint8_t
         {
             //! Index into Type::m_baseTypes.
@@ -32,6 +33,7 @@ namespace FE::Rtti
     using ValuePath = festd::inline_vector<PathStep, 8>;
 
 
+    //! @brief A pointer to a value together with its type.
     struct ValueRef final
     {
         const Type* m_type = nullptr;
@@ -56,14 +58,16 @@ namespace FE::Rtti
     ValueRef ResolvePath(const Type& type, void* value, festd::span<const PathStep> path);
 
 
+    //! @brief Specifies how to continue after visiting a value.
     enum class VisitResult : uint8_t
     {
-        kContinue,
-        kSkipChildren,
-        kStop,
+        kContinue,     //!< Visit the children of the value.
+        kSkipChildren, //!< Continue with the next value that is not a child of this one.
+        kStop,         //!< Finish the traversal.
     };
 
 
+    //! @brief Options of the traversal.
     enum class VisitFlags : uint32_t
     {
         kNone = 0,
@@ -74,6 +78,7 @@ namespace FE::Rtti
     FE_ENUM_OPERATORS(VisitFlags);
 
 
+    //! @brief The value passed to the callback of a traversal.
     struct VisitNode final
     {
         const Type& m_type;

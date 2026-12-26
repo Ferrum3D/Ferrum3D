@@ -5,6 +5,7 @@
 
 namespace FE
 {
+    //! @brief An oriented bounding box defined by its center, half extents and rotation.
     struct Obb final
     {
         Vector3 center;
@@ -45,26 +46,31 @@ namespace FE
         {
         }
 
+        //! @brief Get the dimensions of the box.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3 FE_VECTORCALL Size() const
         {
             return extents * 2.0f;
         }
 
+        //! @brief Check that the extents are not negative.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE bool FE_VECTORCALL IsValid() const
         {
             return Math::CmpLessMask(extents, Vector3::kZero) == 0;
         }
 
+        //! @brief Get the direction of the local X axis.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3 FE_VECTORCALL AxisX() const
         {
             return Math::Rotate(Vector3::WorldRight(), rotation);
         }
 
+        //! @brief Get the direction of the local Y axis.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3 FE_VECTORCALL AxisY() const
         {
             return Math::Rotate(Vector3::WorldUp(), rotation);
         }
 
+        //! @brief Get the direction of the local Z axis.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Vector3 FE_VECTORCALL AxisZ() const
         {
             return Math::Rotate(Vector3::WorldForward(), rotation);
@@ -78,6 +84,7 @@ namespace FE
 
     namespace Math
     {
+        //! @brief Get the smallest axis-aligned box that contains an oriented one.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE Aabb FE_VECTORCALL ToAabb(const Obb& obb)
         {
             const Vector3 axisX = Rotate(Vector3::WorldRight(), obb.rotation);
@@ -93,6 +100,7 @@ namespace FE
         }
 
 
+        //! @brief Check if the difference between the components of two values is within an absolute epsilon.
         FE_FORCE_INLINE FE_NO_SECURITY_COOKIE bool FE_VECTORCALL CmpEqual(const Obb& lhs, const Obb& rhs,
                                                                           const float epsilon = Constants::kEpsilon)
         {

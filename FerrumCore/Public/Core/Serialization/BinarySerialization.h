@@ -3,6 +3,9 @@
 
 namespace FE::Serialization
 {
+    //! @brief A compact binary format without field names.
+    //!
+    //! The reader must have exactly the same type, version and schema as the writer.
     struct PackedBinaryFormat final : public SerializationFormat
     {
         PackedBinaryFormat();
@@ -45,6 +48,9 @@ namespace FE::Serialization
     };
 
 
+    //! @brief A binary format that tags fields with the hashes of their names.
+    //!
+    //! Fields can be added, removed and reordered: unknown ones are skipped and missing ones keep their values.
     struct TaggedBinaryFormat final : public SerializationFormat
     {
         TaggedBinaryFormat();

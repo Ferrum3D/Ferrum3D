@@ -19,6 +19,7 @@ namespace FE::IO
     //! Iterates the nonempty components after the root name and separators, including "." and "..".
     struct PathComponents final
     {
+        //! @brief Iterates over the components of a path.
         struct Iterator
         {
             const char* m_begin;
@@ -42,12 +43,14 @@ namespace FE::IO
 
         festd::string_view m_relative;
 
+        //! @brief Get the iterator to the first component.
         [[nodiscard]] Iterator begin() const
         {
             const char* data = m_relative.data();
             return { data, PathParser::SkipUntilSeparator(data, m_relative.size()), data + m_relative.size() };
         }
 
+        //! @brief Get the iterator to the end of the path.
         [[nodiscard]] Iterator end() const
         {
             const char* limit = m_relative.data() + m_relative.size();
@@ -56,19 +59,37 @@ namespace FE::IO
     };
 
 
+    //! @brief Check if a path is absolute.
     [[nodiscard]] inline bool IsAbsolutePath(const festd::string_view path)
     {
         return PathParser::ParseRoot(path.data(), path.size()).IsAbsolute();
     }
 
 
+    //! @brief Get the drive or the server name, e.g. `C:` or `//server`. Empty if there is none.
     [[nodiscard]] festd::string_view GetRootName(festd::string_view path);
+
+    //! @brief Get the separator that follows the root name. Empty if there is none.
     [[nodiscard]] festd::string_view GetRootDirectory(festd::string_view path);
+
+    //! @brief Get the root name together with the root directory, e.g. `C:/`.
     [[nodiscard]] PathView GetRootPath(festd::string_view path);
+
+    //! @brief Get the part of a path that follows its root path.
     [[nodiscard]] PathView GetRelativePath(festd::string_view path);
+
+    //! @brief Get the path of the directory that contains the file or directory.
     [[nodiscard]] PathView GetParentPath(festd::string_view path);
+
+    //! @brief Get the part of a path that follows the last separator.
     [[nodiscard]] festd::string_view GetFilename(festd::string_view path);
+
+    //! @brief Get the file name without the extension.
     [[nodiscard]] festd::string_view GetStem(festd::string_view path);
+
+    //! @brief Get the extension of the file name including the dot.
+    //!
+    //! Names that start with their only dot, e.g. `.gitignore`, do not have an extension.
     [[nodiscard]] festd::string_view GetExtension(festd::string_view path);
 
 
@@ -192,6 +213,7 @@ namespace FE::IO
         {
         }
 
+        //! @brief Get the path as a string view.
         [[nodiscard]] festd::string_view view() const
         {
             return m_view;
@@ -202,26 +224,31 @@ namespace FE::IO
             return m_view;
         }
 
+        //! @brief Get the pointer to the first character. The string is not necessarily null-terminated.
         [[nodiscard]] const char* data() const
         {
             return m_view.data();
         }
 
+        //! @brief Get the length of the path in bytes.
         [[nodiscard]] uint32_t size() const
         {
             return m_view.size();
         }
 
+        //! @brief Check if the path is empty.
         [[nodiscard]] bool empty() const
         {
             return m_view.empty();
         }
 
+        //! @brief Get the iterator to the first codepoint.
         [[nodiscard]] Iter begin() const
         {
             return m_view.begin();
         }
 
+        //! @brief Get the iterator to the end of the string.
         [[nodiscard]] Iter end() const
         {
             return m_view.end();
@@ -326,20 +353,33 @@ namespace FE::IO
             return view();
         }
 
+        //! @brief Get the path as a string view.
         [[nodiscard]] festd::string_view view() const
         {
             return { data(), size() };
         }
 
+        //! @brief Remove the extension including the dot.
         void remove_extension();
+
+        //! @brief Replace the extension or add one if there is none.
+        //!
+        //! @param extension The new extension with or without the dot. An empty string removes the extension.
         void replace_extension(festd::string_view extension);
+
+        //! @brief Remove everything after the last separator.
         void remove_filename();
+
+        //! @brief Replace the part that follows the last separator.
         void replace_filename(festd::string_view filename);
+
+        //! @brief Remove separators from the end of the path, except for the root directory.
         void remove_trailing_separators();
 
         //! Append a path segment after a separator. A root name or leading separator replaces the path.
         void append_path(festd::string_view path);
 
+        //! @brief Get the path as a string, e.g. to pass it to functions that write to strings.
         Base& AsBaseString()
         {
             return *this;
@@ -427,18 +467,23 @@ namespace FE::IO
     }
 
 
+    //! @brief Specifies how characters of paths are compared.
     enum class PathComparison : uint8_t
     {
-        kExact,
-        kCaseInsensitiveASCII,
-        kPlatform,
+        kExact,                //!< Case-sensitive.
+        kCaseInsensitiveASCII, //!< Ignores the case of ASCII letters.
+        kPlatform,             //!< The rules of the current platform.
     };
 
 
     //! Lexical comparisons on normalized paths. Both separator spellings are equivalent.
     //! Platform comparison folds ASCII case on Windows. No filesystem links are resolved.
     [[nodiscard]] bool IsSamePath(PathView lhs, PathView rhs, PathComparison comparison = PathComparison::kPlatform);
+
+    //! @brief Check if a path is inside of a directory. Returns false for the directory itself.
     [[nodiscard]] bool IsDescendantOf(PathView path, PathView directory, PathComparison comparison = PathComparison::kPlatform);
+
+    //! @brief Check if a path is a directory or something inside of it.
     [[nodiscard]] bool IsSameOrDescendantOf(PathView path, PathView directory,
                                             PathComparison comparison = PathComparison::kPlatform);
 
