@@ -9,7 +9,6 @@ set_target_properties(FeGameFrameworkTests PROPERTIES FOLDER "Modules/GameFramew
 include(GoogleTest)
 gtest_discover_tests(FeGameFrameworkTests)
 
-target_compile_definitions(FeGameFrameworkTests PRIVATE FE_GAME_ASSET_TEST_OUTPUT="${PROJECT_BINARY_DIR}/GameAssetTests")
 
 # This executable has no typed module references, so it exercises archive retention through the generated anchor alone.
 add_executable(FeGameFrameworkReflectionLinkTests ReflectionLink.cpp)

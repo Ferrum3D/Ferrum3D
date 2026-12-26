@@ -321,7 +321,7 @@ TEST_F(GraphicsFixture, ExtractsChangedMatricesAndSkipsUnchangedChunks)
 
 TEST_F(GraphicsFixture, AuthoredInputMovesEveryCameraBeforeTransformAndGraphicsExtraction)
 {
-    const IO::Path directory = IO::Path(FE_GAME_ASSET_TEST_OUTPUT) / Fmt::Format("CameraInput-{}", Uuid::Random());
+    const IO::Path directory = IO::GetAbsolutePath(Fmt::Format("CameraInput-{}", Uuid::Random()));
     Input::Action move;
     move.m_type = Input::ActionType::kVector2;
     move.m_processor = Memory::DefaultNew<Input::ContinuousActionProcessor>();
@@ -440,7 +440,7 @@ TEST_F(GraphicsFixture, AuthoredInputMovesEveryCameraBeforeTransformAndGraphicsE
 
 TEST_F(GraphicsFixture, EditorCameraUsesMappedInputWhilePausedAndPublishesAfterIdle)
 {
-    const IO::Path directory = IO::Path(FE_GAME_ASSET_TEST_OUTPUT) / Fmt::Format("EditorInput-{}", Uuid::Random());
+    const IO::Path directory = IO::GetAbsolutePath(Fmt::Format("EditorInput-{}", Uuid::Random()));
     Input::Action move;
     move.m_type = Input::ActionType::kVector2;
     move.m_processor = Memory::DefaultNew<Input::ContinuousActionProcessor>();

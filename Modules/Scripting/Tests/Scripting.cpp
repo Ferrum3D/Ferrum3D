@@ -399,7 +399,7 @@ TEST(ScriptingVM, ReportsCompileErrors)
 
 TEST(ScriptingVM, RequiresModulesThroughAliases)
 {
-    const IO::Path directory = IO::Path{ FE_SCRIPTING_TEST_OUTPUT };
+    const IO::Path directory = IO::GetAbsolutePath("ScriptingTests");
     IO::Directory::Create(directory);
     {
         const auto file = IO::FileStream::Open(directory / "shapes.luau", IO::OpenMode::kCreate);

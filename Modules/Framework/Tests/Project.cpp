@@ -14,7 +14,7 @@ namespace FE::Framework::Tests
 
             void SetUp() override
             {
-                m_directory = IO::Path(FE_ENTITY_ASSET_TEST_OUTPUT) / Fmt::Format("Project-{}", Uuid::Random());
+                m_directory = IO::GetAbsolutePath(Fmt::Format("Project-{}", Uuid::Random()));
             }
 
             [[nodiscard]] IO::Path WriteText(const char* name, const festd::string_view text) const

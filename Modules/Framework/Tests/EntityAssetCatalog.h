@@ -11,7 +11,7 @@ namespace FE::Framework::Tests
     //! A catalog in the build tree for assets built from values.
     struct EntityAssetCatalog final
     {
-        IO::Path m_directory = IO::Path(FE_ENTITY_ASSET_TEST_OUTPUT) / Fmt::Format("{}", Uuid::Random());
+        IO::Path m_directory = IO::GetAbsolutePath(Fmt::Format("{}", Uuid::Random()));
 
         template<class T>
         IO::AssetID Build(const char* name, const T& value) const

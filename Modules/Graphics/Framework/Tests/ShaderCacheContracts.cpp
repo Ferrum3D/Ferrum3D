@@ -84,7 +84,7 @@ namespace
 TEST(ShaderCache, ReusesResultsOnlyWhileDependenciesMatch)
 {
     const festd::fixed_string testId = Fmt::FixedFormat("{}", Uuid::Random());
-    const IO::Path root = IO::Directory::GetExecutableDirectory() / "ShaderCacheTests" / testId;
+    const IO::Path root = IO::GetAbsolutePath("ShaderCacheTests") / testId;
     const IO::Path sourceDirectory = root / "Sources";
     const auto cleanup = festd::defer([&root] {
         RemoveDirectoryTree(root);

@@ -30,6 +30,9 @@ Run tests from the repository root. Run the tests of the module you changed and 
 
 ## Writing tests
 
+- `main` of each test executable changes the working directory to `TestFiles` next to the executable. Write temporary files
+  there: use relative paths, or `IO::GetAbsolutePath` if the test needs an absolute one.
+  Keep directory names short: staging paths of the asset builder come close to the 260 characters that Windows allows.
 - Test behavior through public headers. Put a test into the lowest module that can express it.
 - Job system features need a running job system; follow the fixtures in the module's tests.
 - Reflected types for tests go into the test directory's own headers and codegen project, so that they don't get into the

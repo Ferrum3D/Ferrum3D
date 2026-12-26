@@ -41,7 +41,7 @@ namespace FE::IO::Tests
 
     TEST(DirectoryWatcher, ReportsCreatedModifiedAndDeletedFilesInSubdirectories)
     {
-        const Path root = Directory::GetExecutableDirectory() / Fmt::FixedFormat("DirectoryWatcherTests/{}", Uuid::Random());
+        const Path root = GetAbsolutePath(Fmt::FixedFormat("DirectoryWatcherTests/{}", Uuid::Random()));
         const Path nested = root / "Nested";
         ASSERT_EQ(Directory::Create(nested), ResultCode::kSuccess);
 
@@ -71,7 +71,7 @@ namespace FE::IO::Tests
 
     TEST(DirectoryWatcher, ReturnsNullForMissingDirectory)
     {
-        const Path missing = Directory::GetExecutableDirectory() / Fmt::FixedFormat("DirectoryWatcherTests/{}", Uuid::Random());
+        const Path missing = GetAbsolutePath(Fmt::FixedFormat("DirectoryWatcherTests/{}", Uuid::Random()));
         EXPECT_FALSE(DirectoryWatcher::Create(missing));
     }
 } // namespace FE::IO::Tests

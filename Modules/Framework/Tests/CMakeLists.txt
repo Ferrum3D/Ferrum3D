@@ -12,5 +12,4 @@ gtest_discover_tests(FeFrameworkTests)
 
 target_compile_definitions(FeFrameworkTests PRIVATE
     FE_FRAMEWORK_CORE_FIXTURES="${PROJECT_SOURCE_DIR}/FerrumCore/Tests/Fixtures/Artifacts"
-    FE_ENTITY_ASSET_TEST_OUTPUT="${PROJECT_BINARY_DIR}/EntityAssetTests"
 )

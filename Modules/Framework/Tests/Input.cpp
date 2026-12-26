@@ -125,7 +125,7 @@ namespace FE::Input::Tests
 
             void SetUp() override
             {
-                m_directory = IO::Path(FE_ENTITY_ASSET_TEST_OUTPUT) / Fmt::Format("Input-{}", Uuid::Random());
+                m_directory = IO::GetAbsolutePath(Fmt::Format("Input-{}", Uuid::Random()));
                 IO::ArtifactStore::SetCatalogSource(m_directory);
                 IO::AssetManager::Init();
             }

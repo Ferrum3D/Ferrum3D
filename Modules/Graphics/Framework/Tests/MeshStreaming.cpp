@@ -66,7 +66,7 @@ namespace
             m_pool = m_device->CreateResourcePool(m_queue.Get(), m_copyQueue.Get());
             m_streamer = festd::make_unique<MeshStreamer>(m_device.Get(), m_pool.Get(), m_copyQueue.Get(), m_queue.Get());
 
-            m_dataFile = IO::Directory::GetExecutableDirectory() / Fmt::FixedFormat("MeshStreaming-{}.bin", Uuid::Random());
+            m_dataFile = IO::GetAbsolutePath(Fmt::FixedFormat("MeshStreaming-{}.bin", Uuid::Random()));
             const std::byte bytes[kLodPayloadSize] = {};
             WriteDataFile(bytes);
         }

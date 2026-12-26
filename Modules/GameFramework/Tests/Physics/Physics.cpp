@@ -268,7 +268,7 @@ TEST_F(PhysicsFixture, SnapshotRestoresMotionWithFreshBodyMembership)
 
 TEST_F(PhysicsFixture, SharedShapeAssetBuildsLoadsAndReleasesWithEntity)
 {
-    const IO::Path directory = IO::Path(FE_GAME_ASSET_TEST_OUTPUT) / Fmt::Format("Physics-{}", Uuid::Random());
+    const IO::Path directory = IO::GetAbsolutePath(Fmt::Format("Physics-{}", Uuid::Random()));
     const IO::Path path = directory / "sphere.asset";
     ASSERT_TRUE(AssetBuilder::ImportAsset({ {}, path, Rtti::GetTypeID<PhysicsShapeAsset>() }));
     AssetBuilder::AssetFile file;

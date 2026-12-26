@@ -126,7 +126,7 @@ namespace FE::IO::Tests
         {
             void SetUp() override
             {
-                m_root = Directory::GetExecutableDirectory() / Fmt::FixedFormat("AssetHotReloadTests/{}", Uuid::Random());
+                m_root = GetAbsolutePath(Fmt::FixedFormat("AssetHotReloadTests/{}", Uuid::Random()));
                 ASSERT_EQ(Directory::Create(m_root / "artifacts"), ResultCode::kSuccess);
                 ArtifactStore::SetCatalogSource(m_root);
                 AssetManager::Init();

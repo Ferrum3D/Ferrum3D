@@ -28,7 +28,7 @@ namespace
 
 TEST(EditorWorldSaving, SavedWorldsBuildWithTheAssetPipeline)
 {
-    const IO::Path directory = IO::Path(FE_EDITOR_TEST_OUTPUT) / Fmt::Format("{}", Uuid::Random());
+    const IO::Path directory = IO::GetAbsolutePath(Fmt::Format("{}", Uuid::Random()));
     ASSERT_EQ(IO::Directory::Create(directory), IO::ResultCode::kSuccess);
     const IO::Path path = directory / "World.asset";
     ASSERT_TRUE(AssetBuilder::ImportAsset({ {}, path, Rtti::GetTypeID<Framework::EntityWorldAsset>() }));

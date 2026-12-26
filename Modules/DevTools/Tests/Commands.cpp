@@ -527,7 +527,7 @@ TEST_F(CommandFixture, SaveWritesTheAuthoredWorldIntoItsAsset)
     Create(kChild, kRoot);
     ASSERT_TRUE(SetTranslation(kChild, Vector3(1, 2, 3)).IsSuccess());
 
-    const IO::Path directory = IO::Path(FE_DEVTOOLS_TEST_OUTPUT) / Fmt::Format("{}", Uuid::Random());
+    const IO::Path directory = IO::GetAbsolutePath(Fmt::Format("{}", Uuid::Random()));
     ASSERT_EQ(IO::Directory::Create(directory), IO::ResultCode::kSuccess);
     const IO::Path path = directory / "World.asset";
 

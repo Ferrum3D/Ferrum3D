@@ -1,5 +1,7 @@
 ﻿#include <Core/Base/Platform.h>
 #include <Core/Env/Environment.h>
+#include <Core/IO/BaseIO.h>
+#include <Core/IO/Path.h>
 #include <Core/Jobs/Jobs.h>
 #include <DevTools/Reflection.gen.h>
 #include <gtest/gtest.h>
@@ -24,6 +26,11 @@ int main(int argc, char** argv)
 
 
     testing::InitGoogleTest(&argc, argv);
+
+    // Tests write temporary files to the working directory. GoogleTest has already resolved its own relative paths.
+    const IO::Path testDirectory = IO::Directory::GetExecutableDirectory() / "TestFiles";
+    FE_Verify(IO::Directory::Create(testDirectory) == IO::ResultCode::kSuccess);
+    IO::Directory::SetCurrentDirectory(testDirectory);
 
     int32_t exitCode = 0;
     Jobs::DispatchMainThread([&exitCode] {

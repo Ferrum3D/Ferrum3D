@@ -61,7 +61,7 @@ namespace
         TestShaderDirectory()
         {
             const festd::fixed_string testId = Fmt::FixedFormat("{}", Uuid::Random());
-            m_root = IO::Directory::GetExecutableDirectory() / "ShaderHotReloadTests" / testId;
+            m_root = IO::GetAbsolutePath("ShaderHotReloadTests") / testId;
             m_virtualPrefix = IO::Path{ "ShaderHotReloadTests" } / testId;
             EXPECT_EQ(IO::Directory::Create(m_root), IO::ResultCode::kSuccess);
             Core::AddShaderSourceDirectory(m_root, m_virtualPrefix);

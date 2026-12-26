@@ -16,7 +16,7 @@ using namespace FE::GameFramework;
 
 TEST(WorldStreaming, DiskPlacementReloadPreservesUuidAndCancelPreventsLateEntities)
 {
-    const IO::Path directory = IO::Path(FE_GAME_ASSET_TEST_OUTPUT) / Fmt::Format("{}", Uuid::Random());
+    const IO::Path directory = IO::GetAbsolutePath(Fmt::Format("{}", Uuid::Random()));
     EntityCollection collection;
     EntityRecord record;
     record.m_uuid = Uuid::Random();

@@ -190,7 +190,7 @@ TEST(ShaderAssets, PrecompiledShadersAreUsedWhileTheirSourcesMatch)
 
 TEST(ShaderAssets, ManifestRecordsEachPermutationOnce)
 {
-    const IO::Path catalog = IO::Directory::GetExecutableDirectory() / Fmt::FixedFormat("ShaderAssetsTests/{}", Uuid::Random());
+    const IO::Path catalog = IO::GetAbsolutePath(Fmt::FixedFormat("Shaders-{}", Uuid::Random()));
     IO::ArtifactStore::SetCatalogSource(catalog);
     const auto cleanup = festd::defer([&catalog] {
         IO::ArtifactStore::SetCatalogSource({});
@@ -219,7 +219,7 @@ TEST(ShaderAssets, ManifestRecordsEachPermutationOnce)
 
 TEST(ShaderAssets, PackageBuiltFromSourcesIsMountedByItsStreamer)
 {
-    const IO::Path depot = IO::Directory::GetExecutableDirectory() / Fmt::FixedFormat("ShaderAssetsTests/{}", Uuid::Random());
+    const IO::Path depot = IO::GetAbsolutePath(Fmt::FixedFormat("Shaders-{}", Uuid::Random()));
     const auto cleanup = festd::defer([&depot] {
         IO::ArtifactStore::SetCatalogSource({});
         AssetBuilder::RemoveDirectoryTree(depot);

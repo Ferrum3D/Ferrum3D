@@ -40,7 +40,7 @@ namespace
     {
         void SetUp() override
         {
-            m_depot = IO::Path(FE_ENTITY_ASSET_TEST_OUTPUT) / Fmt::Format("Depot/{}", Uuid::Random());
+            m_depot = IO::GetAbsolutePath(Fmt::Format("Depot/{}", Uuid::Random()));
             m_output = m_depot / "Output";
             ASSERT_EQ(IO::Directory::Create(m_depot / "Definitions"), IO::ResultCode::kSuccess);
 

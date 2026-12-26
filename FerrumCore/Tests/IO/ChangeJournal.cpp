@@ -42,7 +42,7 @@ namespace FE::IO::Tests
         {
             void SetUp() override
             {
-                m_root = Directory::GetExecutableDirectory() / Fmt::FixedFormat("ChangeJournalTests/{}", Uuid::Random());
+                m_root = GetAbsolutePath(Fmt::FixedFormat("ChangeJournalTests/{}", Uuid::Random()));
                 ASSERT_EQ(Directory::Create(m_root), ResultCode::kSuccess);
 
                 m_journal = ChangeJournal::Open(m_root);
