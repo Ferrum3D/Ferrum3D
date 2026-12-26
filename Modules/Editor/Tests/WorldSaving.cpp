@@ -1,10 +1,8 @@
 #include <AssetBuilder/AssetFile.h>
 #include <AssetBuilder/AssetPipeline.h>
-#include <AssetBuilder/Reflection.gen.h>
 #include <DevTools/BuiltinCommands.h>
 #include <DevTools/CommandHost.h>
 #include <GameFramework/Components/TransformComponents.h>
-#include <GameFramework/Reflection.gen.h>
 #include <gtest/gtest.h>
 
 using namespace FE;
@@ -30,9 +28,6 @@ namespace
 
 TEST(EditorWorldSaving, SavedWorldsBuildWithTheAssetPipeline)
 {
-    CallLinkerAnchor_AssetBuilder();
-    CallLinkerAnchor_GameFramework();
-
     const IO::Path directory = IO::Path(FE_EDITOR_TEST_OUTPUT) / Fmt::Format("{}", Uuid::Random());
     ASSERT_EQ(IO::Directory::Create(directory), IO::ResultCode::kSuccess);
     const IO::Path path = directory / "World.asset";

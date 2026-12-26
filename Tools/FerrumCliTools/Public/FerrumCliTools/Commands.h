@@ -171,8 +171,9 @@ namespace FE::FerrumCli
     };
 
 
-    //! @brief Register the development commands, the asset pipeline and the development layers of game clients and editors.
+    //! @brief Register the development layers of game clients and editors.
     //!
-    //! Call it from the entry point of development builds. A project without an editor of its own gets the engine's editor.
+    //! Call it from the entry point of development builds, which must also call CallLinkerAnchor_FerrumCliTools to keep the
+    //! development commands. A project without an editor of its own gets the engine's editor.
     void LinkTools(ProjectDescriptor& project);
 } // namespace FE::FerrumCli

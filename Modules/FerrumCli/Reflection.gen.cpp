@@ -6,11 +6,15 @@
 #include <Core/RTTI/ReflectionContext.h>
 
 #include <FerrumCli/CommandLine.h>
+#include <GameFramework/Reflection.gen.h>
 
 
 namespace FE
 {
-    void CallLinkerAnchor_FerrumCli() {}
+    void CallLinkerAnchor_FerrumCli()
+    {
+        CallLinkerAnchor_GameFramework();
+    }
 } // namespace FE
 
 

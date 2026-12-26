@@ -5,8 +5,13 @@
 
 #include <Core/RTTI/ReflectionContext.h>
 
+#include <FerrumCli/Reflection.gen.h>
+
 
 namespace FE
 {
-    void CallLinkerAnchor_GameSample() {}
+    void CallLinkerAnchor_GameSample()
+    {
+        CallLinkerAnchor_FerrumCli();
+    }
 } // namespace FE

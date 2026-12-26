@@ -50,7 +50,8 @@ Its type has changed. [Build the assets](assets.md) again.
 
 ### A type is not found at runtime
 
-The module's linker anchor is not called, see [Linker anchors](../programming-guide/codegen.md#linker-anchors).
+The `main` function doesn't call the linker anchor of the module or of one that links it, or codegen was not run after the linked
+modules changed. See [Linker anchors](../programming-guide/codegen.md#linker-anchors).
 
 ### Pipelines or shaders behave strangely
 

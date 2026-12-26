@@ -8,11 +8,15 @@
 #include <DevTools/BuiltinCommands.h>
 #include <DevTools/Command.h>
 #include <DevTools/RenderingCommands.h>
+#include <GameFramework/Reflection.gen.h>
 
 
 namespace FE
 {
-    void CallLinkerAnchor_DevTools() {}
+    void CallLinkerAnchor_DevTools()
+    {
+        CallLinkerAnchor_GameFramework();
+    }
 } // namespace FE
 
 

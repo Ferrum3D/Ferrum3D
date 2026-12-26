@@ -5,13 +5,17 @@
 
 #include <Core/RTTI/ReflectionContext.h>
 
+#include <AssetBuilder/Reflection.gen.h>
 #include <EntityTestTypes.h>
 #include <InputTestTypes.h>
 
 
 namespace FE
 {
-    void CallLinkerAnchor_FrameworkTests() {}
+    void CallLinkerAnchor_FrameworkTests()
+    {
+        CallLinkerAnchor_AssetBuilder();
+    }
 } // namespace FE
 
 

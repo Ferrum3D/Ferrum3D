@@ -78,5 +78,7 @@ A project with reflected types must be listed in `scripts/codegen.py`, see
 ## Adding editor code
 
 Put it into a separate directory and pass that as `EDITOR_DIRECTORY`. It becomes the library `MyGame_Editor`, which shipping builds
-leave out. In `main.cpp`, set `m_createEditor` inside `#if FE_DEVELOPMENT`. Projects without it get the engine's editor. See
+leave out. In `main.cpp`, set `m_createEditor` inside `#if FE_DEVELOPMENT`. If the editor code has reflected types, also call its
+[linker anchor](../programming-guide/codegen.md#linker-anchors) at the start of `main`. Projects without `m_createEditor` get the
+engine's editor. See
 [Extending the editor](../programming-guide/editor.md#extending-the-editor-for-a-project).

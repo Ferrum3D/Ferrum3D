@@ -7,6 +7,6 @@
 
 namespace FE
 {
-    //! @brief Retain DevTools's generated reflection in statically linked programs.
+    //! @brief Keep the reflected types of DevTools and of all modules it links in the executable.
     void CallLinkerAnchor_DevTools();
 } // namespace FE

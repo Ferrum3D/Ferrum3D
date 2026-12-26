@@ -1,4 +1,3 @@
-#include <AssetBuilder/Reflection.gen.h>
 #include <Core/IO/AssetFile.h>
 #include <Core/RTTI/ReflectionContext.h>
 #include <Editor/Controls.h>
@@ -6,8 +5,6 @@
 #include <GameFramework/Components/CameraComponent.h>
 #include <GameFramework/Components/LightComponents.h>
 #include <GameFramework/Components/TransformComponents.h>
-#include <GameFramework/Reflection.gen.h>
-#include <Graphics/Reflection.gen.h>
 #include <filesystem>
 #include <gtest/gtest.h>
 #include <imgui.h>
@@ -118,10 +115,6 @@ TEST(EditorInspector, HandlesAndAssetReferencesAreEditable)
 
 TEST(EditorInspector, DrawsAuthoredWorldDefinitionWithoutEditing)
 {
-    CallLinkerAnchor_GameFramework();
-    CallLinkerAnchor_Graphics();
-    CallLinkerAnchor_AssetBuilder();
-
     const std::filesystem::path path =
         std::filesystem::path(__FILE__).parent_path() / "../../../Samples/GameSample/Assets/World.asset";
     IO::AssetFile file;
@@ -167,8 +160,6 @@ TEST(EditorInspector, DrawsAuthoredWorldDefinitionWithoutEditing)
 
 TEST(EditorInspector, ResetRestoresTheFieldDefault)
 {
-    CallLinkerAnchor_GameFramework();
-
     const Rtti::Type& type = Rtti::GetType<GameFramework::CameraComponent>();
     GameFramework::CameraComponent camera;
     const float defaultFov = camera.m_fovY;
@@ -190,8 +181,6 @@ TEST(EditorInspector, ResetRestoresTheFieldDefault)
 
 TEST(EditorInspector, DrawersResolveByAttributeAndType)
 {
-    CallLinkerAnchor_Graphics();
-
     const Rtti::Type& quaternion = Rtti::GetType<Quaternion>();
     const Editor::PropertyDrawer* euler = Editor::FindPropertyDrawer(quaternion);
     ASSERT_NE(euler, nullptr);
@@ -228,9 +217,6 @@ TEST(EditorInspector, DrawersResolveByAttributeAndType)
 
 TEST(EditorInspector, EveryEngineComponentHasControls)
 {
-    CallLinkerAnchor_GameFramework();
-    CallLinkerAnchor_Graphics();
-
     uint32_t components = 0;
     for (const Rtti::Type& type : Rtti::TypeRegistry::GetTypes())
     {
@@ -250,8 +236,6 @@ TEST(EditorInspector, EveryEngineComponentHasControls)
 
 TEST(EditorInspector, DrawsInlinedTransformsAndAttributeControlsWithoutEditing)
 {
-    CallLinkerAnchor_GameFramework();
-
     ImGui::SetAllocatorFunctions(
         [](const size_t size, void*) {
             return Memory::DefaultAllocate(size);
@@ -291,8 +275,6 @@ TEST(EditorInspector, DrawsInlinedTransformsAndAttributeControlsWithoutEditing)
 
 TEST(EditorInspector, RejectedFloatEditsClampToTheValidationLimit)
 {
-    CallLinkerAnchor_GameFramework();
-
     const Rtti::Type& type = Rtti::GetType<GameFramework::SpotLightComponent>();
     ASSERT_NE(type.m_validate, nullptr);
 
@@ -326,8 +308,6 @@ TEST(EditorInspector, RejectedFloatEditsClampToTheValidationLimit)
 
 TEST(EditorInspector, NamesAreSplitIntoWords)
 {
-    CallLinkerAnchor_Graphics();
-
     EXPECT_EQ(Editor::GetDisplayName(Rtti::GetType<Graphics::LocalLightParameters>()), "Local Light Parameters");
     EXPECT_EQ(Editor::GetDisplayName(Rtti::GetType<GameFramework::TransformComponent>()), "Transform Component");
 

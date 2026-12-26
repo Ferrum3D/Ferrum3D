@@ -7,6 +7,6 @@
 
 namespace FE
 {
-    //! @brief Retain GameFramework's generated reflection in statically linked programs.
+    //! @brief Keep the reflected types of GameFramework and of all modules it links in the executable.
     void CallLinkerAnchor_GameFramework();
 } // namespace FE

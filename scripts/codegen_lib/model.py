@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from clang import cindex
+from dataclasses import dataclass
 from enum import Enum, Flag
 from pathlib import Path
 import uuid
@@ -8,6 +9,22 @@ import uuid
 UUID_NAMESPACE = uuid.UUID("ba6b72ef-3286-4c71-9822-2519da4e156a")
 REF_COUNTED_OBJECT_BASE_ID = uuid.UUID("b4fa5c63-69c0-4666-8a92-726f070d769b")
 CLI_SUBCOMMAND_ID = uuid.UUID("0f01e827-c9d9-43f0-8969-47bf6d035b82")
+
+
+@dataclass(frozen=True)
+class ModuleReference:
+    name: str
+    # Empty for test executables, whose generated header isn't public
+    include_prefix: str
+
+    @property
+    def anchor(self) -> str:
+        return f"CallLinkerAnchor_{self.name}"
+
+
+@dataclass(frozen=True)
+class ReflectedModule(ModuleReference):
+    dependencies: list[ModuleReference]
 
 
 class TypeKind(Enum):

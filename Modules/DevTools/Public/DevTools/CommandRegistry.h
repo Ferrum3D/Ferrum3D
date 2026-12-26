@@ -17,7 +17,7 @@ namespace FE::Commands
     //! @brief Reflected commands, found by their Name attribute.
     struct CommandRegistry final
     {
-        //! @brief Collect every reflected command type; modules must have called their reflection linker anchors.
+        //! @brief Collect every reflected command type; the entry point must call the linker anchors of their modules.
         void Refresh();
 
         [[nodiscard]] const CommandInfo* Find(festd::ascii_view name) const;

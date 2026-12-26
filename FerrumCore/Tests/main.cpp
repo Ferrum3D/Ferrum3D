@@ -2,12 +2,15 @@
 #include <Core/Env/Environment.h>
 #include <Core/Jobs/Jobs.h>
 #include <Env/ProcessChild.h>
+#include <Reflection.gen.h>
 #include <gtest/gtest.h>
 
 using namespace FE;
 
 int main(int argc, char** argv)
 {
+    CallLinkerAnchor_CoreTests();
+
     testing::FLAGS_gtest_print_utf8 = true;
 
     Env::ApplicationInfo appInfo;

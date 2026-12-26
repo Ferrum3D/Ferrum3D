@@ -7,6 +7,6 @@
 
 namespace FE
 {
-    //! @brief Retain Editor's generated reflection in statically linked programs.
+    //! @brief Keep the reflected types of Editor and of all modules it links in the executable.
     void CallLinkerAnchor_Editor();
 } // namespace FE

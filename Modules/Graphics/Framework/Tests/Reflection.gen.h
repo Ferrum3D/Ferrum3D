@@ -7,6 +7,6 @@
 
 namespace FE
 {
-    //! @brief Retain GraphicsTests's generated reflection in statically linked programs.
+    //! @brief Keep the reflected types of GraphicsTests and of all modules it links in the executable.
     void CallLinkerAnchor_GraphicsTests();
 } // namespace FE

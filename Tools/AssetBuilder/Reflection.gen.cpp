@@ -11,11 +11,15 @@
 #include <AssetBuilder/ModelProcessor.h>
 #include <AssetBuilder/ShaderProcessor.h>
 #include <AssetBuilder/TextureProcessor.h>
+#include <GameFramework/Reflection.gen.h>
 
 
 namespace FE
 {
-    void CallLinkerAnchor_AssetBuilder() {}
+    void CallLinkerAnchor_AssetBuilder()
+    {
+        CallLinkerAnchor_GameFramework();
+    }
 } // namespace FE
 
 

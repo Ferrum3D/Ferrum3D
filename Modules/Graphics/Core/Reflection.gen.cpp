@@ -5,6 +5,7 @@
 
 #include <Core/RTTI/ReflectionContext.h>
 
+#include <Core/Reflection.gen.h>
 #include <Graphics/Core/AsyncCopyQueue.h>
 #include <Graphics/Core/BaseTypes.h>
 #include <Graphics/Core/Buffer.h>
@@ -59,7 +60,10 @@
 
 namespace FE
 {
-    void CallLinkerAnchor_GraphicsCore() {}
+    void CallLinkerAnchor_GraphicsCore()
+    {
+        CallLinkerAnchor_Core();
+    }
 } // namespace FE
 
 

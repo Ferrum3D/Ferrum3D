@@ -1,7 +1,6 @@
 #include <Core/Logging/Logger.h>
 #include <Core/Threading/Thread.h>
 #include <DevTools/CommandHost.h>
-#include <DevTools/Reflection.gen.h>
 #include <mutex>
 
 namespace FE::Commands
@@ -9,7 +8,6 @@ namespace FE::Commands
     CommandHost::CommandHost()
         : m_history(m_ops)
     {
-        CallLinkerAnchor_DevTools();
         RegisterBuiltinOps(m_ops);
         m_registry.Refresh();
     }

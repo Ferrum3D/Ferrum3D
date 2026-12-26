@@ -5,6 +5,7 @@
 
 #include <Core/RTTI/ReflectionContext.h>
 
+#include <AssetBuilder/Reflection.gen.h>
 #include <ChildViewProbe.h>
 #include <ConstantsProbe.h>
 #include <DeferredProbe.h>
@@ -21,7 +22,10 @@
 
 namespace FE
 {
-    void CallLinkerAnchor_GraphicsTests() {}
+    void CallLinkerAnchor_GraphicsTests()
+    {
+        CallLinkerAnchor_AssetBuilder();
+    }
 } // namespace FE
 
 

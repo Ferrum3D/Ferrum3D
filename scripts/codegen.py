@@ -11,6 +11,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from codegen_lib.clang_parser import ParseConfig, parse_file
 from codegen_lib.generators.reflection import ReflectionGenerator
 from codegen_lib.gpudb_parser import generate_gpudb
+from codegen_lib.model import ModuleReference, ReflectedModule
 
 script_path = os.path.abspath(__file__)
 script_directory = os.path.dirname(script_path)
@@ -127,6 +128,31 @@ def _find_project_command(commands: list[dict], project: Project) -> dict:
     raise RuntimeError(f"No compile command found for project {project.name}")
 
 
+def _find_dependencies(include_dirs_by_project: dict[Project, list[Path]]) -> dict[Project, list[Project]]:
+    """Find the modules that each project links directly.
+
+    CMake passes the public headers of every linked module, direct or not, to the compiler. A module that another
+    dependency already links is left out, because the linker anchor of that dependency calls the anchor of the module.
+    """
+    public_dirs = {
+        project: (project.root / "Public").resolve() for project in include_dirs_by_project if project.include_prefix
+    }
+    linked = {
+        project: [
+            other for other, public_dir in public_dirs.items() if other != project and public_dir in include_dirs
+        ]
+        for project, include_dirs in include_dirs_by_project.items()
+    }
+    return {
+        project: [
+            dependency
+            for dependency in dependencies
+            if not any(dependency in linked[other] for other in dependencies)
+        ]
+        for project, dependencies in linked.items()
+    }
+
+
 def _find_headers(project: Project) -> list[Path]:
     tests_dir = project.root / "Tests"
     return sorted(
@@ -203,13 +229,16 @@ def main():
         commands = json.load(f)
 
     reflected_types_dict = {}
+    include_dirs_by_project = {}
     parse_config = ParseConfig(project_dir=PROJECT_DIR, llvm_dir=LLVM_DIR)
     for i, project in enumerate(REFLECTION_PROJECTS):
         project_start_time = time.perf_counter()
         print(f'project [{i + 1}/{len(REFLECTION_PROJECTS)}] {project.name:30}', end='')
         command = _find_project_command(commands, project)
         compiler_args = _extract_compiler_args(command)
-        headers = _sort_headers_by_dependencies(_find_headers(project), _extract_include_dirs(compiler_args))
+        include_dirs = _extract_include_dirs(compiler_args)
+        include_dirs_by_project[project] = include_dirs
+        headers = _sort_headers_by_dependencies(_find_headers(project), include_dirs)
         synthetic_tu = _generate_synthetic_tu(headers)
         synthetic_tu_path = project.root / "Reflection.synthetic.cpp"
         reflected_types_dict.update(parse_file(synthetic_tu_path, synthetic_tu, compiler_args, parse_config) or {})
@@ -228,7 +257,17 @@ def main():
         clang_format_path=clang_format_path,
         clang_format_style=clang_format_style,
     )
-    modules = {project.root: (project.name, project.include_prefix) for project in REFLECTION_PROJECTS}
+    dependencies = _find_dependencies(include_dirs_by_project)
+    modules = {
+        project.root: ReflectedModule(
+            name=project.name,
+            include_prefix=project.include_prefix,
+            dependencies=[
+                ModuleReference(dependency.name, dependency.include_prefix) for dependency in dependencies[project]
+            ],
+        )
+        for project in REFLECTION_PROJECTS
+    }
     generator.generate(reflected_types, modules)
 
     end_time = time.perf_counter()

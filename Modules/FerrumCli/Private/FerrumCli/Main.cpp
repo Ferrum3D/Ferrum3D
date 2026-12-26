@@ -1,5 +1,4 @@
 #include <FerrumCli/Main.h>
-#include <FerrumCli/Reflection.gen.h>
 
 #include <Core/IO/BaseIO.h>
 #include <Core/IO/Path.h>
@@ -326,8 +325,6 @@ namespace FE::FerrumCli
 
     int32_t Main(const int32_t argc, const char** argv, const ProjectDescriptor& descriptor)
     {
-        CallLinkerAnchor_FerrumCli();
-
         // The environment exists before Env::Init, which takes the name and domains of the parsed command.
         const uint32_t argumentCount = argc > 1 ? static_cast<uint32_t>(argc - 1) : 0;
         auto* arguments = Memory::AllocateArray<festd::string_view>(GetAllocator(), argumentCount);

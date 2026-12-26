@@ -7,6 +7,6 @@
 
 namespace FE
 {
-    //! @brief Retain Framework's generated reflection in statically linked programs.
+    //! @brief Keep the reflected types of Framework and of all modules it links in the executable.
     void CallLinkerAnchor_Framework();
 } // namespace FE

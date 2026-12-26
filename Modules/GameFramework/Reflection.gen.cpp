@@ -5,6 +5,7 @@
 
 #include <Core/RTTI/ReflectionContext.h>
 
+#include <Framework/Reflection.gen.h>
 #include <GameFramework/Application.h>
 #include <GameFramework/Assets/PhysicsShapeAsset.h>
 #include <GameFramework/Components/CameraComponent.h>
@@ -24,12 +25,17 @@
 #include <GameFramework/Systems/PhysicsSystem.h>
 #include <GameFramework/Systems/PostProcessSystem.h>
 #include <GameFramework/Systems/TransformationSystem.h>
+#include <Graphics/Reflection.gen.h>
 #include <Shaders/Editor/Selection.h>
 
 
 namespace FE
 {
-    void CallLinkerAnchor_GameFramework() {}
+    void CallLinkerAnchor_GameFramework()
+    {
+        CallLinkerAnchor_Framework();
+        CallLinkerAnchor_Graphics();
+    }
 } // namespace FE
 
 

@@ -86,7 +86,8 @@ cmake-build/windows-debug-msvc/Debug/FeCoreTests.exe --gtest_filter=Transform.*
 - Prefer `FE_RTTI_Serialize()` to a manual `Serializer`. A type with a manual one that contains references also needs an
   `Rtti::Shape` specialization.
 - Find asset references with `IO::VisitAssetReferences` and nested values with `Rtti::Visit`, not by running serialization.
-- Force linking of reflected types with the generated `CallLinkerAnchor_*` functions at entry points.
+- Call the generated `CallLinkerAnchor_*` functions only at the start of `main`, one for each directly linked module that no other
+  one links. Never call them in libraries or tests.
 - Declare every flag that a module reads with `Cli::Check` in `FerrumCli::LaunchOptions`.
 - Keep `AssetDepot` and the asset pipeline free of checks for particular asset types; those belong to the type's compiler.
 - Don't block on assets during application startup.

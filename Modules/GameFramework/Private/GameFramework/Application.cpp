@@ -1,16 +1,13 @@
 #include <Core/Env/EngineRoot.h>
 #include <Core/IO/Artifact.h>
 #include <Core/IO/AssetManager.h>
-#include <Core/Reflection.gen.h>
 #include <Core/Threading/Thread.h>
 #include <Core/Time/BaseTime.h>
 #include <Framework/Entities/WorldTimeService.h>
 #include <Framework/Input/WorldInputService.h>
-#include <Framework/Reflection.gen.h>
 #include <Framework/UI/FontAsset.h>
 #include <Framework/UI/Theme.h>
 #include <GameFramework/Application.h>
-#include <GameFramework/Reflection.gen.h>
 #include <GameFramework/Services/WorldGraphicsSceneService.h>
 #include <GameFramework/Services/WorldPhysicsService.h>
 #include <GameFramework/Services/WorldStreamingService.h>
@@ -24,13 +21,11 @@
 #include <Graphics/Core/DeviceFactory.h>
 #include <Graphics/Core/PipelineFactory.h>
 #include <Graphics/Core/PipelineVariantSet.h>
-#include <Graphics/Core/Reflection.gen.h>
 #include <Graphics/Core/ResourcePool.h>
 #include <Graphics/Core/ShaderSourceDirectory.h>
 #include <Graphics/Core/Viewport.h>
 #include <Graphics/Features/ImGui/ImGuiRenderer.h>
 #include <Graphics/Materials/MaterialInstance.h>
-#include <Graphics/Reflection.gen.h>
 #include <Graphics/Renderer.h>
 #include <Graphics/Scene/View.h>
 
@@ -71,13 +66,6 @@ namespace FE::GameFramework
 
     Application::Application()
     {
-        // Retain the generated reflection needed to construct asset-selected systems and services.
-        CallLinkerAnchor_Core();
-        CallLinkerAnchor_Framework();
-        CallLinkerAnchor_GraphicsCore();
-        CallLinkerAnchor_Graphics();
-        CallLinkerAnchor_GameFramework();
-
         Framework::Core::PlatformApplication::Init();
     }
 

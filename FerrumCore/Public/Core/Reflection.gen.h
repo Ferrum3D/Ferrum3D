@@ -7,6 +7,6 @@
 
 namespace FE
 {
-    //! @brief Retain Core's generated reflection in statically linked programs.
+    //! @brief Keep the reflected types of Core and of all modules it links in the executable.
     void CallLinkerAnchor_Core();
 } // namespace FE

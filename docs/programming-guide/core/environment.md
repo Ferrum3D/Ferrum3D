@@ -8,11 +8,12 @@ A game project's `main` calls `FerrumCli::Main`, which does everything on this p
 ```cpp
 int main(const int argc, const char** argv)
 {
+    CallLinkerAnchor_Core();
+
     Env::ApplicationInfo info;
     info.m_name = "AssetInspector";
     Env::Init(info, argc, argv);
 
-    CallLinkerAnchor_Core();
     const int32_t result = Run();
 
     Env::Shutdown();

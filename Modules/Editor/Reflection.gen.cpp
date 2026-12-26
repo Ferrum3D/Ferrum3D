@@ -5,6 +5,8 @@
 
 #include <Core/RTTI/ReflectionContext.h>
 
+#include <AssetBuilder/Reflection.gen.h>
+#include <DevTools/Reflection.gen.h>
 #include <Editor/Application.h>
 #include <Editor/CameraMovementSystem.h>
 #include <Editor/LightVisualizationSystem.h>
@@ -14,7 +16,11 @@
 
 namespace FE
 {
-    void CallLinkerAnchor_Editor() {}
+    void CallLinkerAnchor_Editor()
+    {
+        CallLinkerAnchor_DevTools();
+        CallLinkerAnchor_AssetBuilder();
+    }
 } // namespace FE
 
 

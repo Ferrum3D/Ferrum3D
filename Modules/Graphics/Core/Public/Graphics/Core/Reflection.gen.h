@@ -7,6 +7,6 @@
 
 namespace FE
 {
-    //! @brief Retain GraphicsCore's generated reflection in statically linked programs.
+    //! @brief Keep the reflected types of GraphicsCore and of all modules it links in the executable.
     void CallLinkerAnchor_GraphicsCore();
 } // namespace FE

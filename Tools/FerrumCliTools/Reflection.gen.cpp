@@ -5,12 +5,18 @@
 
 #include <Core/RTTI/ReflectionContext.h>
 
+#include <Editor/Reflection.gen.h>
+#include <FerrumCli/Reflection.gen.h>
 #include <FerrumCliTools/Commands.h>
 
 
 namespace FE
 {
-    void CallLinkerAnchor_FerrumCliTools() {}
+    void CallLinkerAnchor_FerrumCliTools()
+    {
+        CallLinkerAnchor_Editor();
+        CallLinkerAnchor_FerrumCli();
+    }
 } // namespace FE
 
 

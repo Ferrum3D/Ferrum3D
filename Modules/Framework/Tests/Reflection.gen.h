@@ -7,6 +7,6 @@
 
 namespace FE
 {
-    //! @brief Retain FrameworkTests's generated reflection in statically linked programs.
+    //! @brief Keep the reflected types of FrameworkTests and of all modules it links in the executable.
     void CallLinkerAnchor_FrameworkTests();
 } // namespace FE

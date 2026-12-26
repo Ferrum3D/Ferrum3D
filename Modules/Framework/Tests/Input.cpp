@@ -14,9 +14,7 @@
 #include <Framework/Input/Desktop/Backend.h>
 #include <Framework/Input/MappingStack.h>
 #include <Framework/Input/WorldInputService.h>
-#include <Framework/Reflection.gen.h>
 #include <InputTestTypes.h>
-#include <Reflection.gen.h>
 #include <gtest/gtest.h>
 
 namespace FE::Input::Tests
@@ -127,7 +125,6 @@ namespace FE::Input::Tests
 
             void SetUp() override
             {
-                CallLinkerAnchor_Framework();
                 m_directory = IO::Path(FE_ENTITY_ASSET_TEST_OUTPUT) / Fmt::Format("Input-{}", Uuid::Random());
                 IO::ArtifactStore::SetCatalogSource(m_directory);
                 IO::AssetManager::Init();
@@ -641,7 +638,6 @@ namespace FE::Input::Tests
 
     TEST(InputSerialization, OffsetBaseAndMalformedDataPreserveOwnershipInEveryFormat)
     {
-        CallLinkerAnchor_FrameworkTests();
         for (uint32_t index = 0; index < 3; ++index)
         {
             auto* processor = Memory::DefaultNew<OffsetProcessor>();

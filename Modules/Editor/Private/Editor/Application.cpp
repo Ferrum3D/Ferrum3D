@@ -1,5 +1,4 @@
 ﻿#include <AssetBuilder/AssetPipeline.h>
-#include <AssetBuilder/Reflection.gen.h>
 #include <Core/IO/Artifact.h>
 #include <Core/Utils/Icons.h>
 #include <DevTools/BuiltinCommands.h>
@@ -143,8 +142,6 @@ namespace FE::Editor
 
     bool Application::AssetPipelineService::BuildAsset(const IO::Path& assetFile)
     {
-        CallLinkerAnchor_AssetBuilder();
-
         AssetBuilder::BuildAssetSettings settings;
         settings.m_assetFile = assetFile;
         settings.m_outputDirectory = m_outputDirectory;

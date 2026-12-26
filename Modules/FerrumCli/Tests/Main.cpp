@@ -8,7 +8,8 @@ using namespace FE;
 
 int main(int argc, char** argv)
 {
-    FE::CallLinkerAnchor_FerrumCli();
+    CallLinkerAnchor_FerrumCli();
+
     testing::FLAGS_gtest_print_utf8 = true;
 
     Env::ApplicationInfo appInfo;

@@ -5,6 +5,7 @@
 
 #include <Core/RTTI/ReflectionContext.h>
 
+#include <Core/Reflection.gen.h>
 #include <Framework/Application/Core/PlatformApplication.h>
 #include <Framework/Application/Core/PlatformWindow.h>
 #include <Framework/Application/Platform/Windows/PlatformApplication.h>
@@ -25,7 +26,10 @@
 
 namespace FE
 {
-    void CallLinkerAnchor_Framework() {}
+    void CallLinkerAnchor_Framework()
+    {
+        CallLinkerAnchor_Core();
+    }
 } // namespace FE
 
 

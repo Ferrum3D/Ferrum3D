@@ -5,12 +5,16 @@
 
 #include <Core/RTTI/ReflectionContext.h>
 
+#include <Core/Reflection.gen.h>
 #include <ScriptingTestTypes.h>
 
 
 namespace FE
 {
-    void CallLinkerAnchor_ScriptingTests() {}
+    void CallLinkerAnchor_ScriptingTests()
+    {
+        CallLinkerAnchor_Core();
+    }
 } // namespace FE
 
 

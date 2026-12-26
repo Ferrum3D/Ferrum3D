@@ -7,6 +7,6 @@
 
 namespace FE
 {
-    //! @brief Retain Graphics's generated reflection in statically linked programs.
+    //! @brief Keep the reflected types of Graphics and of all modules it links in the executable.
     void CallLinkerAnchor_Graphics();
 } // namespace FE

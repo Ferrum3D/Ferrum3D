@@ -1,11 +1,9 @@
 #include <FerrumCli/Main.h>
 #include <FerrumCliTools/Commands.h>
-#include <FerrumCliTools/Reflection.gen.h>
 
 #include <AssetBuilder/AssetDepot.h>
 #include <AssetBuilder/AssetPipeline.h>
 #include <AssetBuilder/AssetServer.h>
-#include <AssetBuilder/Reflection.gen.h>
 #include <AssetBuilder/ShaderProcessor.h>
 #include <Core/Env/Interrupt.h>
 #include <Core/Env/Process.h>
@@ -566,7 +564,7 @@ namespace FE::FerrumCli
             return 1;
         }
 
-        // The registry holds the commands of every module whose reflection anchor the entry point called.
+        // The registry holds the commands of every module that the linker anchors of the entry point keep.
         Commands::CommandHost host;
         festd::string declarations;
         Commands::ScriptHost::WriteDeclarations(host.GetRegistry(), declarations);
@@ -627,9 +625,6 @@ namespace FE::FerrumCli
 
     void LinkTools(ProjectDescriptor& project)
     {
-        CallLinkerAnchor_FerrumCliTools();
-        CallLinkerAnchor_AssetBuilder();
-
         if (project.m_createEditor == nullptr)
             project.m_createEditor = &CreateDefaultEditor;
 

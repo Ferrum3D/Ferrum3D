@@ -8,6 +8,7 @@
 #include <Graphics/Assets/Assets.h>
 #include <Graphics/Assets/MaterialAssets.h>
 #include <Graphics/Assets/ShaderAssets.h>
+#include <Graphics/Core/Reflection.gen.h>
 #include <Graphics/Database/Database.h>
 #include <Graphics/Features/DebugDraw/DebugDraw.h>
 #include <Graphics/Features/ImGui/ImGuiSceneModule.h>
@@ -86,7 +87,10 @@
 
 namespace FE
 {
-    void CallLinkerAnchor_Graphics() {}
+    void CallLinkerAnchor_Graphics()
+    {
+        CallLinkerAnchor_GraphicsCore();
+    }
 } // namespace FE
 
 

@@ -7,6 +7,6 @@
 
 namespace FE
 {
-    //! @brief Retain ScriptingTests's generated reflection in statically linked programs.
+    //! @brief Keep the reflected types of ScriptingTests and of all modules it links in the executable.
     void CallLinkerAnchor_ScriptingTests();
 } // namespace FE

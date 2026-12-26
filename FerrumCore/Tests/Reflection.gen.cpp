@@ -6,6 +6,7 @@
 #include <Core/RTTI/ReflectionContext.h>
 
 #include <Cli/CommandLineTypes.h>
+#include <Core/Reflection.gen.h>
 #include <IO/AssetTestTypes.h>
 #include <RTTI/TraversalTypes.h>
 #include <Serialization/SerializationTypes.h>
@@ -13,7 +14,10 @@
 
 namespace FE
 {
-    void CallLinkerAnchor_CoreTests() {}
+    void CallLinkerAnchor_CoreTests()
+    {
+        CallLinkerAnchor_Core();
+    }
 } // namespace FE
 
 

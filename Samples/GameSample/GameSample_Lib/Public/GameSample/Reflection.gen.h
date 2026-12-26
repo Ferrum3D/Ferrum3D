@@ -7,6 +7,6 @@
 
 namespace FE
 {
-    //! @brief Retain GameSample's generated reflection in statically linked programs.
+    //! @brief Keep the reflected types of GameSample and of all modules it links in the executable.
     void CallLinkerAnchor_GameSample();
 } // namespace FE

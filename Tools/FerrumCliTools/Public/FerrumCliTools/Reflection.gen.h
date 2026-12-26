@@ -7,6 +7,6 @@
 
 namespace FE
 {
-    //! @brief Retain FerrumCliTools's generated reflection in statically linked programs.
+    //! @brief Keep the reflected types of FerrumCliTools and of all modules it links in the executable.
     void CallLinkerAnchor_FerrumCliTools();
 } // namespace FE
